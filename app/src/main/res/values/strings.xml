@@ -1,0 +1,18 @@
+<resources>
+    <string name="app_name">Aitbaar</string>
+    <string name="tagline">Participation you can trust</string>
+    <string name="brand_byline">Aitbaar by Zeppelin Labs</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_events">Events</string>
+    <string name="nav_checkin">Check-in</string>
+    <string name="nav_certificates">Certificates</string>
+    <string name="nav_verify">Verify</string>
+    <string name="nav_dashboard">Dashboard</string>
+    <string name="nav_templates">Templates</string>
+    <string name="nav_profile">Public Page</string>
+    <string name="nav_organizers">Organizers</string>
+    <string name="nav_audit_logs">Audit Logs</string>
+    <string name="hero_title">Participation you can trust.</string>
+    <string name="hero_subtitle">Aitbaar is an event platform for proof of attendance. Organizers take or import registrations, record who actually showed up, and attendees generate certificates that anyone can verify online.</string>
+    <string name="demo_data_notice">Offline Android workspace · data persists locally on device</string>
+</resources>
