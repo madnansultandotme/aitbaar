@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace = "com.example"
+    namespace = "digital.zeppelinlabs.aitbaar"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.aistudio.aitbaar.kzxqmp"
+        applicationId = "digital.zeppelinlabs.aitbaar"
         minSdk = 26
         targetSdk = 36
         versionCode = 1
@@ -17,6 +17,19 @@ android {
 
         vectorDrawables {
             useSupportLibrary = true
+        }
+    }
+
+    sourceSets {
+        getByName("main") {
+            manifest.srcFile("${rootDir}/aitbaar-android/app/src/main/AndroidManifest.xml")
+            java.directories.clear()
+            kotlin.directories.clear()
+            kotlin.directories.add("${rootDir}/aitbaar-android/app/src/main/java")
+            res.directories.clear()
+            res.directories.add("${rootDir}/aitbaar-android/app/src/main/res")
+            assets.directories.clear()
+            assets.directories.add("${rootDir}/aitbaar-android/app/src/main/assets")
         }
     }
 
@@ -80,5 +93,9 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.zxing.core)
+    implementation(libs.androidx.camera.core)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
     debugImplementation(libs.androidx.compose.ui.tooling)
 }
