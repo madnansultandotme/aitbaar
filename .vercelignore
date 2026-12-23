@@ -1,0 +1,12 @@
+# Android project files (do not upload to Vercel)
+app/
+aitbaar-android/
+gradle/
+build.gradle.kts
+settings.gradle.kts
+gradle.properties
+gradlew
+debug.keystore*
+.gradle/
+.kotlin/
+.build-outputs/
