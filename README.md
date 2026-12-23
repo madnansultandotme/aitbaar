@@ -79,6 +79,36 @@ templates and certificates. It includes demo organizer and platform-admin accoun
 The app is a local/offline demo; certificate rendering and PDF sharing, check-in, public event
 views, registration, verification and workspace flows run against Room rather than the Next.js API.
 
+### Organizer offline-sync API
+
+Authenticated organizer and platform-admin sessions can download and update event attendance:
+
+- `GET /api/events/{eventId}/roster`
+- `GET /api/events/{eventId}/sync/roster`
+- `POST /api/events/{eventId}/attendance/batch`
+- `POST /api/events/{eventId}/sync/attendance`
+
+`POST` accepts a JSON `mutations` array (also accepted as `records` or `changes`) with at most 200 records:
+
+```json
+{
+  "mutations": [
+    {
+      "clientMutationId": "device-1-20261223T073931Z",
+      "dayId": "day_cuid",
+      "participantId": "participant_cuid",
+      "present": true,
+      "recordedAt": "2026-12-23T07:39:31.192Z"
+    }
+  ]
+}
+```
+
+The response returns `results` and `outcomes`, each containing `applied`, `already_present`, `skipped`, or
+`rejected` per mutation. Mutation IDs are durable and event-scoped, so retries are idempotent and the original
+`checkedInAt` value is preserved. Requests require an allowed same origin and an organizer session with access
+to the event; suspended organizers and unauthorized users cannot use the endpoints.
+
 ## Scripts
 
 | Script | Description |
