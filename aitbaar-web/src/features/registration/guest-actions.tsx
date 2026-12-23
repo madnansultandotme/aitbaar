@@ -6,7 +6,7 @@ import { Badge, Button, Field, Input, NewTabHint, Notice, Select } from "@/compo
 import { ActionButton, FormMessage, submitKeepingValues } from "@/components/client";
 import { LocalDateTime } from "@/components/local-time";
 import { answerText, type StoredAnswer } from "@/lib/registration/answers";
-import { STATUS_LABEL, type GuestStatus } from "@/lib/registration/state";
+import { STATUS_TONE, statusText, type GuestStatus } from "@/lib/registration/state";
 import { approveAllPendingAction, changeGuestStatusAction, updateGuestDetailsAction } from "./actions";
 
 export interface GuestDetail {
@@ -28,13 +28,6 @@ export interface GuestDetail {
   daysAttended: number;
   totalDays: number;
   certificates: number;
-}
-
-export const STATUS_TONE = { GOING: "ok", PENDING: "warn", WAITLIST: "brand", NOT_GOING: "neutral" } as const;
-
-export function statusText(status: GuestStatus, reason: "DECLINED" | "CANCELLED" | null) {
-  if (status !== "NOT_GOING") return STATUS_LABEL[status];
-  return reason === "CANCELLED" ? "Not going · Cancelled" : reason === "DECLINED" ? "Not going · Declined" : "Not going";
 }
 
 /** Approve / Decline for pending and waitlisted guests. */

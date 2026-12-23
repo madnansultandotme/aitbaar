@@ -95,3 +95,12 @@ export const STATUS_LABEL: Record<GuestStatus, string> = {
   WAITLIST: "Waitlist",
   NOT_GOING: "Not going",
 };
+
+/** Badge tone per guest status. Lives here (not in a "use client" file) so server components can use it. */
+export const STATUS_TONE = { GOING: "ok", PENDING: "warn", WAITLIST: "brand", NOT_GOING: "neutral" } as const;
+
+/** Guest status label, with the reason for "Not going". Safe to call from server and client components. */
+export function statusText(status: GuestStatus, reason: "DECLINED" | "CANCELLED" | null) {
+  if (status !== "NOT_GOING") return STATUS_LABEL[status];
+  return reason === "CANCELLED" ? "Not going · Cancelled" : reason === "DECLINED" ? "Not going · Declined" : "Not going";
+}

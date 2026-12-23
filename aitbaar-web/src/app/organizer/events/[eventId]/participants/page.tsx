@@ -5,7 +5,8 @@ import { db } from "@/lib/db/client";
 import { GUEST_SORTS, GUEST_TABS, listParticipants, type GuestSort, type GuestTab } from "@/server/services/participant.service";
 import { Badge, Button, ButtonLink, EmptyState, Input, Notice, Pagination, Select, TableWrap, td, th } from "@/components/ui";
 import { ImportPanel } from "@/features/participants/import-panel";
-import { ApproveAllButton, DecisionButtons, GuestDetailButton, STATUS_TONE, statusText } from "@/features/registration/guest-actions";
+import { ApproveAllButton, DecisionButtons, GuestDetailButton } from "@/features/registration/guest-actions";
+import { STATUS_TONE, statusText } from "@/lib/registration/state";
 
 export const metadata = { title: "Participants" };
 
