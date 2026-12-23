@@ -1,4 +1,0 @@
-{
-  "framework": "nextjs",
-  "buildCommand": "rm -rf app && npm run build"
-}
