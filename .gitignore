@@ -1,2 +1,3 @@
 # Each app has its own .gitignore: aitbaar-web/.gitignore and aitbaar-android/.gitignore.
 .DS_Store
+.gradle
