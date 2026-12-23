@@ -1,0 +1,133 @@
+import { db } from "@/lib/db/client";
+import { AppError } from "@/lib/errors";
+import { sendEmail } from "@/lib/email";
+import { consumeRateLimit, enforceRateLimit, RATE_LIMITS } from "@/lib/security/rate-limit";
+import { generateOtp, generateToken, safeEqualHex, secretPepper, sha256 } from "@/lib/security/tokens";
+import { emailSchema } from "@/lib/validation/email";
+import { ACTIVE_STATUSES } from "@/lib/registration/state";
+import { runTask, type Defer } from "@/lib/defer";
+import { writeAudit } from "./audit.service";
+
+const OTP_TTL_MS = 10 * 60 * 1000;
+const OTP_MAX_ATTEMPTS = 5;
+/** Codes that stay valid at the same time, so a stranger requesting codes for someone does not void theirs. */
+const OTP_ACTIVE_CODES = 3;
+export const PARTICIPANT_SESSION_TTL_MS = 60 * 60 * 1000;
+export const PARTICIPANT_COOKIE = "aitbaar_participant";
+
+const hashCode = (email: string, code: string) => sha256(`${secretPepper()}:${email}:${code}`);
+const hashSession = (token: string) => sha256(`${secretPepper()}:session:${token}`);
+
+function parseEmail(raw: string): string {
+  const parsed = emailSchema.safeParse(raw);
+  if (!parsed.success) throw new AppError("INVALID_INPUT", "Enter a valid email address.");
+  return parsed.data;
+}
+
+/** Looks the email up and, if it belongs to an active guest, stores and emails a new code. */
+async function issueCode(email: string) {
+  // Going, pending and waitlisted guests can sign in (to see their status, cancel, or get certificates).
+  // Declined and cancelled guests are treated like unknown emails.
+  const participant = await db.participant.findUnique({
+    where: { email },
+    select: { id: true, registrations: { where: { status: { in: ACTIVE_STATUSES } }, select: { id: true }, take: 1 } },
+  });
+  if (!participant || participant.registrations.length === 0) return;
+  const code = generateOtp();
+  await db.participantAccess.create({
+    data: { email, codeHash: hashCode(email, code), expiresAt: new Date(Date.now() + OTP_TTL_MS) },
+  });
+  // Keep the newest few unused codes; older ones are dropped.
+  const stale = await db.participantAccess.findMany({
+    where: { email, verifiedAt: null },
+    orderBy: { createdAt: "desc" },
+    skip: OTP_ACTIVE_CODES,
+    select: { id: true },
+  });
+  if (stale.length > 0) await db.participantAccess.deleteMany({ where: { id: { in: stale.map((s) => s.id) } } });
+  await sendEmail({
+    to: email,
+    subject: "Your Aitbaar verification code",
+    text: `Your verification code is ${code}. It expires in 10 minutes.\n\nIf you did not request it, ignore this email.`,
+  });
+}
+
+/**
+ * Step 1: email a one-time code. The answer is the same whether or not the email is known, and so is the
+ * time it takes: the lookup, the database writes and the email all run after the response when `defer`
+ * is given (the server action passes Next.js `after`). Without `defer` (scripts, tests) they run inline.
+ *
+ * Over the per-email limit the request is dropped silently rather than refused, so a stranger cannot use
+ * the limit to learn anything or to show the real person an error.
+ */
+export async function requestParticipantOtp(emailInput: string, ctx: { ip: string; defer?: Defer }) {
+  const email = parseEmail(emailInput);
+  await enforceRateLimit(RATE_LIMITS.otpRequest, ctx.ip);
+  const perEmail = await consumeRateLimit(RATE_LIMITS.otpRequestEmail, `email:${email}`);
+  if (perEmail.allowed) await runTask(ctx.defer, () => issueCode(email));
+  return { sent: true as const };
+}
+
+/** Step 2: exchange the code for a short-lived participant session token. */
+export async function verifyParticipantOtp(emailInput: string, codeInput: string, ctx: { ip: string }) {
+  const email = parseEmail(emailInput);
+  await enforceRateLimit(RATE_LIMITS.otpVerify, ctx.ip);
+  await enforceRateLimit(RATE_LIMITS.otpVerify, `email:${email}`);
+  const code = codeInput.replace(/\s+/g, "");
+  const invalid = new AppError("IDENTITY_NOT_VERIFIED", "That code is invalid or has expired.");
+  if (!/^\d{6}$/.test(code)) throw invalid;
+
+  const candidates = await db.participantAccess.findMany({
+    where: { email, verifiedAt: null, expiresAt: { gt: new Date() }, attempts: { lt: OTP_MAX_ATTEMPTS } },
+    orderBy: { createdAt: "desc" },
+    take: OTP_ACTIVE_CODES,
+  });
+  if (candidates.length === 0) throw invalid;
+  // Count the attempt against every live code first, so parallel guesses cannot exceed the limit.
+  await db.participantAccess.updateMany({
+    where: { id: { in: candidates.map((c) => c.id) }, attempts: { lt: OTP_MAX_ATTEMPTS }, verifiedAt: null },
+    data: { attempts: { increment: 1 } },
+  });
+  const hash = hashCode(email, code);
+  const match = candidates.find((c) => safeEqualHex(c.codeHash, hash));
+  if (!match) throw invalid;
+
+  const token = generateToken(40);
+  const claimed = await db.participantAccess.updateMany({
+    where: { id: match.id, verifiedAt: null, attempts: { lte: OTP_MAX_ATTEMPTS } },
+    data: {
+      verifiedAt: new Date(),
+      sessionTokenHash: hashSession(token),
+      sessionExpiresAt: new Date(Date.now() + PARTICIPANT_SESSION_TTL_MS),
+    },
+  });
+  if (claimed.count === 0) throw invalid; // code already consumed
+  // The other codes for this email are no longer needed.
+  await db.participantAccess.deleteMany({ where: { email, verifiedAt: null } });
+
+  const participant = await db.participant.findUnique({ where: { email }, select: { id: true } });
+  await writeAudit({
+    userId: null,
+    action: "PARTICIPANT_VERIFIED",
+    entityType: "Participant",
+    entityId: participant?.id ?? "unknown",
+    metadata: { ip: ctx.ip },
+  });
+  return { token, maxAgeSeconds: PARTICIPANT_SESSION_TTL_MS / 1000 };
+}
+
+export async function getParticipantFromToken(token: string | undefined) {
+  if (!token || token.length < 20) return null;
+  const access = await db.participantAccess.findUnique({ where: { sessionTokenHash: hashSession(token) } });
+  if (!access?.sessionExpiresAt || access.sessionExpiresAt < new Date()) return null;
+  const participant = await db.participant.findUnique({
+    where: { email: access.email },
+    select: { id: true, name: true, email: true },
+  });
+  return participant;
+}
+
+export async function endParticipantSession(token: string | undefined) {
+  if (!token) return;
+  await db.participantAccess.deleteMany({ where: { sessionTokenHash: hashSession(token) } });
+}

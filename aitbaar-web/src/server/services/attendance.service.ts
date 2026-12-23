@@ -1,0 +1,434 @@
+import { db } from "@/lib/db/client";
+import { AppError } from "@/lib/errors";
+import { enforceRateLimit, RATE_LIMITS } from "@/lib/security/rate-limit";
+import { generateToken } from "@/lib/security/tokens";
+import { emailSchema, normalizeEmail } from "@/lib/validation/email";
+import { assertEventAccess, type Actor } from "@/lib/auth/access";
+import { assertTransition } from "@/features/events/state";
+import { getEventStats } from "@/server/repositories/event.repository";
+import { writeAudit } from "./audit.service";
+import { syncAttendanceState } from "./event-days";
+import { isLiveCodeValid } from "@/lib/security/checkin-code";
+import { Prisma, type CheckInMode } from "@/generated/prisma/client";
+
+const TOKEN_PATTERN = /^[A-Za-z0-9]{8,32}$/;
+
+const dayName = (d: { dayNumber: number; label: string | null }) => (d.label ? `Day ${d.dayNumber} (${d.label})` : `Day ${d.dayNumber}`);
+
+/** Which day an organizer means. A one-day event needs no choice; a multi-day event does. */
+async function pickDay(eventId: string, dayId?: string) {
+  const days = await db.eventDay.findMany({ where: { eventId }, orderBy: { dayNumber: "asc" } });
+  if (dayId) {
+    const day = days.find((d) => d.id === dayId);
+    if (!day) throw new AppError("NOT_FOUND", "That day does not belong to this event.");
+    return { day, days };
+  }
+  if (days.length === 1) return { day: days[0], days };
+  throw new AppError("INVALID_INPUT", "Choose which day.");
+}
+
+// ───────── Opening and closing a day ─────────
+
+/**
+ * Open check-in for one day. With a whole-event link only one day can be open at a time (the link checks
+ * people into whichever day is open); with per-day links days may be open in parallel.
+ */
+export async function openAttendance(actor: Actor, eventId: string, dayId?: string) {
+  await assertEventAccess(actor, eventId);
+  const { day } = await pickDay(eventId, dayId);
+  return db.$transaction(async (tx) => {
+    const event = await tx.event.findUniqueOrThrow({ where: { id: eventId } });
+    const current = await tx.eventDay.findUniqueOrThrow({ where: { id: day.id } });
+    if (current.attendanceStatus === "OPEN") throw new AppError("INVALID_TRANSITION", `${dayName(current)} is already open.`);
+
+    // Name the day that is in the way before falling back to the generic status rule, which would just say "not allowed".
+    if (event.checkInMode === "EVENT_LINK") {
+      const other = await tx.eventDay.findFirst({ where: { eventId, attendanceStatus: "OPEN", id: { not: day.id } } });
+      if (other) {
+        throw new AppError("CONFLICT", `${dayName(other)} is still open. Close it before opening ${dayName(current)}.`);
+      }
+    }
+    // Another day already being open is fine in per-day mode, so ATTENDANCE_OPEN -> ATTENDANCE_OPEN is allowed there.
+    if (!(event.status === "ATTENDANCE_OPEN" && event.checkInMode === "DAY_LINKS")) {
+      assertTransition(event.status, "ATTENDANCE_OPEN");
+    }
+    await tx.eventDay.update({ where: { id: day.id }, data: { attendanceStatus: "OPEN" } });
+    await syncAttendanceState(tx, eventId);
+    await writeAudit(
+      {
+        userId: actor.id,
+        action: "ATTENDANCE_OPENED",
+        entityType: "Event",
+        entityId: eventId,
+        metadata: { dayId: day.id, dayNumber: day.dayNumber },
+      },
+      tx,
+    );
+    return tx.event.findUniqueOrThrow({ where: { id: eventId } });
+  });
+}
+
+/** Close one day. With no day given, closes whatever is open (all open days). */
+export async function closeAttendance(actor: Actor, eventId: string, dayId?: string) {
+  await assertEventAccess(actor, eventId);
+  return db.$transaction(async (tx) => {
+    const open = await tx.eventDay.findMany({
+      where: { eventId, attendanceStatus: "OPEN", ...(dayId ? { id: dayId } : {}) },
+      orderBy: { dayNumber: "asc" },
+    });
+    if (dayId && open.length === 0) {
+      const exists = await tx.eventDay.findFirst({ where: { id: dayId, eventId }, select: { id: true } });
+      if (!exists) throw new AppError("NOT_FOUND", "That day does not belong to this event.");
+    }
+    if (open.length === 0) throw new AppError("INVALID_TRANSITION", "Attendance is not open.");
+
+    await tx.eventDay.updateMany({ where: { id: { in: open.map((d) => d.id) } }, data: { attendanceStatus: "CLOSED" } });
+    await syncAttendanceState(tx, eventId);
+    for (const day of open) {
+      await writeAudit(
+        {
+          userId: actor.id,
+          action: "ATTENDANCE_CLOSED",
+          entityType: "Event",
+          entityId: eventId,
+          metadata: { dayId: day.id, dayNumber: day.dayNumber },
+        },
+        tx,
+      );
+    }
+    return tx.event.findUniqueOrThrow({ where: { id: eventId } });
+  });
+}
+
+/**
+ * Switch between one link for the whole event and a link per day. Only possible while nothing is open,
+ * so nobody is mid-check-in when links change. The old links stop working immediately.
+ */
+export async function setCheckInMode(actor: Actor, eventId: string, mode: CheckInMode) {
+  await assertEventAccess(actor, eventId);
+  return db.$transaction(async (tx) => {
+    const event = await tx.event.findUniqueOrThrow({ where: { id: eventId }, include: { days: true } });
+    if (event.checkInMode === mode) return event;
+    if (event.days.some((d) => d.attendanceStatus === "OPEN")) {
+      throw new AppError("CONFLICT", "Close check-in on every day before changing how people check in.");
+    }
+    if (mode === "DAY_LINKS") {
+      for (const day of event.days.filter((d) => !d.attendanceToken)) {
+        await tx.eventDay.update({ where: { id: day.id }, data: { attendanceToken: generateToken(10) } });
+      }
+    } else {
+      await tx.eventDay.updateMany({ where: { eventId }, data: { attendanceToken: null } });
+    }
+    const updated = await tx.event.update({ where: { id: eventId }, data: { checkInMode: mode } });
+    await writeAudit(
+      {
+        userId: actor.id,
+        action: "EVENT_UPDATED",
+        entityType: "Event",
+        entityId: eventId,
+        metadata: { checkInModeFrom: event.checkInMode, checkInModeTo: mode },
+      },
+      tx,
+    );
+    return updated;
+  });
+}
+
+/** Require (or stop requiring) the live, rotating code from the check-in screen. */
+export async function setCheckInLiveCode(actor: Actor, eventId: string, on: boolean) {
+  await assertEventAccess(actor, eventId);
+  return db.$transaction(async (tx) => {
+    const event = await tx.event.findUniqueOrThrow({ where: { id: eventId }, select: { checkInLiveCode: true } });
+    if (event.checkInLiveCode === on) return;
+    await tx.event.update({ where: { id: eventId }, data: { checkInLiveCode: on } });
+    await writeAudit(
+      { userId: actor.id, action: "EVENT_UPDATED", entityType: "Event", entityId: eventId, metadata: { checkInLiveCode: on } },
+      tx,
+    );
+  });
+}
+
+// ───────── Check-in links ─────────
+
+/**
+ * Turns a check-in token into the event and day it points at.
+ *   whole-event link: only valid in EVENT_LINK mode; the day is whichever one is open (or none)
+ *   per-day link:     only valid in DAY_LINKS mode; the day is that day
+ * Any other combination is "no such link", so a link from one mode never works in the other.
+ */
+async function resolveCheckInToken(token: string) {
+  const eventSelect = {
+    id: true,
+    name: true,
+    date: true,
+    startTime: true,
+    endTime: true,
+    location: true,
+    checkInMode: true,
+    checkInLiveCode: true,
+    createdBy: { select: { suspendedAt: true } },
+    days: { orderBy: { dayNumber: "asc" as const } },
+  } satisfies Prisma.EventSelect;
+
+  const byEvent = await db.event.findUnique({ where: { attendanceToken: token }, select: eventSelect });
+  if (byEvent) {
+    if (byEvent.checkInMode !== "EVENT_LINK") return null;
+    return { event: byEvent, day: byEvent.days.find((d) => d.attendanceStatus === "OPEN") ?? null };
+  }
+  const byDay = await db.eventDay.findUnique({ where: { attendanceToken: token }, select: { id: true, event: { select: eventSelect } } });
+  if (!byDay || byDay.event.checkInMode !== "DAY_LINKS") return null;
+  return { event: byDay.event, day: byDay.event.days.find((d) => d.id === byDay.id) ?? null };
+}
+
+/**
+ * Public lookup used by the attendance page. Exposes only non-sensitive event and day details.
+ * `liveCodeOk` is false when the event needs the live QR code and the link has none (or an old one).
+ */
+export async function getEventForAttendance(token: string, liveCode?: string | null) {
+  if (!TOKEN_PATTERN.test(token)) return null;
+  const target = await resolveCheckInToken(token);
+  if (!target) return null;
+  const { event, day } = target;
+  const open = Boolean(day && day.attendanceStatus === "OPEN" && !event.createdBy.suspendedAt);
+  return {
+    liveCodeRequired: event.checkInLiveCode,
+    liveCodeOk: !event.checkInLiveCode || isLiveCodeValid(token, liveCode),
+    name: event.name,
+    date: day?.date ?? event.date,
+    startTime: day?.startTime ?? event.startTime,
+    endTime: day?.endTime ?? event.endTime,
+    location: event.location,
+    // A suspended organizer's page looks closed, like any other closed event.
+    attendanceStatus: open ? ("OPEN" as const) : ("CLOSED" as const),
+    totalDays: event.days.length,
+    day: day ? { dayNumber: day.dayNumber, label: day.label, date: day.date } : null,
+  };
+}
+
+/**
+ * Participant self check-in. The server alone decides eligibility:
+ * token -> event and day -> day open -> email -> participant -> registered for THIS event -> not already checked in on this day.
+ */
+export async function markAttendance(token: string, emailInput: string, ctx: { ip: string; liveCode?: string | null }) {
+  await enforceRateLimit(RATE_LIMITS.attendance, ctx.ip);
+
+  if (!TOKEN_PATTERN.test(token)) throw new AppError("ATTENDANCE_INVALID_LINK", "Invalid attendance link.");
+  const target = await resolveCheckInToken(token);
+  if (!target) throw new AppError("ATTENDANCE_INVALID_LINK", "Invalid attendance link.");
+  const { event, day } = target;
+  // A suspended organizer's check-in is switched off without touching the event's own state.
+  if (!day || day.attendanceStatus !== "OPEN" || event.createdBy.suspendedAt) {
+    throw new AppError("ATTENDANCE_CLOSED", "Attendance is currently closed.");
+  }
+  // Live code on: only someone looking at the check-in screen right now has a valid code (F-05).
+  if (event.checkInLiveCode && !isLiveCodeValid(token, ctx.liveCode)) {
+    throw new AppError("ATTENDANCE_CODE_EXPIRED", "Scan the QR code on the check-in screen at the venue to check in.");
+  }
+
+  const parsed = emailSchema.safeParse(emailInput);
+  if (!parsed.success) throw new AppError("INVALID_INPUT", "Enter a valid email address.");
+  const email = parsed.data;
+  await enforceRateLimit(RATE_LIMITS.attendanceEmail, `${day.id}:${email}`);
+
+  // Only GOING guests can check in. Pending, waitlisted and not-going guests get the same answer as
+  // unknown emails, so check-in cannot be used to discover who applied.
+  const registration = await db.registration.findFirst({
+    where: { eventId: event.id, status: "GOING", participant: { email } },
+    select: { participantId: true },
+  });
+  if (!registration) throw new AppError("NOT_REGISTERED", "This email is not registered for this event.");
+
+  try {
+    await db.$transaction(async (tx) => {
+      const record = await tx.attendance.create({
+        data: { eventId: event.id, dayId: day.id, participantId: registration.participantId, status: "PRESENT" },
+      });
+      await writeAudit(
+        {
+          userId: null,
+          action: "ATTENDANCE_SELF_CHECKED_IN",
+          entityType: "Attendance",
+          entityId: record.id,
+          metadata: { eventId: event.id, dayId: day.id, participantId: registration.participantId, ip: ctx.ip, liveCode: event.checkInLiveCode },
+        },
+        tx,
+      );
+    });
+  } catch (e) {
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
+      throw new AppError("ALREADY_CHECKED_IN", "Your attendance has already been recorded.");
+    }
+    throw e;
+  }
+  return { eventName: event.name, dayNumber: day.dayNumber, totalDays: event.days.length, dayLabel: day.label };
+}
+
+// ───────── Reading attendance ─────────
+
+export type AttendanceFilter = "all" | "present" | "absent" | "complete" | "partial";
+
+/**
+ * The attendance table. Without a day it looks across the whole event ("attended at least one day",
+ * "attended every day", ...). With a day it is about that day alone.
+ */
+export async function getAttendance(
+  actor: Actor,
+  eventId: string,
+  opts: { q?: string; filter?: AttendanceFilter; dayId?: string; page?: number; pageSize?: number } = {},
+) {
+  await assertEventAccess(actor, eventId);
+  const pageSize = opts.pageSize ?? 25;
+  const page = Math.max(1, opts.page ?? 1);
+  const q = opts.q?.trim();
+
+  const days = await db.eventDay.findMany({ where: { eventId }, orderBy: { dayNumber: "asc" } });
+  const selected = opts.dayId ? days.find((d) => d.id === opts.dayId) : undefined;
+  if (opts.dayId && !selected) throw new AppError("NOT_FOUND", "That day does not belong to this event.");
+
+  // Who has attended: on the chosen day, or on any/every day of the event.
+  const counts = await db.attendance.groupBy({
+    by: ["participantId"],
+    where: { eventId, status: "PRESENT", ...(selected ? { dayId: selected.id } : {}) },
+    _count: { _all: true },
+  });
+  const attendedIds = counts.map((c) => c.participantId);
+  const completeIds = selected ? attendedIds : counts.filter((c) => c._count._all >= days.length).map((c) => c.participantId);
+  const completeSet = new Set(completeIds);
+
+  let participantFilter: Prisma.StringFilter | undefined;
+  switch (opts.filter) {
+    case "present":
+      participantFilter = { in: attendedIds };
+      break;
+    case "absent":
+      participantFilter = { notIn: attendedIds };
+      break;
+    case "complete":
+      participantFilter = { in: completeIds };
+      break;
+    case "partial":
+      participantFilter = { in: attendedIds.filter((id) => !completeSet.has(id)) };
+      break;
+  }
+
+  const where: Prisma.RegistrationWhereInput = {
+    eventId,
+    status: "GOING",
+    ...(participantFilter ? { participantId: participantFilter } : {}),
+    ...(q
+      ? {
+          AND: [
+            {
+              OR: [
+                { name: { contains: q, mode: "insensitive" } },
+                { participant: { email: { contains: normalizeEmail(q) } } },
+                { organization: { contains: q, mode: "insensitive" } },
+              ],
+            },
+          ],
+        }
+      : {}),
+  };
+
+  const [total, regs, stats] = await Promise.all([
+    db.registration.count({ where }),
+    db.registration.findMany({
+      where,
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+      // Details are this event's own; only the email comes from the shared participant row.
+      include: { participant: { select: { email: true } } },
+    }),
+    getEventStats(eventId),
+  ]);
+
+  const records = await db.attendance.findMany({
+    where: { eventId, status: "PRESENT", participantId: { in: regs.map((r) => r.participantId) } },
+    select: { participantId: true, dayId: true, checkedInAt: true },
+  });
+  const byParticipant = new Map<string, typeof records>();
+  for (const r of records) byParticipant.set(r.participantId, [...(byParticipant.get(r.participantId) ?? []), r]);
+
+  return {
+    total,
+    page,
+    pageSize,
+    stats,
+    days: days.map((d) => ({
+      id: d.id,
+      dayNumber: d.dayNumber,
+      label: d.label,
+      date: d.date,
+      attendanceStatus: d.attendanceStatus,
+      attendanceToken: d.attendanceToken,
+    })),
+    selectedDayId: selected?.id ?? null,
+    items: regs.map((r) => {
+      const mine = byParticipant.get(r.participantId) ?? [];
+      const onSelected = selected ? mine.find((m) => m.dayId === selected.id) : undefined;
+      const latest = [...mine].sort((a, b) => b.checkedInAt.getTime() - a.checkedInAt.getTime())[0];
+      return {
+        participantId: r.participantId,
+        name: r.name,
+        email: r.participant.email,
+        organization: r.organization,
+        daysAttended: mine.length,
+        perDay: days.map((d) => {
+          const rec = mine.find((m) => m.dayId === d.id);
+          return { dayId: d.id, present: Boolean(rec), checkedInAt: rec?.checkedInAt ?? null };
+        }),
+        // For the chosen day, or "any day" when none is chosen.
+        status: (selected ? Boolean(onSelected) : mine.length > 0) ? ("PRESENT" as const) : ("ABSENT" as const),
+        checkedInAt: (selected ? onSelected?.checkedInAt : latest?.checkedInAt) ?? null,
+      };
+    }),
+  };
+}
+
+/** Manual correction by staff, for one day. Only participants registered for the event can be marked present. */
+export async function setAttendanceManually(
+  actor: Actor,
+  eventId: string,
+  participantId: string,
+  present: boolean,
+  dayId?: string,
+) {
+  await assertEventAccess(actor, eventId);
+  const { day } = await pickDay(eventId, dayId);
+  const registration = await db.registration.findUnique({
+    where: { eventId_participantId: { eventId, participantId } },
+    select: { id: true, status: true },
+  });
+  if (!registration || registration.status !== "GOING") {
+    throw new AppError("NOT_REGISTERED", "Only guests who are Going can be marked present.");
+  }
+
+  await db.$transaction(async (tx) => {
+    const before = await tx.attendance.findUnique({ where: { dayId_participantId: { dayId: day.id, participantId } } });
+    if (present && !before) {
+      await tx.attendance.create({ data: { eventId, dayId: day.id, participantId, status: "PRESENT" } });
+    } else if (!present && before) {
+      await tx.attendance.delete({ where: { id: before.id } });
+    } else {
+      return; // no change
+    }
+    await writeAudit(
+      {
+        userId: actor.id,
+        action: "ATTENDANCE_MANUALLY_UPDATED",
+        entityType: "Attendance",
+        entityId: `${day.id}:${participantId}`,
+        metadata: {
+          eventId,
+          dayId: day.id,
+          dayNumber: day.dayNumber,
+          participantId,
+          from: before ? "PRESENT" : "ABSENT",
+          to: present ? "PRESENT" : "ABSENT",
+        },
+      },
+      tx,
+    );
+  });
+}
