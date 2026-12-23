@@ -1,8 +1,2 @@
-# Web app rules live in aitbaar-web/.gitignore.
-
-# Android (Gradle build output and local settings)
-/android/.gradle/
-/android/**/build/
-/android/local.properties
-/android/.idea/
-*.iml
+# Each app has its own .gitignore: aitbaar-web/.gitignore and aitbaar-android/.gitignore.
+.DS_Store

@@ -432,3 +432,313 @@ export async function setAttendanceManually(
     );
   });
 }
+
+export interface OfflineAttendanceMutationInput {
+  clientMutationId: string;
+  dayId: string;
+  participantId: string;
+  present: boolean;
+  recordedAt: string | Date;
+}
+
+export type OfflineMutationOutcome =
+  | "applied"
+  | "already_present"
+  | "skipped"
+  | "rejected";
+
+export interface OfflineMutationResult {
+  clientMutationId: string;
+  outcome: OfflineMutationOutcome;
+  dayId: string;
+  participantId: string;
+  present: boolean;
+  recordedAt: string;
+  checkedInAt: string | null;
+  reason?: string;
+}
+
+const MUTATION_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
+const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
+
+/** Authorized, non-sensitive-enough data snapshot for an organizer's offline check-in client. */
+export async function getOfflineSyncRoster(actor: Actor, eventId: string) {
+  await assertEventAccess(actor, eventId);
+  const event = await db.event.findUnique({
+    where: { id: eventId },
+    include: {
+      createdBy: { select: { suspendedAt: true } },
+      days: { orderBy: { dayNumber: "asc" } },
+      ticketTypes: { orderBy: { position: "asc" }, select: { id: true, name: true, description: true, capacity: true } },
+      registrations: {
+        where: { status: "GOING" },
+        orderBy: [{ name: "asc" }, { id: "asc" }],
+        // Only the email comes from the shared participant row; the details are this event's own (F-01).
+        include: {
+          participant: { select: { id: true, email: true } },
+          ticketType: { select: { id: true, name: true } },
+        },
+      },
+      attendances: {
+        where: { status: "PRESENT" },
+        select: { participantId: true, dayId: true, checkedInAt: true },
+      },
+    },
+  });
+  if (!event) throw new AppError("NOT_FOUND", "Event not found.");
+  if (event.createdBy.suspendedAt) throw new AppError("FORBIDDEN", "This organizer account is suspended.");
+
+  // Same shape the Android client expects, built from this event's registration.
+  const guestOf = (r: (typeof event.registrations)[number]) => ({
+    id: r.participant.id,
+    name: r.name,
+    email: r.participant.email,
+    phone: r.phone,
+    organization: r.organization,
+    role: r.role,
+  });
+
+  return {
+    event: {
+      id: event.id,
+      name: event.name,
+      slug: event.slug,
+      description: event.description,
+      date: event.date,
+      startTime: event.startTime,
+      endTime: event.endTime,
+      location: event.location,
+      status: event.status,
+      attendanceStatus: event.attendanceStatus,
+      checkInMode: event.checkInMode,
+    },
+    scheduleDays: event.days.map((day) => ({
+      id: day.id,
+      dayNumber: day.dayNumber,
+      label: day.label,
+      date: day.date,
+      startTime: day.startTime,
+      endTime: day.endTime,
+      attendanceStatus: day.attendanceStatus,
+    })),
+    ticketTypes: event.ticketTypes,
+    confirmedGoingGuests: event.registrations.map((registration) => ({
+      participantId: registration.participantId,
+      registrationId: registration.registrationId,
+      registrationStatus: registration.status,
+      participant: guestOf(registration),
+      ticket: registration.ticketType,
+    })),
+    registrations: event.registrations.map((registration) => ({
+      id: registration.id,
+      registrationId: registration.registrationId,
+      participantId: registration.participantId,
+      ticketTypeId: registration.ticketTypeId,
+      status: registration.status,
+      participant: guestOf(registration),
+      ticket: registration.ticketType,
+    })),
+    attendanceRecords: event.attendances.map((record) => ({
+      participantId: record.participantId,
+      dayId: record.dayId,
+      present: true,
+      checkedInAt: record.checkedInAt,
+    })),
+    serverTime: new Date(),
+  };
+}
+
+function parseRecordedTimestamp(value: string | Date): Date | null {
+  const date = value instanceof Date ? value : new Date(value);
+  if (!Number.isFinite(date.getTime())) return null;
+  // The client clock may drift slightly; timestamps more than five minutes ahead are rejected.
+  if (date.getTime() > Date.now() + 5 * 60 * 1000) return null;
+  return date;
+}
+
+/**
+ * Applies at most 200 organizer offline attendance mutations in one database transaction.
+ * The event-scoped client mutation ID is durable, so a retried mutation returns the original outcome
+ * and never changes the original checked-in timestamp.
+ */
+export async function batchOfflineAttendance(
+  actor: Actor,
+  eventId: string,
+  mutations: OfflineAttendanceMutationInput[],
+) {
+  await assertEventAccess(actor, eventId);
+  if (!Array.isArray(mutations) || mutations.length === 0) {
+    throw new AppError("INVALID_INPUT", "At least one attendance mutation is required.");
+  }
+  if (mutations.length > 200) {
+    throw new AppError("INVALID_INPUT", "At most 200 attendance mutations are allowed per request.");
+  }
+
+  return db.$transaction(async (tx) => {
+    const event = await tx.event.findUnique({
+      where: { id: eventId },
+      select: { id: true, createdBy: { select: { suspendedAt: true } } },
+    });
+    if (!event) throw new AppError("NOT_FOUND", "Event not found.");
+    if (event.createdBy.suspendedAt) throw new AppError("FORBIDDEN", "This organizer account is suspended.");
+
+    const results: OfflineMutationResult[] = [];
+    for (const raw of mutations) {
+      const mutationId =
+        typeof raw?.clientMutationId === "string" ? raw.clientMutationId.trim() : "";
+      const dayId = typeof raw?.dayId === "string" ? raw.dayId.trim() : "";
+      const participantId =
+        typeof raw?.participantId === "string" ? raw.participantId.trim() : "";
+      const present = typeof raw?.present === "boolean" ? raw.present : null;
+      const recordedAt = parseRecordedTimestamp(raw?.recordedAt as string | Date);
+      const base = {
+        clientMutationId: mutationId,
+        dayId,
+        participantId,
+        present: present ?? false,
+        recordedAt: recordedAt ? recordedAt.toISOString() : "",
+        checkedInAt: null,
+      };
+
+      if (
+        !MUTATION_ID_PATTERN.test(mutationId) ||
+        !ID_PATTERN.test(dayId) ||
+        !ID_PATTERN.test(participantId) ||
+        present === null ||
+        !recordedAt
+      ) {
+        results.push({ ...base, outcome: "rejected", reason: "Malformed mutation." });
+        continue;
+      }
+
+      const existing = await tx.offlineAttendanceMutation.findUnique({
+        where: { eventId_clientMutationId: { eventId, clientMutationId: mutationId } },
+      });
+      if (existing) {
+        const samePayload =
+          existing.dayId === dayId &&
+          existing.participantId === participantId &&
+          existing.present === present &&
+          existing.recordedAt.getTime() === recordedAt.getTime();
+        const retryOutcome: OfflineMutationOutcome =
+          existing.present
+            ? "already_present"
+            : existing.outcome === "applied"
+              ? "skipped"
+              : existing.outcome as OfflineMutationOutcome;
+        results.push({
+          ...base,
+          outcome: samePayload ? retryOutcome : "rejected",
+          checkedInAt: existing.originalCheckedInAt?.toISOString() ?? null,
+          reason: samePayload ? undefined : "Mutation ID was already used with different data.",
+        });
+        continue;
+      }
+
+      const day = await tx.eventDay.findFirst({ where: { id: dayId, eventId }, select: { id: true, dayNumber: true } });
+      if (!day) {
+        results.push({ ...base, outcome: "rejected", reason: "Day does not belong to this event." });
+        continue;
+      }
+      const registration = await tx.registration.findUnique({
+        where: { eventId_participantId: { eventId, participantId } },
+        select: { status: true },
+      });
+      if (!registration || registration.status !== "GOING") {
+        results.push({ ...base, outcome: "rejected", reason: "Participant is not confirmed GOING." });
+        continue;
+      }
+
+      const before = await tx.attendance.findUnique({
+        where: { dayId_participantId: { dayId, participantId } },
+      });
+      let outcome: OfflineMutationOutcome;
+      let originalCheckedInAt: Date | null = before?.checkedInAt ?? null;
+
+      if (present) {
+        if (before) {
+          outcome = "already_present";
+        } else {
+          const created = await tx.attendance.create({
+            data: {
+              eventId,
+              dayId,
+              participantId,
+              status: "PRESENT",
+              checkedInAt: recordedAt,
+            },
+          });
+          originalCheckedInAt = created.checkedInAt;
+          outcome = "applied";
+          await writeAudit(
+            {
+              userId: actor.id,
+              action: "ATTENDANCE_MANUALLY_UPDATED",
+              entityType: "Attendance",
+              entityId: `${dayId}:${participantId}`,
+              metadata: {
+                eventId,
+                dayId,
+                dayNumber: day.dayNumber,
+                participantId,
+                from: "ABSENT",
+                to: "PRESENT",
+                offlineSync: true,
+                clientMutationId: mutationId,
+                recordedAt: recordedAt.toISOString(),
+                source: "android-offline-sync",
+              },
+            },
+            tx,
+          );
+        }
+      } else if (before) {
+        await tx.attendance.delete({ where: { id: before.id } });
+        outcome = "applied";
+        originalCheckedInAt = null;
+        await writeAudit(
+          {
+            userId: actor.id,
+            action: "ATTENDANCE_MANUALLY_UPDATED",
+            entityType: "Attendance",
+            entityId: `${dayId}:${participantId}`,
+            metadata: {
+              eventId,
+              dayId,
+              dayNumber: day.dayNumber,
+              participantId,
+              from: "PRESENT",
+              to: "ABSENT",
+              offlineSync: true,
+              clientMutationId: mutationId,
+              recordedAt: recordedAt.toISOString(),
+              source: "android-offline-sync",
+            },
+          },
+          tx,
+        );
+      } else {
+        outcome = "skipped";
+      }
+
+      await tx.offlineAttendanceMutation.create({
+        data: {
+          eventId,
+          dayId,
+          participantId,
+          clientMutationId: mutationId,
+          present,
+          recordedAt,
+          originalCheckedInAt,
+          outcome,
+        },
+      });
+      results.push({
+        ...base,
+        outcome,
+        checkedInAt: originalCheckedInAt?.toISOString() ?? null,
+      });
+    }
+    return { results, serverTime: new Date() };
+  });
+}

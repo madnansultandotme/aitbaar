@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { ArrowLeft } from "lucide-react";
 import { cloneElement, isValidElement, type ComponentProps, type ReactElement, type ReactNode } from "react";
 
@@ -255,9 +256,12 @@ export function Pagination({
 
 export function Brand({ className }: { className?: string }) {
   return (
-    <Link href="/" className={cx("inline-flex flex-col leading-none", className)}>
-      <span className="text-lg font-bold tracking-[0.18em] text-brand">AITBAAR</span>
-      <span className="mt-1 text-[10px] font-medium tracking-wide text-muted">by Zeppelin Labs</span>
+    <Link href="/" aria-label="Aitbaar home" className={cx("inline-flex items-center gap-2 leading-none", className)}>
+      <Image src="/brand-shield.svg" alt="" width="36" height="36" className="size-9 shrink-0" />
+      <span className="flex flex-col">
+        <span className="text-lg font-bold tracking-[0.18em] text-brand">AITBAAR</span>
+        <span className="mt-1 text-[10px] font-medium tracking-wide text-muted">by Zeppelin Labs</span>
+      </span>
     </Link>
   );
 }

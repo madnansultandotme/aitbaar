@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <rect width="1200" height="630" fill="#f6f7f9"/>
+  <rect x="72" y="72" width="1056" height="486" rx="28" fill="#fff" stroke="#d9dee5" stroke-width="3"/>
+  <circle cx="220" cy="315" r="92" fill="#14463c"/>
+  <path fill="#fff" d="M220 227l64 24v45c0 34-20 58-64 72-44-14-64-38-64-72v-45l64-24z"/>
+  <path fill="#14463c" d="m211 339-26-26 12-12 14 14 32-32 12 12-44 44z"/>
+  <text x="350" y="300" fill="#14463c" font-family="Arial, sans-serif" font-size="82" font-weight="700" letter-spacing="14">AITBAAR</text>
+  <text x="350" y="365" fill="#111827" font-family="Arial, sans-serif" font-size="38" font-weight="600">Participation you can trust.</text>
+  <text x="350" y="420" fill="#4b5563" font-family="Arial, sans-serif" font-size="25">Attendance  ·  Certificates  ·  Verification</text>
+</svg>

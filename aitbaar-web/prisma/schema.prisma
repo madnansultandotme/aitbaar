@@ -424,6 +424,27 @@ model Attendance {
   @@index([participantId])
 }
 
+/// Durable idempotency record for organizer offline-sync attendance mutations.
+/// clientMutationId is intentionally scoped to the event so retries cannot replay another event.
+model OfflineAttendanceMutation {
+  id                 String   @id @default(cuid())
+  eventId            String
+  dayId              String
+  participantId      String
+  clientMutationId   String
+  present            Boolean
+  recordedAt         DateTime
+  originalCheckedInAt DateTime?
+  outcome            String
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@unique([eventId, clientMutationId])
+  @@index([eventId])
+  @@index([dayId])
+  @@index([participantId])
+}
+
 model CertificateTemplate {
   id            String   @id @default(cuid())
   name          String

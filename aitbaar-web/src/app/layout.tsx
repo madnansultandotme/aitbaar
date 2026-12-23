@@ -10,6 +10,23 @@ export const metadata: Metadata = {
   description:
     "Aitbaar by Zeppelin Labs: event attendance, self-service certificates and public certificate verification.",
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"),
+  icons: {
+    icon: [{ url: "/favicon.svg", type: "image/svg+xml" }],
+    apple: "/brand-shield.svg",
+  },
+  openGraph: {
+    type: "website",
+    title: "Aitbaar | Participation you can trust",
+    description:
+      "Event attendance, self-service certificates and public certificate verification.",
+    images: [{ url: "/social-preview.svg", width: 1200, height: 630, alt: "Aitbaar" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Aitbaar | Participation you can trust",
+    description: "Aitbaar: participation you can trust.",
+    images: ["/social-preview.svg"],
+  },
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {

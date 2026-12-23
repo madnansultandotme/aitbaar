@@ -21,8 +21,12 @@ Events can run over several days. Attendance is recorded per day, and the organi
 certificate for each day, a completion certificate for people who attended every day (or a minimum number of days),
 or both. Check-in uses one link for the whole event or one link per day, as the organizer chooses.
 
-Stack: Next.js (App Router), TypeScript, Tailwind CSS, Prisma 7 + Neon PostgreSQL, Better Auth, Zod,
-S3-compatible storage (Cloudflare R2), pdf-lib.
+Stack: Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, Prisma 7 + Neon PostgreSQL,
+Better Auth, Zod, S3-compatible storage (Cloudflare R2 or Neon Object Storage), pdf-lib.
+
+The repository also contains an Android companion app built with Kotlin, Jetpack Compose, Room,
+ZXing and a local demo database. It is separate from the Next.js deployment and does not sync with
+Neon or the web server.
 
 ## Local setup
 
@@ -35,6 +39,9 @@ npm run dev
 ```
 
 Optional development data (refuses to run in production): `npm run db:seed`.
+
+Set `SEED_PASSWORD` before seeding to choose a known development password; otherwise the seed
+prints a randomly generated one once.
 
 ### Environment variables
 
@@ -50,8 +57,58 @@ Optional development data (refuses to run in production): `npm run db:seed`.
 | `ALLOW_REGISTRATION` | Organizer (HOST) sign-up at `/auth/register`. Open by default; set to `false` to close it |
 | `REQUIRE_EMAIL_VERIFICATION` | Organizers must confirm their email before signing in. On by default in production (set `false` to switch off); off elsewhere unless `true` |
 | `CRON_SECRET` | Secret Vercel Cron sends to `/api/cron/cleanup` (daily cleanup of limiter rows, expired codes and unused registration links). The route refuses to run without it |
+| `SEED_PASSWORD` | Optional known password for users created by `npm run db:seed` |
 
 Secrets are never exposed through `NEXT_PUBLIC_*`.
+
+### Android companion app
+
+The Android app lives in `../aitbaar-android/` and uses JDK 21 and the Android SDK. Open that folder in
+Android Studio (AGP 9.1) or build it from the command line there:
+
+```bash
+./gradlew assembleDebug
+```
+
+On first launch, the app creates and seeds a local Room database with a demo event, participants,
+templates and certificates. It includes demo organizer and platform-admin accounts:
+
+- Organizer: `host@aitbaar.test`
+- Platform admin: `admin@aitbaar.test`
+- Password: `password123`
+
+The app is a local/offline demo; certificate rendering and PDF sharing, check-in, public event
+views, registration, verification and workspace flows run against Room rather than the Next.js API.
+
+### Organizer offline-sync API
+
+Authenticated organizer and platform-admin sessions can download and update event attendance:
+
+- `GET /api/events/{eventId}/roster`
+- `GET /api/events/{eventId}/sync/roster`
+- `POST /api/events/{eventId}/attendance/batch`
+- `POST /api/events/{eventId}/sync/attendance`
+
+`POST` accepts a JSON `mutations` array (also accepted as `records` or `changes`) with at most 200 records:
+
+```json
+{
+  "mutations": [
+    {
+      "clientMutationId": "device-1-20261223T073931Z",
+      "dayId": "day_cuid",
+      "participantId": "participant_cuid",
+      "present": true,
+      "recordedAt": "2026-12-23T07:39:31.192Z"
+    }
+  ]
+}
+```
+
+The response returns `results` and `outcomes`, each containing `applied`, `already_present`, `skipped`, or
+`rejected` per mutation. Mutation IDs are durable and event-scoped, so retries are idempotent and the original
+`checkedInAt` value is preserved. Requests require an allowed same origin and an organizer session with access
+to the event; suspended organizers and unauthorized users cannot use the endpoints.
 
 ## Scripts
 
