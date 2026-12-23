@@ -42,4 +42,5 @@ Object layout: `certificate-templates/{id}.{ext}` and `certificates/{eventId}/{c
 - Fonts are traced into the serverless bundle (`outputFileTracingIncludes` in `next.config.ts`).
 - Housekeeping: stale `Throttle` and expired `ParticipantAccess` rows can be purged periodically
   by `/api/cron/cleanup`. Create an Upstash QStash schedule (for example `30 3 * * *`) that POSTs to
-  `https://<your-domain>/api/cron/cleanup`, and set `QSTASH_CURRENT_SIGNING_KEY` and `QSTASH_NEXT_SIGNING_KEY` in Vercel.
+  `https://<your-domain>/api/cron/cleanup`, and set `QSTASH_URL`, `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY` and
+  `QSTASH_NEXT_SIGNING_KEY` in Vercel (all four are on the QStash page of the Upstash Console).

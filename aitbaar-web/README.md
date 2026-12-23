@@ -56,6 +56,7 @@ prints a randomly generated one once.
 | `EMAIL_SERVER_*`, `EMAIL_FROM` | SMTP for OTP codes and password reset. In development without SMTP, emails are logged to the server console |
 | `ALLOW_REGISTRATION` | Organizer (HOST) sign-up at `/auth/register`. Open by default; set to `false` to close it |
 | `REQUIRE_EMAIL_VERIFICATION` | Organizers must confirm their email before signing in. On by default in production (set `false` to switch off); off elsewhere unless `true` |
+| `QSTASH_URL`, `QSTASH_TOKEN` | Upstash QStash API endpoint and token (from the QStash page of the Upstash Console), for creating and managing the cleanup schedule |
 | `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY` | Upstash QStash signing keys. A daily QStash schedule POSTs to `/api/cron/cleanup` (cleanup of limiter rows, expired codes and unused registration links); the route accepts only requests with a valid QStash signature and refuses to run without the keys |
 | `SEED_PASSWORD` | Optional known password for users created by `npm run db:seed` |
 
