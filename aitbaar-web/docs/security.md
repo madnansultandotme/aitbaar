@@ -21,7 +21,7 @@ See `security-audit/` for the full audit, findings and their fix status.
 | Headers | Nonce-based CSP from `src/proxy.ts` on every page (no inline scripts without the per-request nonce), a script-free CSP on API responses, HSTS, `X-Frame-Options: DENY`, `nosniff`, Referrer-Policy, Permissions-Policy |
 | CSRF | Three layers. Session cookies are `httpOnly` and `SameSite=Lax`. Server Actions enforce Next.js same-origin checks. Better Auth's origin and CSRF checks are enabled explicitly (`disableOriginCheck: false`, `disableCSRFCheck: false`) because its default turns them off when `NODE_ENV=test`. Every cookie-authenticated mutating route handler calls `assertSameOrigin` (`src/lib/security/csrf.ts`) |
 | CSV | Size and row caps, formula injection neutralised in every exported cell including email |
-| Housekeeping | `/api/cron/cleanup` (Vercel Cron, `CRON_SECRET`) removes stale limiter rows, expired codes and sessions, and unused registration links daily |
+| Housekeeping | `/api/cron/cleanup` (daily Upstash QStash schedule, QStash signature verified) removes stale limiter rows, expired codes and sessions, and unused registration links daily |
 
 Known limits:
 

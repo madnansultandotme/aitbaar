@@ -41,4 +41,5 @@ Object layout: `certificate-templates/{id}.{ext}` and `certificates/{eventId}/{c
 - Uploads are limited to 4 MB, below Vercel's request body limit.
 - Fonts are traced into the serverless bundle (`outputFileTracingIncludes` in `next.config.ts`).
 - Housekeeping: stale `Throttle` and expired `ParticipantAccess` rows can be purged periodically
-  (`purgeStaleRateLimits()` in `src/lib/security/rate-limit.ts`, for example from a Vercel Cron job).
+  by `/api/cron/cleanup`. Create an Upstash QStash schedule (for example `30 3 * * *`) that POSTs to
+  `https://<your-domain>/api/cron/cleanup`, and set `QSTASH_CURRENT_SIGNING_KEY` and `QSTASH_NEXT_SIGNING_KEY` in Vercel.
