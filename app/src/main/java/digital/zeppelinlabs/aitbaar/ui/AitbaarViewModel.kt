@@ -19,6 +19,8 @@ import kotlinx.coroutines.withContext
 
 import digital.zeppelinlabs.aitbaar.data.remote.AitbaarRemoteClient
 import digital.zeppelinlabs.aitbaar.data.remote.RemoteEventSummary
+import digital.zeppelinlabs.aitbaar.data.remote.RemoteSignInResult
+import digital.zeppelinlabs.aitbaar.data.remote.RemoteUser
 import digital.zeppelinlabs.aitbaar.data.repository.OfflineSyncRepository
 import digital.zeppelinlabs.aitbaar.data.repository.QrMatchResult
 import digital.zeppelinlabs.aitbaar.util.ConnectivityObserver
@@ -39,6 +41,7 @@ data class MainUiState(
     val syncingEventId: String? = null,
     val isUploadingQueue: Boolean = false,
     val liveSyncLoading: Boolean = false,
+    val authTwoFactorPending: Boolean = false,
     val participantEmail: String? = null,
     val pendingOtpEmail: String? = null,
     val pendingOtpCode: String? = null,
@@ -79,6 +82,8 @@ class AitbaarViewModel(application: Application) : AndroidViewModel(application)
     private val _syncingEventId = MutableStateFlow<String?>(null)
     private val _isUploadingQueue = MutableStateFlow(false)
     private val _isOnline = MutableStateFlow(true)
+    private val _authTwoFactorPending = MutableStateFlow(false)
+    private var pendingTwoFactorCookie: String? = null
 
     private val liveSessionFlow = combine(
         repository.sessionStore.isLiveSession,
@@ -105,8 +110,14 @@ class AitbaarViewModel(application: Application) : AndroidViewModel(application)
         repository.sessionStore.activeUserId,
         repository.sessionStore.participantEmail,
         liveSessionFlow,
-        combine(_pendingOtpEmail, _pendingOtpCode, _liveEvents, _liveSyncLoading) { oe, oc, le, ls ->
-            listOf(oe, oc, le, ls)
+        combine(
+            _pendingOtpEmail,
+            _pendingOtpCode,
+            _liveEvents,
+            _liveSyncLoading,
+            _authTwoFactorPending
+        ) { oe, oc, le, ls, twoFactor ->
+            listOf(oe, oc, le, ls, twoFactor)
         }
     ) { snap, uid, pEmail, live, extra ->
         @Suppress("UNCHECKED_CAST")
@@ -121,6 +132,7 @@ class AitbaarViewModel(application: Application) : AndroidViewModel(application)
             liveUserRole = live[4] as String?,
             liveEvents = extra[2] as List<RemoteEventSummary>,
             liveSyncLoading = extra[3] as Boolean,
+            authTwoFactorPending = extra[4] as Boolean,
             participantEmail = pEmail,
             pendingOtpEmail = extra[0] as String?,
             pendingOtpCode = extra[1] as String?,
@@ -305,26 +317,69 @@ class AitbaarViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             _liveSyncLoading.value = true
             AitbaarRemoteClient.signIn(email, password)
-                .onSuccess { remoteUser ->
-                    repository.sessionStore.setLiveSession(
-                        cookie = remoteUser.cookieHeader,
-                        userId = remoteUser.id,
-                        name = remoteUser.name,
-                        email = remoteUser.email,
-                        role = remoteUser.role
-                    )
-                    remoteUser.cookieHeader?.let { refreshLiveEvents(it) }
-                    _liveSyncLoading.value = false
-                    showMessage("Signed in as ${remoteUser.name}")
-                    onSuccess(
-                        UserEntity(remoteUser.id, remoteUser.name, remoteUser.email, "", remoteUser.role)
-                    )
+                .onSuccess { signInResult ->
+                    when (signInResult) {
+                        is RemoteSignInResult.Authenticated -> {
+                            completeLiveSignIn(signInResult.user, "Signed in as ${signInResult.user.name}", onSuccess)
+                        }
+                        is RemoteSignInResult.RequiresTwoFactor -> {
+                            pendingTwoFactorCookie = signInResult.challengeCookie
+                            _authTwoFactorPending.value = true
+                            showMessage("Enter the code from your authenticator app to finish signing in.")
+                        }
+                    }
                 }
                 .onFailure { liveErr ->
                     _liveSyncLoading.value = false
                     showMessage(liveErr.message ?: "Sign in failed. Check your credentials and connection.")
                 }
+            _liveSyncLoading.value = false
         }
+    }
+
+    fun verifySignInTwoFactor(code: String, backupCode: Boolean, onSuccess: () -> Unit) {
+        val cookie = pendingTwoFactorCookie
+        if (cookie.isNullOrBlank()) {
+            cancelTwoFactorSignIn()
+            showMessage("Your sign-in challenge expired. Please sign in again.")
+            return
+        }
+        viewModelScope.launch {
+            _liveSyncLoading.value = true
+            AitbaarRemoteClient.verifyTwoFactor(code, backupCode, cookie)
+                .onSuccess { remoteUser ->
+                    completeLiveSignIn(remoteUser, "Signed in as ${remoteUser.name}") {
+                        onSuccess()
+                    }
+                }
+                .onFailure { error ->
+                    showMessage(error.message ?: "The verification code was not accepted.")
+                }
+            _liveSyncLoading.value = false
+        }
+    }
+
+    fun cancelTwoFactorSignIn() {
+        pendingTwoFactorCookie = null
+        _authTwoFactorPending.value = false
+    }
+
+    private suspend fun completeLiveSignIn(
+        remoteUser: RemoteUser,
+        message: String,
+        onSuccess: (UserEntity) -> Unit
+    ) {
+        repository.sessionStore.setLiveSession(
+            cookie = remoteUser.cookieHeader,
+            userId = remoteUser.id,
+            name = remoteUser.name,
+            email = remoteUser.email,
+            role = remoteUser.role
+        )
+        cancelTwoFactorSignIn()
+        refreshLiveEvents(remoteUser.cookieHeader)
+        showMessage(message)
+        onSuccess(UserEntity(remoteUser.id, remoteUser.name, remoteUser.email, "", remoteUser.role))
     }
 
     fun registerOrganizer(name: String, email: String, password: String, onSuccess: (UserEntity) -> Unit) {
@@ -336,19 +391,10 @@ class AitbaarViewModel(application: Application) : AndroidViewModel(application)
             _liveSyncLoading.value = true
             AitbaarRemoteClient.signUp(name, email, password)
                 .onSuccess { remoteUser ->
-                    repository.sessionStore.setLiveSession(
-                        cookie = remoteUser.cookieHeader,
-                        userId = remoteUser.id,
-                        name = remoteUser.name,
-                        email = remoteUser.email,
-                        role = remoteUser.role
-                    )
-                    remoteUser.cookieHeader?.let { refreshLiveEvents(it) }
+                    completeLiveSignIn(remoteUser, "Account created on live backend!") {
+                        onSuccess(it)
+                    }
                     _liveSyncLoading.value = false
-                    showMessage("Account created on live backend!")
-                    onSuccess(
-                        UserEntity(remoteUser.id, remoteUser.name, remoteUser.email, "", remoteUser.role)
-                    )
                 }
                 .onFailure { err ->
                     _liveSyncLoading.value = false

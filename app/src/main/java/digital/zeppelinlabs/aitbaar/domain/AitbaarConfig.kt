@@ -25,6 +25,8 @@ object AitbaarConfig {
     fun authSignUpUrl(): String = "$BASE_URL/api/auth/sign-up/email"
     fun authSignOutUrl(): String = "$BASE_URL/api/auth/sign-out"
     fun authSessionUrl(): String = "$BASE_URL/api/auth/get-session"
+    fun authTwoFactorVerifyUrl(backupCode: Boolean): String =
+        "$BASE_URL/api/auth/two-factor/${if (backupCode) "verify-backup-code" else "verify-totp"}"
     fun eventsApiUrl(): String = "$BASE_URL/api/events"
     fun eventDetailApiUrl(eventId: String): String = "$BASE_URL/api/events/${URLEncoder.encode(eventId, "UTF-8")}"
     fun eventAttendanceApiUrl(eventId: String, open: Boolean): String =

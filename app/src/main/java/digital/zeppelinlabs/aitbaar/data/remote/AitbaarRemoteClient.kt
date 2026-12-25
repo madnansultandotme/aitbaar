@@ -21,8 +21,13 @@ data class RemoteUser(
     val name: String,
     val email: String,
     val role: String,
-    val cookieHeader: String?
+    val cookieHeader: String
 )
+
+sealed interface RemoteSignInResult {
+    data class Authenticated(val user: RemoteUser) : RemoteSignInResult
+    data class RequiresTwoFactor(val challengeCookie: String) : RemoteSignInResult
+}
 
 data class RemoteEventSummary(
     val id: String,
@@ -112,7 +117,7 @@ object AitbaarRemoteClient {
 
     // ───────────── Better Auth ─────────────
 
-    suspend fun signIn(email: String, password: String): Result<RemoteUser> = withContext(Dispatchers.IO) {
+    suspend fun signIn(email: String, password: String): Result<RemoteSignInResult> = withContext(Dispatchers.IO) {
         val payload = JSONObject()
             .put("email", email.trim().lowercase(Locale.US))
             .put("password", password)
@@ -126,7 +131,26 @@ object AitbaarRemoteClient {
             .put("email", email.trim().lowercase(Locale.US))
             .put("password", password)
             .toString()
-        performAuthRequest(AitbaarConfig.authSignUpUrl(), payload)
+        performAuthRequest(AitbaarConfig.authSignUpUrl(), payload).mapCatching {
+            (it as? RemoteSignInResult.Authenticated)?.user
+                ?: throw IllegalStateException("Unexpected response from server.")
+        }
+    }
+
+    suspend fun verifyTwoFactor(
+        code: String,
+        backupCode: Boolean,
+        challengeCookie: String
+    ): Result<RemoteUser> = withContext(Dispatchers.IO) {
+        val payload = JSONObject().put("code", code.trim()).toString()
+        performAuthRequest(
+            AitbaarConfig.authTwoFactorVerifyUrl(backupCode),
+            payload,
+            challengeCookie
+        ).mapCatching {
+            (it as? RemoteSignInResult.Authenticated)?.user
+                ?: throw IllegalStateException("Two-factor verification did not complete sign-in.")
+        }
     }
 
     suspend fun signOut(cookieHeader: String?): Unit = withContext(Dispatchers.IO) {
@@ -147,7 +171,11 @@ object AitbaarRemoteClient {
         conn?.disconnect()
     }
 
-    private fun performAuthRequest(endpoint: String, jsonBody: String): Result<RemoteUser> {
+    private fun performAuthRequest(
+        endpoint: String,
+        jsonBody: String,
+        cookieHeader: String? = null
+    ): Result<RemoteSignInResult> {
         var conn: HttpURLConnection? = null
         return try {
             conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
@@ -160,6 +188,7 @@ object AitbaarRemoteClient {
                 setRequestProperty("Referer", "${AitbaarConfig.BASE_URL}/auth/login")
                 setRequestProperty("Content-Type", "application/json")
                 setRequestProperty("Accept", "application/json")
+                if (!cookieHeader.isNullOrBlank()) setRequestProperty("Cookie", cookieHeader)
             }
             OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(jsonBody) }
             val code = conn.responseCode
@@ -168,9 +197,13 @@ object AitbaarRemoteClient {
             val json = runCatching { JSONObject(body) }.getOrNull()
 
             if (code !in 200..299) {
-                val msg = json?.optString("message")?.takeIf { it.isNotBlank() }
+                val msg = when (json?.optString("code")) {
+                    "EMAIL_NOT_VERIFIED" -> "Confirm your email first. A verification link has been sent."
+                    "TOO_MANY_REQUESTS" -> "Too many sign-in attempts. Wait a few minutes and try again."
+                    else -> json?.optString("message")?.takeIf { it.isNotBlank() }
                     ?: json?.optString("error")?.takeIf { it.isNotBlank() }
                     ?: "Authentication failed (HTTP $code)."
+                }
                 return Result.failure(IllegalStateException(msg))
             }
 
@@ -179,20 +212,27 @@ object AitbaarRemoteClient {
                 .values
                 .flatten()
                 .map { it.substringBefore(";").trim() }
-                .filter { it.isNotEmpty() }
+                .filter { it.substringAfter("=", "").isNotBlank() }
             val mergedCookie = cookiePairs.joinToString("; ").takeIf { it.isNotBlank() }
+
+            if (json?.optBoolean("twoFactorRedirect") == true) {
+                val challengeCookie = mergedCookie
+                    ?: return Result.failure(IllegalStateException("Two-factor challenge did not include a session cookie. Please try again."))
+                return Result.success(RemoteSignInResult.RequiresTwoFactor(challengeCookie))
+            }
 
             val userObj = json?.optJSONObject("user")
                 ?: return Result.failure(IllegalStateException("Unexpected response from server."))
-            Result.success(
-                RemoteUser(
-                    id = userObj.getString("id"),
-                    name = userObj.optString("name", "Organizer"),
-                    email = userObj.optString("email", ""),
-                    role = userObj.optString("role", "HOST").uppercase(Locale.US),
-                    cookieHeader = mergedCookie
-                )
+            val sessionCookie = mergedCookie
+                ?: return Result.failure(IllegalStateException("The server did not return a sign-in session. Please try again."))
+            val user = RemoteUser(
+                id = userObj.getString("id"),
+                name = userObj.optString("name", "Organizer"),
+                email = userObj.optString("email", ""),
+                role = userObj.optString("role", "HOST").uppercase(Locale.US),
+                cookieHeader = sessionCookie
             )
+            Result.success(RemoteSignInResult.Authenticated(user))
         } catch (e: Exception) {
             Result.failure(IllegalStateException("Could not reach ${AitbaarConfig.BASE_URL}: ${e.message}"))
         } finally {
