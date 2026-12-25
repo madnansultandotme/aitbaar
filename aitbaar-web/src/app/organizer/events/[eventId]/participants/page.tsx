@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Download } from "lucide-react";
+import { Download, Users } from "lucide-react";
 import { requirePageEventAccess } from "@/lib/auth/authorization";
 import { db } from "@/lib/db/client";
 import { GUEST_SORTS, GUEST_TABS, listParticipants, type GuestSort, type GuestTab } from "@/server/services/participant.service";
@@ -97,7 +97,7 @@ export default async function ParticipantsPage({ params, searchParams }: { param
         </div>
       )}
 
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+      <div className="aitbaar-card-shadow mb-6 flex flex-wrap items-end justify-between gap-3 rounded-xl border border-line bg-white p-3.5">
         <form className="flex flex-1 flex-wrap gap-2" role="search">
           <input type="hidden" name="tab" value={tab} />
           <Input name="q" defaultValue={sp.q} placeholder="Name, email, email domain, organization" aria-label="Search guests" className="min-w-56 flex-1" />
@@ -145,6 +145,7 @@ export default async function ParticipantsPage({ params, searchParams }: { param
 
       {items.length === 0 ? (
         <EmptyState
+          icon={<Users />}
           title={sp.q || filter !== "all" || ticket ? "No guests match your search or filter" : `No guests in ${TAB_LABEL[tab]}`}
           description={
             sp.q || filter !== "all" || ticket || tab !== "going"

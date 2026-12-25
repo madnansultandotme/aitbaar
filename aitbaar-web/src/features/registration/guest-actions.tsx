@@ -76,17 +76,17 @@ export function GuestDetailButton({ eventId, guest }: { eventId: string; guest: 
         ref={ref}
         aria-labelledby={titleId}
         onClose={() => triggerRef.current?.focus()}
-        className="m-auto w-[min(34rem,94vw)] rounded-lg border border-line bg-white p-0 backdrop:bg-black/40"
+        className="aitbaar-card-shadow-lg m-auto w-[min(36rem,94vw)] rounded-2xl border border-line bg-white p-0 backdrop:bg-slate-950/45 backdrop:backdrop-blur-[2px]"
       >
-        <div className="flex items-center justify-between border-b border-line px-5 py-3">
-          <h2 id={titleId} className="font-semibold break-words">{guest.name}</h2>
+        <div className="flex items-center justify-between border-b border-line bg-surface/60 px-5 py-3.5">
+          <h2 id={titleId} className="text-base font-bold break-words text-ink">{guest.name}</h2>
           <Button type="button" variant="ghost" aria-label="Close" onClick={() => ref.current?.close()}>
             <X className="size-4" aria-hidden />
           </Button>
         </div>
-        <div className="max-h-[75vh] space-y-5 overflow-y-auto px-5 py-4 text-sm">
+        <div className="max-h-[75vh] space-y-5 overflow-y-auto px-5 py-5 text-sm">
           <div className="flex flex-wrap gap-2">
-            <Badge tone={STATUS_TONE[guest.status]}>{statusText(guest.status, guest.notGoingReason)}</Badge>
+            <Badge tone={STATUS_TONE[guest.status]} dot>{statusText(guest.status, guest.notGoingReason)}</Badge>
             {guest.ticketName && <Badge>{guest.ticketName}</Badge>}
             <Badge>{guest.source === "FORM" ? "Registration form" : "CSV import"}</Badge>
           </div>

@@ -135,14 +135,17 @@ export default async function Home() {
 
       <main id="main-content">
         {/* Hero */}
-        <section aria-labelledby="hero-heading" className="border-b border-line">
-          <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-16 lg:grid-cols-[1.1fr_0.9fr] lg:py-24">
+        <section aria-labelledby="hero-heading" className="aitbaar-hero-wash border-b border-line">
+          <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-16 lg:grid-cols-[1.12fr_0.88fr] lg:py-24">
             <div>
-              <p className="text-sm font-semibold tracking-wide text-brand uppercase">Aitbaar by Zeppelin Labs</p>
-              <h1 id="hero-heading" className="mt-3 text-4xl font-semibold tracking-tight text-ink sm:text-5xl">
-                Participation you can trust.
+              <p className="inline-flex items-center gap-2 rounded-full border border-brand-border bg-brand-soft px-3 py-1 text-xs font-semibold tracking-wide text-brand uppercase">
+                <BadgeCheck className="size-3.5" aria-hidden />
+                Aitbaar by Zeppelin Labs
+              </p>
+              <h1 id="hero-heading" className="mt-5 text-4xl font-bold tracking-tight text-ink sm:text-5xl lg:text-[3.4rem] lg:leading-[1.08]">
+                Participation you can <span className="text-brand">trust.</span>
               </h1>
-              <p className="mt-5 max-w-xl text-lg text-muted">
+              <p className="mt-5 max-w-xl text-lg leading-relaxed text-muted">
                 Aitbaar is an event platform for proof of attendance. Organizers take or import registrations, record who
                 actually showed up, and attendees generate certificates that anyone can verify online.
               </p>
@@ -164,33 +167,38 @@ export default async function Home() {
                   {state.hasParticipantSession ? "My certificates" : "Get my certificate"}
                 </ButtonLink>
               </div>
-              <p className="mt-4 text-sm text-muted">
+              <p className="mt-5 text-sm text-muted">
                 {!state.user && (
                   <>
                     Already organizing?{" "}
-                    <Link href="/auth/login" className="font-medium text-brand underline">Sign in</Link>
+                    <Link href="/auth/login" className="font-semibold text-brand hover:underline">Sign in</Link>
                     {" · "}
                   </>
                 )}
                 Have a certificate?{" "}
-                <Link href="/verify" className="font-medium text-brand underline">Verify it</Link>
+                <Link href="/verify" className="font-semibold text-brand hover:underline">Verify it</Link>
               </p>
             </div>
 
             {/* aria-label on a plain div is ignored by screen readers; a labelled figure is announced. */}
-            <figure className="rounded-lg border border-line bg-white p-5 sm:p-6" aria-labelledby="pipeline-caption">
-              <figcaption id="pipeline-caption" className="mb-4 text-sm font-semibold">From registration to a verified certificate</figcaption>
-              <ol className="relative space-y-1">
+            <figure className="aitbaar-card-shadow-lg overflow-hidden rounded-2xl border border-line bg-white" aria-labelledby="pipeline-caption">
+              <div className="flex items-center justify-between border-b border-line bg-brand px-5 py-3.5 text-white">
+                <figcaption id="pipeline-caption" className="text-sm font-semibold">From registration to verified proof</figcaption>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold">
+                  <span className="size-1.5 rounded-full bg-emerald-300" aria-hidden /> Server verified
+                </span>
+              </div>
+              <ol className="relative space-y-0.5 p-5 sm:p-6">
                 {PIPELINE.map((step, i) => (
-                  <li key={step.title} className="relative flex gap-4 py-3">
+                  <li key={step.title} className="relative flex gap-4 py-2.5">
                     {i < PIPELINE.length - 1 && (
-                      <span aria-hidden className="absolute top-12 bottom-[-0.25rem] left-[1.1rem] w-px bg-line" />
+                      <span aria-hidden className="absolute top-12 bottom-[-0.25rem] left-[1.18rem] w-px bg-brand-border" />
                     )}
-                    <span className="relative grid size-9 shrink-0 place-items-center rounded-md border border-line bg-brand-soft text-brand">
+                    <span className="relative grid size-10 shrink-0 place-items-center rounded-xl border border-brand-border bg-brand-soft text-brand shadow-xs">
                       <step.icon className="size-5" aria-hidden />
                     </span>
-                    <div>
-                      <p className="font-semibold">{step.title}</p>
+                    <div className="pt-0.5">
+                      <p className="font-semibold text-ink">{step.title}</p>
                       <p className="text-sm text-muted">{step.text}</p>
                     </div>
                   </li>
@@ -201,15 +209,15 @@ export default async function Home() {
         </section>
 
         {/* Core rule */}
-        <section aria-labelledby="rule-heading" className="border-b border-line">
-          <div className="mx-auto grid max-w-6xl gap-8 px-4 py-16 md:grid-cols-[1fr_1.3fr]">
+        <section aria-labelledby="rule-heading" className="border-b border-line bg-surface">
+          <div className="mx-auto grid max-w-6xl items-center gap-8 px-4 py-16 md:grid-cols-[1fr_1.3fr]">
             <div>
-              <p className="text-sm font-semibold tracking-wide text-brand uppercase">The rule behind it</p>
-              <h2 id="rule-heading" className="mt-2 text-3xl font-semibold tracking-tight">
+              <p className="text-xs font-semibold tracking-[0.14em] text-brand uppercase">The rule behind it</p>
+              <h2 id="rule-heading" className="mt-2 text-3xl font-bold tracking-tight text-ink">
                 Registration is not attendance.
               </h2>
             </div>
-            <div className="space-y-4 text-base text-muted">
+            <div className="aitbaar-card-shadow space-y-4 rounded-2xl border border-line bg-white p-6 text-base leading-relaxed text-muted sm:p-7">
               <p>
                 Most certificates are issued from a registration list, so they prove nothing about who actually came.
                 Aitbaar separates the two. A certificate is available only to someone who is registered for the event{" "}
@@ -224,7 +232,7 @@ export default async function Home() {
         </section>
 
         {/* How it works */}
-        <section id="how-it-works" aria-labelledby="how-heading" className="border-b border-line scroll-mt-16">
+        <section id="how-it-works" aria-labelledby="how-heading" className="border-b border-line bg-white scroll-mt-16">
           <div className="mx-auto max-w-6xl px-4 py-16">
             <SectionHeading
               id="how-heading"
@@ -233,60 +241,69 @@ export default async function Home() {
               text="Organizers set the event up. Attendees do the rest themselves."
             />
             <div className="mt-10 grid gap-6 md:grid-cols-2">
-              <div className="rounded-lg border border-line p-6">
-                <div className="mb-4 flex items-center gap-3">
-                  <span className="grid size-10 place-items-center rounded-md bg-brand-soft text-brand">
+              <div className="aitbaar-card-shadow flex flex-col rounded-2xl border border-line bg-white p-6 sm:p-7">
+                <div className="mb-5 flex items-center gap-3">
+                  <span className="grid size-11 place-items-center rounded-xl bg-brand text-white shadow-xs">
                     <CalendarPlus className="size-5" aria-hidden />
                   </span>
-                  <h3 className="text-lg font-semibold">For organizers</h3>
+                  <div>
+                    <h3 className="text-lg font-bold text-ink">For organizers</h3>
+                    <p className="text-xs text-muted">Web studio & offline Android companion</p>
+                  </div>
                 </div>
                 <ol className="space-y-4">
                   {ORGANIZER_STEPS.map((text, i) => (
                     <li key={text} className="flex gap-3">
-                      <span className="grid size-6 shrink-0 place-items-center rounded-full border border-line text-xs font-semibold text-muted">
+                      <span className="grid size-6 shrink-0 place-items-center rounded-full bg-brand-soft text-xs font-bold text-brand">
                         {i + 1}
                       </span>
-                      <p className="text-sm text-ink">{text}</p>
+                      <p className="text-sm leading-relaxed text-ink">{text}</p>
                     </li>
                   ))}
                 </ol>
-                <ButtonLink
-                  href={state.dashboardHref ?? (state.registrationOpen ? "/auth/register" : "/auth/login")}
-                  variant="secondary"
-                  className="mt-6"
-                >
-                  {state.user ? "Open dashboard" : state.registrationOpen ? "Start organizing" : "Organizer sign in"}
-                </ButtonLink>
+                <div className="mt-auto pt-6">
+                  <ButtonLink
+                    href={state.dashboardHref ?? (state.registrationOpen ? "/auth/register" : "/auth/login")}
+                    variant="secondary"
+                  >
+                    {state.user ? "Open dashboard" : state.registrationOpen ? "Start organizing" : "Organizer sign in"}
+                  </ButtonLink>
+                </div>
               </div>
 
-              <div className="rounded-lg border border-line p-6">
-                <div className="mb-4 flex items-center gap-3">
-                  <span className="grid size-10 place-items-center rounded-md bg-brand-soft text-brand">
+              <div className="aitbaar-card-shadow flex flex-col rounded-2xl border border-line bg-white p-6 sm:p-7">
+                <div className="mb-5 flex items-center gap-3">
+                  <span className="grid size-11 place-items-center rounded-xl bg-gold-soft text-gold ring-1 ring-gold/30">
                     <UserCheck className="size-5" aria-hidden />
                   </span>
-                  <h3 className="text-lg font-semibold">For participants</h3>
+                  <div>
+                    <h3 className="text-lg font-bold text-ink">For participants</h3>
+                    <p className="text-xs text-muted">No account or password needed</p>
+                  </div>
                 </div>
                 <ol className="space-y-4">
                   {PARTICIPANT_STEPS.map((text, i) => (
                     <li key={text} className="flex gap-3">
-                      <span className="grid size-6 shrink-0 place-items-center rounded-full border border-line text-xs font-semibold text-muted">
+                      <span className="grid size-6 shrink-0 place-items-center rounded-full bg-surface text-xs font-bold text-ink">
                         {i + 1}
                       </span>
-                      <p className="text-sm text-ink">{text}</p>
+                      <p className="text-sm leading-relaxed text-ink">{text}</p>
                     </li>
                   ))}
                 </ol>
-                <p className="mt-4 text-sm text-muted">No account is needed. Your registered email is your identity.</p>
-                <ButtonLink href="/certificates" variant="secondary" className="mt-4">
-                  Get my certificate
-                </ButtonLink>
+                <p className="mt-5 text-sm text-muted">Your registered email is your identity.</p>
+                <div className="mt-auto pt-4">
+                  <ButtonLink href="/certificates" variant="secondary">
+                    Get my certificate
+                  </ButtonLink>
+                </div>
               </div>
             </div>
           </div>
         </section>
 
         {/* Features */}
-        <section id="features" aria-labelledby="features-heading" className="border-b border-line scroll-mt-16">
+        <section id="features" aria-labelledby="features-heading" className="border-b border-line bg-surface scroll-mt-16">
           <div className="mx-auto max-w-6xl px-4 py-16">
             <SectionHeading
               id="features-heading"
@@ -295,12 +312,15 @@ export default async function Home() {
             />
             <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {FEATURES.map((f) => (
-                <li key={f.title} className="rounded-lg border border-line p-5">
-                  <span className="grid size-10 place-items-center rounded-md bg-brand-soft text-brand">
+                <li
+                  key={f.title}
+                  className="aitbaar-card-shadow rounded-2xl border border-line bg-white p-6 transition-all duration-150 hover:-translate-y-0.5 hover:border-brand/35"
+                >
+                  <span className="grid size-11 place-items-center rounded-xl bg-brand-soft text-brand">
                     <f.icon className="size-5" aria-hidden />
                   </span>
-                  <h3 className="mt-4 font-semibold">{f.title}</h3>
-                  <p className="mt-1.5 text-sm text-muted">{f.text}</p>
+                  <h3 className="mt-4 text-base font-bold text-ink">{f.title}</h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-muted">{f.text}</p>
                 </li>
               ))}
             </ul>
@@ -308,8 +328,8 @@ export default async function Home() {
         </section>
 
         {/* Verification */}
-        <section id="verification" aria-labelledby="verify-heading" className="border-b border-line scroll-mt-16">
-          <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 lg:grid-cols-2">
+        <section id="verification" aria-labelledby="verify-heading" className="border-b border-line bg-white scroll-mt-16">
+          <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-16 lg:grid-cols-2">
             <div>
               <SectionHeading
                 id="verify-heading"
@@ -317,30 +337,32 @@ export default async function Home() {
                 title="Anyone can check a certificate"
                 text="Every certificate has an ID such as CERT-HKD-2026-000921 and a QR code that opens its public verification page. Employers, universities and organizers can confirm it in seconds, with no account."
               />
-              <div className="mt-6 flex flex-wrap gap-3">
-                <ButtonLink href="/verify">Verify a certificate</ButtonLink>
+              <div className="mt-7 flex flex-wrap gap-3">
+                <ButtonLink href="/verify" className="min-h-11 px-5">
+                  Verify a certificate <ArrowRight className="size-4" aria-hidden />
+                </ButtonLink>
               </div>
             </div>
-            <div className="space-y-6 rounded-lg border border-line p-6">
+            <div className="aitbaar-card-shadow space-y-6 rounded-2xl border border-line bg-surface/60 p-6 sm:p-7">
               <div>
-                <p className="mb-3 flex items-center gap-2 text-sm font-semibold">
+                <p className="mb-3 flex items-center gap-2 text-sm font-bold text-ink">
                   <Eye className="size-4 text-ok" aria-hidden /> The page shows
                 </p>
                 <ul className="flex flex-wrap gap-2">
                   {SHOWN.map((item) => (
-                    <li key={item} className={`${pill} border-green-200 bg-ok-soft text-ok hover:border-ok`}>
+                    <li key={item} className={`${pill} border-emerald-200 bg-ok-soft text-ok`}>
                       <Check className="size-3.5" aria-hidden /> {item}
                     </li>
                   ))}
                 </ul>
               </div>
               <div>
-                <p className="mb-3 flex items-center gap-2 text-sm font-semibold">
+                <p className="mb-3 flex items-center gap-2 text-sm font-bold text-ink">
                   <EyeOff className="size-4 text-bad" aria-hidden /> It never shows
                 </p>
                 <ul className="flex flex-wrap gap-2">
                   {HIDDEN.map((item) => (
-                    <li key={item} className={`${pill} border-line bg-surface text-muted hover:border-muted`}>
+                    <li key={item} className={`${pill} border-line bg-white text-muted`}>
                       {item}
                     </li>
                   ))}
@@ -355,7 +377,7 @@ export default async function Home() {
         </section>
 
         {/* Trust */}
-        <section aria-labelledby="trust-heading" className="border-b border-line">
+        <section aria-labelledby="trust-heading" className="border-b border-line bg-surface">
           <div className="mx-auto max-w-6xl px-4 py-16">
             <SectionHeading
               id="trust-heading"
@@ -364,13 +386,13 @@ export default async function Home() {
             />
             <ul className="mt-10 grid gap-4 sm:grid-cols-2">
               {TRUST.map((t) => (
-                <li key={t.title} className="flex gap-4 rounded-lg border border-line p-5">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-md bg-brand-soft text-brand">
+                <li key={t.title} className="aitbaar-card-shadow flex gap-4 rounded-2xl border border-line bg-white p-6">
+                  <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand">
                     <t.icon className="size-5" aria-hidden />
                   </span>
                   <div>
-                    <h3 className="font-semibold">{t.title}</h3>
-                    <p className="mt-1 text-sm text-muted">{t.text}</p>
+                    <h3 className="font-bold text-ink">{t.title}</h3>
+                    <p className="mt-1 text-sm leading-relaxed text-muted">{t.text}</p>
                   </div>
                 </li>
               ))}
@@ -379,14 +401,14 @@ export default async function Home() {
         </section>
 
         {/* Final call */}
-        <section aria-labelledby="cta-heading">
+        <section aria-labelledby="cta-heading" className="bg-white">
           <div className="mx-auto max-w-6xl px-4 py-16">
-            <div className="flex flex-col items-start justify-between gap-6 rounded-lg border border-line p-8 md:flex-row md:items-center">
+            <div className="aitbaar-card-shadow-lg flex flex-col items-start justify-between gap-6 rounded-2xl bg-brand p-8 text-white sm:p-10 md:flex-row md:items-center">
               <div className="max-w-xl">
-                <h2 id="cta-heading" className="text-2xl font-semibold tracking-tight">
+                <h2 id="cta-heading" className="text-2xl font-bold tracking-tight sm:text-3xl">
                   Run your next event with proof of attendance.
                 </h2>
-                <p className="mt-2 text-muted">
+                <p className="mt-2 text-emerald-100">
                   {state.user
                     ? "Open your dashboard to create an event, take registrations and open check-in."
                     : "Create an organizer account, take registrations and open check-in."}
@@ -394,13 +416,28 @@ export default async function Home() {
               </div>
               <div className="flex flex-wrap gap-3">
                 {state.user ? (
-                  <ButtonLink href={state.dashboardHref ?? "/dashboard"} className="min-h-12 px-6 text-base">Go to dashboard</ButtonLink>
+                  <Link
+                    href={state.dashboardHref ?? "/dashboard"}
+                    className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-white px-6 text-base font-semibold text-brand shadow-sm transition-colors hover:bg-emerald-50"
+                  >
+                    Go to dashboard <ArrowRight className="size-4" aria-hidden />
+                  </Link>
                 ) : (
                   <>
                     {state.registrationOpen && (
-                      <ButtonLink href="/auth/register" className="min-h-12 px-6 text-base">Create organizer account</ButtonLink>
+                      <Link
+                        href="/auth/register"
+                        className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-white px-6 text-base font-semibold text-brand shadow-sm transition-colors hover:bg-emerald-50"
+                      >
+                        Create organizer account
+                      </Link>
                     )}
-                    <ButtonLink href="/auth/login" variant="secondary" className="min-h-12 px-6 text-base">Sign in</ButtonLink>
+                    <Link
+                      href="/auth/login"
+                      className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-white/35 bg-white/10 px-6 text-base font-semibold text-white transition-colors hover:bg-white/20"
+                    >
+                      Sign in
+                    </Link>
                   </>
                 )}
               </div>

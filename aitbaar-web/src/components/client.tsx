@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { Check, Copy } from "lucide-react";
 import { startTransition, useEffect, useRef, useState, useTransition, type ComponentProps, type FormEvent } from "react";
 import { Button, Notice } from "@/components/ui";
 import type { FormState } from "@/features/form-state";
@@ -67,6 +68,11 @@ export function CopyButton({ value, label = "Copy" }: { value: string; label?: s
         setTimeout(() => setResult(null), outcome === "failed" ? 3000 : 1800);
       }}
     >
+      {result === "copied" ? (
+        <Check className="size-4 text-ok" aria-hidden />
+      ) : (
+        <Copy className="size-4 text-muted" aria-hidden />
+      )}
       <span aria-live="polite">{result === "copied" ? "Copied" : result === "failed" ? "Copy failed" : label}</span>
     </Button>
   );

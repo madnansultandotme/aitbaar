@@ -43,10 +43,22 @@ fun VerifyScreen(
     var query by remember(prefillId) { mutableStateOf(prefillId.orEmpty()) }
     var isLoading by remember { mutableStateOf(false) }
     var outcome by remember { mutableStateOf<AitbaarRemoteClient.RemoteVerifyResult?>(null) }
+    var showScanner by remember { mutableStateOf(false) }
+
+    fun extractCertificateId(raw: String): String {
+        val trimmed = raw.trim()
+        // Support full verification URLs embedded in certificate QR codes
+        val verifyMatch = Regex("/verify/([^/?#]+)", RegexOption.IGNORE_CASE).find(trimmed)
+        return (verifyMatch?.groupValues?.get(1) ?: trimmed)
+            .let { runCatching { Uri.decode(it) }.getOrDefault(it) }
+            .trim()
+            .uppercase()
+    }
 
     fun runVerify(id: String) {
-        val clean = id.trim()
+        val clean = extractCertificateId(id)
         if (clean.isEmpty()) return
+        query = clean
         isLoading = true
         outcome = null
         scope.launch {
@@ -64,7 +76,7 @@ fun VerifyScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(AitbaarWhite)
+            .background(AitbaarCanvas)
             .let { if (onBack != null) it.safeDrawingPadding() else it }
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
@@ -96,7 +108,7 @@ fun VerifyScreen(
             )
         }
 
-        AitbaarCard {
+        AitbaarCard(shadowElevation = 2.dp) {
             AitbaarTextField(
                 value = query,
                 onValueChange = {
@@ -105,20 +117,29 @@ fun VerifyScreen(
                 },
                 label = "Certificate ID",
                 placeholder = "CERT-HKD-2026-000001",
-                supportingText = "Format: CERT-CODE-YYYY-000001",
-                leadingIcon = Icons.Outlined.QrCodeScanner,
+                supportingText = "Enter the printed ID or scan its QR code",
+                leadingIcon = Icons.Outlined.Verified,
                 modifier = Modifier.testTag("verify_id_input")
             )
             Spacer(Modifier.height(14.dp))
-            AitbaarPrimaryButton(
-                text = if (isLoading) "Checking server..." else "Verify Certificate",
-                onClick = { runVerify(query) },
-                enabled = !isLoading && query.isNotBlank() && state.isOnline,
-                icon = Icons.Outlined.Verified,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("verify_submit_button")
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AitbaarPrimaryButton(
+                    text = if (isLoading) "Checking..." else "Verify",
+                    onClick = { runVerify(query) },
+                    enabled = !isLoading && query.isNotBlank() && state.isOnline,
+                    icon = Icons.Outlined.Verified,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("verify_submit_button")
+                )
+                AitbaarSecondaryButton(
+                    text = "Scan QR",
+                    icon = Icons.Outlined.QrCodeScanner,
+                    onClick = { showScanner = true },
+                    enabled = state.isOnline && !isLoading,
+                    modifier = Modifier.testTag("verify_scan_qr_button")
+                )
+            }
         }
 
         if (isLoading) {
@@ -130,10 +151,10 @@ fun VerifyScreen(
         when (val res = outcome) {
             is AitbaarRemoteClient.RemoteVerifyResult.NotFound -> {
                 AitbaarCard(borderColor = AitbaarBadBorder, containerColor = AitbaarBadSoft) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.ErrorOutline, contentDescription = null, tint = AitbaarBad, modifier = Modifier.size(28.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.ErrorOutline, contentDescription = null, tint = AitbaarBad, modifier = Modifier.size(30.dp))
                         Column {
-                            Text("Certificate not found", style = MaterialTheme.typography.titleLarge.copy(color = AitbaarBad))
+                            Text("Certificate not found", style = MaterialTheme.typography.titleMedium.copy(color = AitbaarBad, fontWeight = FontWeight.Bold))
                             Text(
                                 "Check the ID and try again. Only issued certificates on aitbaar.zebuilderspakistan.tech appear here.",
                                 style = MaterialTheme.typography.bodySmall.copy(color = AitbaarBad)
@@ -152,8 +173,36 @@ fun VerifyScreen(
             is AitbaarRemoteClient.RemoteVerifyResult.Found -> {
                 VerifiedCertificateCard(res.info)
             }
-            null -> Unit
+            null -> {
+                AitbaarCard(containerColor = AitbaarWhite) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+                        Icon(Icons.Outlined.Shield, contentDescription = null, tint = AitbaarBrand, modifier = Modifier.size(20.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                "Privacy-first verification",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, color = AitbaarInk)
+                            )
+                            Text(
+                                "Shows participant name, event, certificate type, issue date, and status. Revoked credentials stay on record and display clearly as revoked.",
+                                style = MaterialTheme.typography.bodySmall.copy(color = AitbaarMuted)
+                            )
+                        }
+                    }
+                }
+            }
         }
+    }
+
+    if (showScanner) {
+        QrScannerDialog(
+            eventName = "Certificate Verification",
+            feedback = null,
+            onCodeScanned = { code ->
+                showScanner = false
+                runVerify(code)
+            },
+            onDismiss = { showScanner = false }
+        )
     }
 }
 
@@ -164,9 +213,10 @@ private fun VerifiedCertificateCard(info: VerifiedCertificateInfo) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.5.dp, if (revoked) AitbaarBadBorder else AitbaarOkBorder, RoundedCornerShape(12.dp)),
-        shape = RoundedCornerShape(12.dp),
-        color = AitbaarWhite
+            .border(1.5.dp, if (revoked) AitbaarBadBorder else AitbaarOkBorder, RoundedCornerShape(16.dp)),
+        shape = RoundedCornerShape(16.dp),
+        color = AitbaarWhite,
+        shadowElevation = 2.dp
     ) {
         Column {
             Box(
@@ -180,22 +230,20 @@ private fun VerifiedCertificateCard(info: VerifiedCertificateInfo) {
                         imageVector = if (revoked) Icons.Outlined.Block else Icons.Outlined.Verified,
                         contentDescription = null,
                         tint = if (revoked) AitbaarBad else AitbaarOk,
-                        modifier = Modifier.size(32.dp)
+                        modifier = Modifier.size(34.dp)
                     )
                     Column {
                         Text(
                             text = if (revoked) "Certificate Revoked" else "Certificate Verified",
                             style = MaterialTheme.typography.headlineSmall.copy(
                                 color = if (revoked) AitbaarBad else AitbaarOk,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.Bold
                             )
                         )
-                        if (revoked) {
-                            Text(
-                                "This certificate is no longer valid.",
-                                style = MaterialTheme.typography.bodySmall.copy(color = AitbaarBad)
-                            )
-                        }
+                        Text(
+                            text = if (revoked) "This certificate is no longer valid." else "Authentic record confirmed on Aitbaar server.",
+                            style = MaterialTheme.typography.bodySmall.copy(color = if (revoked) AitbaarBad else AitbaarOk)
+                        )
                     }
                 }
             }
@@ -219,7 +267,7 @@ private fun VerifiedCertificateCard(info: VerifiedCertificateInfo) {
                 VerifyRow("Issued", DateUtil.formatDateFromMillis(info.issuedAt))
                 VerifyRow("Certificate ID", info.certificateId, mono = true, showDivider = false)
             }
-            Box(modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp)) {
+            Box(modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 18.dp)) {
                 AitbaarSecondaryButton(
                     text = "Open Verification Page on Web",
                     icon = Icons.Outlined.OpenInNew,
@@ -239,12 +287,16 @@ private fun VerifiedCertificateCard(info: VerifiedCertificateInfo) {
 private fun VerifyRow(label: String, value: String, mono: Boolean = false, showDivider: Boolean = true) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(vertical = 10.dp)) {
-            Text(label.uppercase(), style = MaterialTheme.typography.labelSmall.copy(color = AitbaarMuted))
+            Text(
+                label.uppercase(),
+                style = MaterialTheme.typography.labelSmall.copy(color = AitbaarMuted, fontWeight = FontWeight.SemiBold)
+            )
             Spacer(Modifier.height(2.dp))
             Text(
                 text = value,
                 style = MaterialTheme.typography.titleMedium.copy(
                     color = AitbaarInk,
+                    fontWeight = FontWeight.SemiBold,
                     fontFamily = if (mono) FontFamily.Monospace else null
                 )
             )

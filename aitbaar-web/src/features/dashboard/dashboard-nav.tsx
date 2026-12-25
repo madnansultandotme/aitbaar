@@ -30,7 +30,7 @@ const ICONS: Record<NavIcon, LucideIcon> = {
 export function DashboardNav({ items }: { items: DashboardNavItem[] }) {
   const pathname = usePathname();
   return (
-    <nav aria-label="Main" className="flex gap-1 overflow-x-auto px-3 pb-3 md:flex-col md:overflow-visible md:pb-0">
+    <nav aria-label="Main" className="flex gap-1.5 overflow-x-auto px-3 pb-3 md:flex-col md:overflow-visible md:pb-0">
       {items.map((item) => {
         const active = isNavActive(item.href, pathname);
         const Icon = ICONS[item.icon];
@@ -40,11 +40,13 @@ export function DashboardNav({ items }: { items: DashboardNavItem[] }) {
             href={item.href}
             aria-current={active ? "page" : undefined}
             className={cx(
-              "flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap",
-              active ? "bg-brand text-white" : "text-ink hover:bg-white",
+              "flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium whitespace-nowrap transition-all",
+              active
+                ? "bg-brand text-white shadow-sm shadow-brand/20"
+                : "text-muted hover:bg-surface hover:text-ink",
             )}
           >
-            <Icon className={cx("size-4", active ? "text-white" : "text-muted")} aria-hidden />
+            <Icon className={cx("size-4 shrink-0", active ? "text-white" : "text-muted")} aria-hidden />
             {item.label}
           </Link>
         );

@@ -1,36 +1,45 @@
 package digital.zeppelinlabs.aitbaar
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Verified
-import androidx.compose.material.icons.outlined.Event
-import androidx.compose.material.icons.outlined.Sync
-import androidx.compose.material.icons.outlined.Verified
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import digital.zeppelinlabs.aitbaar.domain.AitbaarConfig
 import digital.zeppelinlabs.aitbaar.ui.AitbaarViewModel
 import digital.zeppelinlabs.aitbaar.ui.components.AitbaarBrandLogo
 import digital.zeppelinlabs.aitbaar.ui.components.AitbaarDangerButton
 import digital.zeppelinlabs.aitbaar.ui.components.BadgeTone
+import digital.zeppelinlabs.aitbaar.ui.components.InitialsAvatar
 import digital.zeppelinlabs.aitbaar.ui.components.StatusBadge
 import digital.zeppelinlabs.aitbaar.ui.screens.AuthScreen
 import digital.zeppelinlabs.aitbaar.ui.screens.DoorCheckInScreen
+import digital.zeppelinlabs.aitbaar.ui.screens.EventDetailScreen
 import digital.zeppelinlabs.aitbaar.ui.screens.OrganizerWorkspaceScreen
 import digital.zeppelinlabs.aitbaar.ui.screens.SyncCenterScreen
 import digital.zeppelinlabs.aitbaar.ui.screens.VerifyScreen
@@ -50,6 +59,7 @@ private enum class AppTab(
 class MainActivity : ComponentActivity() {
     private val viewModel: AitbaarViewModel by viewModels()
 
+    @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -57,10 +67,13 @@ class MainActivity : ComponentActivity() {
             AitbaarTheme {
                 val state by viewModel.uiState.collectAsStateWithLifecycle()
                 val snackbarHostState = remember { SnackbarHostState() }
+                val ctx = LocalContext.current
 
                 var currentTab by remember { mutableStateOf(AppTab.EVENTS) }
+                var activeDetailEventId by remember { mutableStateOf<String?>(null) }
                 var activeDoorEventId by remember { mutableStateOf<String?>(null) }
                 var showPublicVerify by remember { mutableStateOf(false) }
+                var showAccountSheet by remember { mutableStateOf(false) }
                 var showSignOutConfirm by remember { mutableStateOf(false) }
 
                 LaunchedEffect(state.snackbarMessage) {
@@ -74,6 +87,8 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(state.activeUser) {
                     if (state.activeUser == null) {
                         activeDoorEventId = null
+                        activeDetailEventId = null
+                        showAccountSheet = false
                         currentTab = AppTab.EVENTS
                     } else {
                         showPublicVerify = false
@@ -124,6 +139,7 @@ class MainActivity : ComponentActivity() {
                                         vm = viewModel,
                                         onSignedIn = {
                                             currentTab = AppTab.EVENTS
+                                            activeDetailEventId = null
                                             activeDoorEventId = null
                                             showPublicVerify = false
                                         },
@@ -136,11 +152,11 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    // 3. Authenticated full-screen Door Check-In flow (no top/bottom chrome)
+                    // 3. Authenticated full-screen Door Check-In flow (returns to EventDetail if set)
                     activeDoorEventId != null -> {
                         BackHandler { activeDoorEventId = null }
                         Scaffold(
-                            containerColor = AitbaarWhite,
+                            containerColor = AitbaarCanvas,
                             snackbarHost = { SnackbarHost(snackbarHostState) }
                         ) { innerPadding ->
                             Box(
@@ -158,17 +174,42 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    // 4. Authenticated Organizer Workspace (Events / Sync / Verify)
+                    // 4. Authenticated native Event Detail Hub
+                    activeDetailEventId != null -> {
+                        BackHandler { activeDetailEventId = null }
+                        Scaffold(
+                            containerColor = AitbaarCanvas,
+                            snackbarHost = { SnackbarHost(snackbarHostState) }
+                        ) { innerPadding ->
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(innerPadding)
+                            ) {
+                                EventDetailScreen(
+                                    eventId = activeDetailEventId!!,
+                                    state = state,
+                                    vm = viewModel,
+                                    onBack = { activeDetailEventId = null },
+                                    onOpenDoorCheckIn = { eventId ->
+                                        activeDoorEventId = eventId
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    // 5. Authenticated Organizer Workspace (Events / Sync / Verify)
                     else -> {
                         BackHandler(enabled = currentTab != AppTab.EVENTS) {
                             currentTab = AppTab.EVENTS
                         }
 
+                        val user = state.activeUser!!
                         val queueAlertCount = state.pendingUploadCount + state.failedUploadCount
 
-                        @OptIn(ExperimentalMaterial3Api::class)
                         Scaffold(
-                            containerColor = AitbaarWhite,
+                            containerColor = AitbaarCanvas,
                             snackbarHost = { SnackbarHost(snackbarHostState) },
                             topBar = {
                                 Surface(
@@ -185,26 +226,20 @@ class MainActivity : ComponentActivity() {
                                             actions = {
                                                 StatusBadge(
                                                     text = if (state.isOnline) "Online" else "Offline",
-                                                    tone = if (state.isOnline) BadgeTone.OK else BadgeTone.WARN
+                                                    tone = if (state.isOnline) BadgeTone.OK else BadgeTone.WARN,
+                                                    dot = true,
+                                                    pulse = state.isOnline
                                                 )
                                                 Spacer(Modifier.width(4.dp))
                                                 IconButton(
-                                                    onClick = {
-                                                        if (queueAlertCount > 0) {
-                                                            showSignOutConfirm = true
-                                                        } else {
-                                                            viewModel.signOut {
-                                                                activeDoorEventId = null
-                                                                currentTab = AppTab.EVENTS
-                                                            }
-                                                        }
-                                                    },
-                                                    modifier = Modifier.testTag("sign_out_button")
+                                                    onClick = { showAccountSheet = true },
+                                                    modifier = Modifier.testTag("account_menu_button")
                                                 ) {
-                                                    Icon(
-                                                        imageVector = Icons.AutoMirrored.Outlined.Logout,
-                                                        contentDescription = "Sign out",
-                                                        tint = AitbaarMuted
+                                                    InitialsAvatar(
+                                                        name = user.name,
+                                                        size = 34.dp,
+                                                        containerColor = AitbaarBrandSoft,
+                                                        contentColor = AitbaarBrand
                                                     )
                                                 }
                                             }
@@ -268,13 +303,16 @@ class MainActivity : ComponentActivity() {
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .background(AitbaarWhite)
+                                    .background(AitbaarCanvas)
                                     .padding(innerPadding)
                             ) {
                                 when (currentTab) {
                                     AppTab.EVENTS -> OrganizerWorkspaceScreen(
                                         state = state,
                                         vm = viewModel,
+                                        onOpenEventDetail = { eventId ->
+                                            activeDetailEventId = eventId
+                                        },
                                         onOpenDoorCheckIn = { eventId ->
                                             activeDoorEventId = eventId
                                         }
@@ -292,6 +330,168 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
                             }
+                        }
+                    }
+                }
+
+                if (showAccountSheet && state.activeUser != null) {
+                    val user = state.activeUser!!
+                    val cachedCount = state.offlineEvents.count { it.lastSyncedAt != null }
+                    val queueAlertCount = state.pendingUploadCount + state.failedUploadCount
+                    val openWeb: (String) -> Unit = { url ->
+                        showAccountSheet = false
+                        ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                    }
+
+                    ModalBottomSheet(
+                        onDismissRequest = { showAccountSheet = false },
+                        containerColor = AitbaarWhite,
+                        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp)
+                                .padding(bottom = 28.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            // Profile header
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                InitialsAvatar(
+                                    name = user.name,
+                                    size = 50.dp,
+                                    containerColor = AitbaarBrand,
+                                    contentColor = AitbaarWhite
+                                )
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        user.name,
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            color = AitbaarInk
+                                        ),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        user.email,
+                                        style = MaterialTheme.typography.bodySmall.copy(color = AitbaarMuted),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Spacer(Modifier.height(2.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        StatusBadge(
+                                            text = user.role.replaceFirstChar { it.uppercase() },
+                                            tone = BadgeTone.BRAND
+                                        )
+                                        StatusBadge(
+                                            text = if (state.isOnline) "Connected" else "Offline",
+                                            tone = if (state.isOnline) BadgeTone.OK else BadgeTone.WARN,
+                                            dot = true,
+                                            pulse = state.isOnline
+                                        )
+                                    }
+                                }
+                            }
+
+                            // Offline status summary strip
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = AitbaarSurface,
+                                border = BorderStroke(1.dp, AitbaarLine),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column {
+                                        Text(
+                                            "Connected server",
+                                            style = MaterialTheme.typography.labelSmall.copy(color = AitbaarMuted)
+                                        )
+                                        Text(
+                                            "aitbaar.zebuilderspakistan.tech",
+                                            style = MaterialTheme.typography.bodySmall.copy(
+                                                color = AitbaarInk,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        )
+                                    }
+                                    Text(
+                                        "$cachedCount cached · $queueAlertCount queued",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            color = if (queueAlertCount > 0) AitbaarWarn else AitbaarBrand,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    )
+                                }
+                            }
+
+                            // Web Studio Shortcuts
+                            Text(
+                                "WEB STUDIO",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    color = AitbaarMuted,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                AccountSheetLink(
+                                    title = "Organizer Dashboard",
+                                    subtitle = "Full web console, analytics & bulk actions",
+                                    icon = Icons.Outlined.Dashboard,
+                                    onClick = { openWeb(AitbaarConfig.organizerHomeUrl()) }
+                                )
+                                AccountSheetLink(
+                                    title = "Public Profile Page",
+                                    subtitle = "Branding, logo, bio & organizer slug",
+                                    icon = Icons.Outlined.Badge,
+                                    onClick = { openWeb(AitbaarConfig.organizerProfileUrl()) }
+                                )
+                                AccountSheetLink(
+                                    title = "Security & 2FA",
+                                    subtitle = "Authenticator app, backup codes & password",
+                                    icon = Icons.Outlined.Security,
+                                    onClick = { openWeb(AitbaarConfig.organizerSecurityUrl()) }
+                                )
+                                AccountSheetLink(
+                                    title = "Certificate Templates",
+                                    subtitle = "Visual certificate designer & font layout",
+                                    icon = Icons.Outlined.Draw,
+                                    onClick = { openWeb(AitbaarConfig.organizerTemplatesUrl()) }
+                                )
+                            }
+
+                            HorizontalDivider(color = AitbaarLine)
+
+                            AitbaarDangerButton(
+                                text = "Sign out",
+                                icon = Icons.AutoMirrored.Outlined.Logout,
+                                onClick = {
+                                    showAccountSheet = false
+                                    if (queueAlertCount > 0) {
+                                        showSignOutConfirm = true
+                                    } else {
+                                        viewModel.signOut {
+                                            activeDoorEventId = null
+                                            activeDetailEventId = null
+                                            currentTab = AppTab.EVENTS
+                                        }
+                                    }
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("sign_out_button")
+                            )
                         }
                     }
                 }
@@ -314,6 +514,7 @@ class MainActivity : ComponentActivity() {
                                     showSignOutConfirm = false
                                     viewModel.signOut {
                                         activeDoorEventId = null
+                                        activeDetailEventId = null
                                         currentTab = AppTab.EVENTS
                                     }
                                 }
@@ -333,3 +534,60 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+
+@Composable
+private fun AccountSheetLink(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(12.dp),
+        color = AitbaarWhite,
+        border = BorderStroke(1.dp, AitbaarLine),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .background(AitbaarBrandSoft, RoundedCornerShape(9.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, contentDescription = null, tint = AitbaarBrand, modifier = Modifier.size(18.dp))
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        color = AitbaarInk
+                    )
+                )
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodySmall.copy(color = AitbaarMuted),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Icon(
+                Icons.AutoMirrored.Outlined.OpenInNew,
+                contentDescription = "Open in browser",
+                tint = AitbaarMuted,
+                modifier = Modifier.size(16.dp)
+            )
+        }
+    }
+}
+

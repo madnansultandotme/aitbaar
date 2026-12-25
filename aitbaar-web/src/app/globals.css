@@ -2,30 +2,69 @@
 
 @theme inline {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --color-ink: #111827;
-  --color-muted: #4b5563;
-  --color-line: #d9dee5;
-  --color-surface: #f6f7f9;
+  --color-ink: #0f172a;
+  --color-muted: #475569;
+  --color-line: #dce2e9;
+  --color-surface: #f5f7fa;
+  --color-surface-raised: #ffffff;
   --color-brand: #14463c;
-  --color-brand-hover: #0f352e;
-  --color-brand-soft: #e7f0ed;
-  --color-ok: #166534;
-  --color-ok-soft: #e6f4ea;
-  --color-warn: #8a5a00;
-  --color-warn-soft: #fff4d6;
-  --color-bad: #a11d1d;
-  --color-bad-soft: #fde8e8;
+  --color-brand-hover: #0e352d;
+  --color-brand-soft: #e6f1ee;
+  --color-brand-border: #b6d8ce;
+  --color-gold: #b5944e;
+  --color-gold-soft: #fbf6ea;
+  --color-ok: #15803d;
+  --color-ok-soft: #e7f6ec;
+  --color-warn: #92400e;
+  --color-warn-soft: #fef3c7;
+  --color-bad: #b91c1c;
+  --color-bad-soft: #fee2e2;
 }
 
 :root {
   color-scheme: light;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 body {
-  background: #ffffff;
+  background: #f8fafb;
   color: var(--color-ink);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.aitbaar-hero-wash {
+  background-color: #ffffff;
+  background-image:
+    radial-gradient(65rem 36rem at 88% -10%, rgba(20, 70, 60, 0.09), transparent 60%),
+    radial-gradient(45rem 26rem at 12% 18%, rgba(181, 148, 78, 0.08), transparent 60%);
+}
+
+.aitbaar-auth-wash {
+  background-color: #f5f7fa;
+  background-image:
+    radial-gradient(48rem 28rem at 50% -10%, rgba(20, 70, 60, 0.1), transparent 65%),
+    radial-gradient(36rem 24rem at 90% 100%, rgba(181, 148, 78, 0.08), transparent 60%);
+}
+
+.aitbaar-card-shadow {
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 14px -6px rgba(15, 23, 42, 0.06);
+}
+
+.aitbaar-card-shadow-lg {
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05), 0 18px 40px -18px rgba(20, 70, 60, 0.2);
+}
+
+table tbody tr {
+  transition: background-color 140ms ease;
+}
+
+table tbody tr:hover {
+  background-color: #f8fafb;
 }
 
 :focus-visible {
@@ -33,9 +72,28 @@ body {
   outline-offset: 2px;
 }
 
+@keyframes aitbaar-pulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(1.25);
+  }
+}
+
+.aitbaar-live-dot {
+  animation: aitbaar-pulse 2s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
   * {
     animation: none !important;
     transition: none !important;
   }
 }
+

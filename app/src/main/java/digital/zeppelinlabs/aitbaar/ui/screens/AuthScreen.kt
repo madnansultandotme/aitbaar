@@ -1,7 +1,6 @@
 package digital.zeppelinlabs.aitbaar.ui.screens
 
 import android.util.Patterns
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -16,7 +15,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -25,6 +27,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
 import digital.zeppelinlabs.aitbaar.R
 import digital.zeppelinlabs.aitbaar.ui.AitbaarViewModel
 import digital.zeppelinlabs.aitbaar.ui.components.*
@@ -49,7 +52,7 @@ fun AuthScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(AitbaarSurface)
+            .background(AitbaarCanvas)
             .safeDrawingPadding()
     ) {
         Column(
@@ -62,32 +65,67 @@ fun AuthScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            AitbaarBrandLogo(iconSize = 40.dp)
+            AitbaarBrandLogo(iconSize = 42.dp)
 
+            // Branded hero visual using Coil AsyncImage with emerald scrim
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(132.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .border(1.dp, AitbaarLine, RoundedCornerShape(14.dp))
-                    .background(AitbaarWhite)
+                    .height(148.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .border(1.dp, AitbaarLine, RoundedCornerShape(16.dp))
+                    .background(AitbaarBrand)
             ) {
-                Image(
-                    painter = painterResource(id = R.drawable.img_hero_banner),
+                AsyncImage(
+                    model = R.drawable.img_hero_banner,
                     contentDescription = "Aitbaar verified attendance illustration",
                     contentScale = ContentScale.Crop,
+                    placeholder = if (LocalInspectionMode.current) painterResource(R.drawable.img_hero_banner) else null,
+                    error = painterResource(R.drawable.img_hero_banner),
                     modifier = Modifier.fillMaxSize()
                 )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(Color.Transparent, AitbaarBrandHover.copy(alpha = 0.85f))
+                            )
+                        )
+                )
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        "Participation you can trust.",
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            color = AitbaarWhite,
+                            fontWeight = FontWeight.Bold
+                        )
+                    )
+                    Text(
+                        "Offline-ready door check-in & live verification",
+                        style = MaterialTheme.typography.labelSmall.copy(color = AitbaarWhite.copy(alpha = 0.85f))
+                    )
+                }
             }
 
-            AitbaarCard(contentPadding = PaddingValues(20.dp)) {
+            AitbaarCard(contentPadding = PaddingValues(20.dp), shadowElevation = 2.dp) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    StatusBadge("aitbaar.zebuilderspakistan.tech", BadgeTone.BRAND)
-                    if (!state.isOnline) {
-                        StatusBadge("Offline", BadgeTone.WARN)
+                    StatusBadge(
+                        text = if (state.isOnline) "Live server connected" else "Offline",
+                        tone = if (state.isOnline) BadgeTone.OK else BadgeTone.WARN,
+                        dot = true,
+                        pulse = state.isOnline
+                    )
+                    if (needsTwoFactor) {
+                        StatusBadge("2FA", BadgeTone.BRAND, dot = true)
                     }
                 }
                 Spacer(Modifier.height(12.dp))
@@ -97,7 +135,7 @@ fun AuthScreen(
                         isRegister -> "Create organizer account"
                         else -> "Sign in to continue"
                     },
-                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold)
+                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold, color = AitbaarInk)
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
@@ -114,55 +152,46 @@ fun AuthScreen(
                     style = MaterialTheme.typography.bodySmall.copy(color = AitbaarMuted)
                 )
                 Spacer(Modifier.height(16.dp))
+
                 if (needsTwoFactor) {
-                    OutlinedTextField(
+                    AitbaarTextField(
                         value = twoFactorCode,
                         onValueChange = { twoFactorCode = it },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("auth_two_factor_input"),
-                        label = { Text(if (useBackupCode) "Backup code" else "Authenticator code") },
+                        label = if (useBackupCode) "Backup code" else "Authenticator code",
+                        placeholder = if (useBackupCode) "XXXX-XXXX" else "123456",
+                        leadingIcon = Icons.Outlined.Security,
                         keyboardOptions = KeyboardOptions(
                             keyboardType = if (useBackupCode) KeyboardType.Ascii else KeyboardType.Number
                         ),
-                        singleLine = true,
-                        shape = RoundedCornerShape(8.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = AitbaarBrand,
-                            unfocusedBorderColor = AitbaarLine,
-                            focusedLabelColor = AitbaarBrand,
-                            cursorColor = AitbaarBrand
+                        modifier = Modifier.testTag("auth_two_factor_input")
+                    )
+                } else {
+                    if (isRegister) {
+                        AitbaarTextField(
+                            value = name,
+                            onValueChange = { name = it },
+                            label = "Full name",
+                            leadingIcon = Icons.Outlined.Person,
+                            modifier = Modifier.testTag("auth_name_input")
                         )
-                    )
-                } else if (isRegister) {
-                    AitbaarTextField(
-                        value = name,
-                        onValueChange = { name = it },
-                        label = "Full name",
-                        leadingIcon = Icons.Outlined.Person,
-                        modifier = Modifier.testTag("auth_name_input")
-                    )
-                    Spacer(Modifier.height(10.dp))
-                }
-                if (!needsTwoFactor) {
+                        Spacer(Modifier.height(10.dp))
+                    }
                     AitbaarTextField(
                         value = email,
                         onValueChange = { email = it },
                         label = "Email",
                         placeholder = "you@domain.com",
                         leadingIcon = Icons.Outlined.Email,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                         modifier = Modifier.testTag("auth_email_input")
                     )
                     Spacer(Modifier.height(10.dp))
-                    OutlinedTextField(
+                    AitbaarTextField(
                         value = password,
                         onValueChange = { password = it },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("auth_password_input"),
-                        label = { Text(if (isRegister) "Password (min 10 chars)" else "Password") },
+                        label = if (isRegister) "Password (min 10 chars)" else "Password",
+                        leadingIcon = Icons.Outlined.Lock,
                         visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                        leadingIcon = { Icon(Icons.Outlined.Lock, contentDescription = null, tint = AitbaarMuted) },
                         trailingIcon = {
                             IconButton(onClick = { showPassword = !showPassword }) {
                                 Icon(
@@ -172,16 +201,10 @@ fun AuthScreen(
                                 )
                             }
                         },
-                        singleLine = true,
-                        shape = RoundedCornerShape(8.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = AitbaarBrand,
-                            unfocusedBorderColor = AitbaarLine,
-                            focusedLabelColor = AitbaarBrand,
-                            cursorColor = AitbaarBrand
-                        )
+                        modifier = Modifier.testTag("auth_password_input")
                     )
                 }
+
                 Spacer(Modifier.height(18.dp))
                 AitbaarPrimaryButton(
                     text = when {
@@ -247,7 +270,8 @@ fun AuthScreen(
                     ) {
                         Text(
                             if (isRegister) "Already have an account? Sign in" else "New organizer? Create account",
-                            color = AitbaarBrand
+                            color = AitbaarBrand,
+                            fontWeight = FontWeight.Medium
                         )
                     }
                 }
@@ -256,11 +280,10 @@ fun AuthScreen(
             if (!state.isOnline) {
                 NoticeBanner(
                     text = "You are offline. Reconnect to sign in — once signed in, downloaded events work completely offline.",
-                    tone = BadgeTone.WARN
+                    tone = BadgeTone.WARN,
+                    icon = Icons.Outlined.WifiOff
                 )
             }
-
-            HorizontalDivider(color = AitbaarLine, modifier = Modifier.padding(vertical = 2.dp))
 
             AitbaarSecondaryButton(
                 text = "Verify a Certificate (Public)",
@@ -270,7 +293,12 @@ fun AuthScreen(
                     .fillMaxWidth()
                     .testTag("auth_public_verify_button")
             )
-            Spacer(Modifier.height(8.dp))
+
+            Text(
+                text = "Secured by Better Auth · Session cookies · Optional 2FA",
+                style = MaterialTheme.typography.labelSmall.copy(color = AitbaarMuted)
+            )
+            Spacer(Modifier.height(4.dp))
         }
     }
 }

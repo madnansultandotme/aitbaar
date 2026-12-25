@@ -20,6 +20,19 @@ object AitbaarConfig {
 
     fun certificatesUrl(): String = "$BASE_URL/certificates"
 
+    fun organizerHomeUrl(): String = "$BASE_URL/organizer"
+    fun organizerProfileUrl(): String = "$BASE_URL/organizer/profile"
+    fun organizerSecurityUrl(): String = "$BASE_URL/organizer/security"
+    fun organizerTemplatesUrl(): String = "$BASE_URL/organizer/templates"
+    fun organizerEventUrl(eventId: String): String =
+        "$BASE_URL/organizer/events/${URLEncoder.encode(eventId, "UTF-8")}"
+    fun organizerEventParticipantsUrl(eventId: String): String =
+        "${organizerEventUrl(eventId)}/participants"
+    fun organizerEventAttendanceUrl(eventId: String): String =
+        "${organizerEventUrl(eventId)}/attendance"
+    fun organizerEventCertificatesUrl(eventId: String): String =
+        "${organizerEventUrl(eventId)}/certificates"
+
     // Better Auth & REST API endpoints
     fun authSignInUrl(): String = "$BASE_URL/api/auth/sign-in/email"
     fun authSignUpUrl(): String = "$BASE_URL/api/auth/sign-up/email"

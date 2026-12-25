@@ -29,17 +29,19 @@ export function ShareLinks({ eventId, eventSlug, attendanceToken, organizerSlug,
   const perDay = checkInMode === "DAY_LINKS" && days.length > 1;
 
   return (
-    <Card className="p-5" aria-labelledby="share-heading">
-      <h2 id="share-heading" className="text-base font-semibold">Share this event</h2>
-      <p className="mt-1 text-sm text-muted">Two kinds of link. The public page is for anyone. Check-in links are for people at the event.</p>
+    <Card className="p-5 sm:p-6" aria-labelledby="share-heading">
+      <div className="mb-5">
+        <h2 id="share-heading" className="text-base font-bold text-ink">Share this event</h2>
+        <p className="mt-1 text-sm text-muted">Two kinds of link. The public page is for anyone. Check-in links are for people at the event.</p>
+      </div>
 
-      <div className="mt-5 grid gap-6 lg:grid-cols-2">
-        <section aria-labelledby="public-link-heading" className="space-y-3">
+      <div className="grid gap-5 lg:grid-cols-2">
+        <section aria-labelledby="public-link-heading" className="space-y-3 rounded-xl border border-line bg-surface/60 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 id="public-link-heading" className="text-sm font-semibold">Public event page</h3>
-            <Badge tone={publicLive ? "ok" : "neutral"}>{publicLive ? "Live" : "Not published"}</Badge>
+            <h3 id="public-link-heading" className="text-sm font-bold text-ink">Public event page</h3>
+            <Badge tone={publicLive ? "ok" : "neutral"} dot pulse={publicLive}>{publicLive ? "Live" : "Not published"}</Badge>
           </div>
-          <Input readOnly value={publicUrl} aria-label="Public event page URL" />
+          <Input readOnly value={publicUrl} aria-label="Public event page URL" className="font-mono text-xs" />
           {!publicLive && <Notice tone="warn">Drafts are not public. This page goes live when you publish the event.</Notice>}
           <div className="flex flex-wrap gap-2">
             <CopyButton value={publicUrl} label="Copy link" />
@@ -52,22 +54,22 @@ export function ShareLinks({ eventId, eventSlug, attendanceToken, organizerSlug,
           </div>
         </section>
 
-        <section aria-labelledby="checkin-link-heading" className="space-y-3">
+        <section aria-labelledby="checkin-link-heading" className="space-y-3 rounded-xl border border-line bg-brand-soft/35 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 id="checkin-link-heading" className="text-sm font-semibold">{perDay ? "Check-in links (one per day)" : "Check-in link and QR code"}</h3>
-            <Badge tone={attendanceOpen ? "ok" : "neutral"}>{attendanceOpen ? "Check-in open" : "Check-in closed"}</Badge>
+            <h3 id="checkin-link-heading" className="text-sm font-bold text-ink">{perDay ? "Check-in links (one per day)" : "Check-in link and QR code"}</h3>
+            <Badge tone={attendanceOpen ? "ok" : "neutral"} dot pulse={attendanceOpen}>{attendanceOpen ? "Check-in open" : "Check-in closed"}</Badge>
           </div>
 
           {perDay ? (
-            <ul className="divide-y divide-line rounded-lg border border-line">
+            <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-white">
               {days.map((d) => {
                 const url = d.attendanceToken ? attendanceUrl(d.attendanceToken) : null;
                 return (
                   <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
-                    <span className="flex items-center gap-2 text-sm font-medium">
+                    <span className="flex items-center gap-2 text-sm font-semibold text-ink">
                       Day {d.dayNumber}
                       {d.label && <span className="font-normal text-muted">· {d.label}</span>}
-                      {d.attendanceStatus === "OPEN" && <Badge tone="ok">Open</Badge>}
+                      {d.attendanceStatus === "OPEN" && <Badge tone="ok" pulse>Open</Badge>}
                     </span>
                     {url && (
                       <span className="flex flex-wrap gap-2">
@@ -87,16 +89,18 @@ export function ShareLinks({ eventId, eventSlug, attendanceToken, organizerSlug,
           ) : (
             <>
               <div className="flex items-start gap-4">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={`/api/events/${eventId}/qr`}
-                  alt="QR code for the check-in link"
-                  width={112}
-                  height={112}
-                  className="shrink-0 rounded border border-line"
-                />
+                <div className="shrink-0 rounded-xl border border-line bg-white p-1.5 shadow-xs">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={`/api/events/${eventId}/qr`}
+                    alt="QR code for the check-in link"
+                    width={104}
+                    height={104}
+                    className="rounded-lg"
+                  />
+                </div>
                 <div className="min-w-0 flex-1 space-y-2">
-                  <Input readOnly value={checkInUrl} aria-label="Check-in URL" />
+                  <Input readOnly value={checkInUrl} aria-label="Check-in URL" className="font-mono text-xs" />
                   <p className="text-xs text-muted">Private to attendees. It is never shown on the public page.</p>
                 </div>
               </div>

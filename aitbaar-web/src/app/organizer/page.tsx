@@ -17,7 +17,7 @@ import { requirePageOrganizer } from "@/lib/auth/authorization";
 import { getDashboardSummary } from "@/server/services/event.service";
 import { ensureOrganizerProfile } from "@/server/services/organizer-profile.service";
 import { organizerUrl } from "@/lib/qr";
-import { ButtonLink, Card, EmptyState, Input, PageHeader, StatCard, TableWrap, td, th } from "@/components/ui";
+import { Badge, ButtonLink, Card, EmptyState, Input, PageHeader, ProgressBar, StatCard, TableWrap, td, th } from "@/components/ui";
 import { CopyButton } from "@/components/client";
 import { EventStatusBadge } from "@/features/events/status-badge";
 
@@ -40,65 +40,74 @@ export default async function OrganizerDashboard() {
   return (
     <>
       <PageHeader
+        eyebrow="Organizer Workspace"
         title={`Welcome, ${user.name.split(" ")[0]}`}
         description="Your events, attendance and certificates in one place."
         actions={<ButtonLink href="/organizer/events/new">New event</ButtonLink>}
       />
 
-      <Card className="mb-8 p-5" aria-labelledby="public-page-heading">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex items-start gap-3">
-            <span className="grid size-10 shrink-0 place-items-center rounded-md bg-brand-soft text-brand">
-              <Globe className="size-5" aria-hidden />
-            </span>
-            <div>
-              <h2 id="public-page-heading" className="text-base font-semibold">Your public page</h2>
-              <p className="text-sm text-muted">Anyone can see your published events here. Drafts stay private.</p>
+      <Card className="mb-8 overflow-hidden" aria-labelledby="public-page-heading">
+        <div className="bg-brand/4 p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand text-white shadow-xs">
+                <Globe className="size-5" aria-hidden />
+              </span>
+              <div>
+                <h2 id="public-page-heading" className="text-base font-bold text-ink">Your public page</h2>
+                <p className="text-sm text-muted">Anyone can see your published events here. Drafts stay private.</p>
+              </div>
             </div>
+            <ButtonLink variant="secondary" href="/organizer/profile">Edit public page</ButtonLink>
           </div>
-          <ButtonLink variant="secondary" href="/organizer/profile">Edit public page</ButtonLink>
-        </div>
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          <div className="min-w-64 flex-1">
-            <Input readOnly value={publicUrl} aria-label="Your public page URL" />
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <div className="min-w-64 flex-1">
+              <Input readOnly value={publicUrl} aria-label="Your public page URL" className="font-mono text-xs sm:text-sm" />
+            </div>
+            <CopyButton value={publicUrl} label="Copy link" />
+            <ButtonLink variant="secondary" href={`/o/${profile.slug}`} target="_blank" rel="noreferrer">
+              <ExternalLink className="size-4" aria-hidden /> View
+            </ButtonLink>
           </div>
-          <CopyButton value={publicUrl} label="Copy link" />
-          <ButtonLink variant="secondary" href={`/o/${profile.slug}`} target="_blank" rel="noreferrer">
-            <ExternalLink className="size-4" aria-hidden /> View
-          </ButtonLink>
         </div>
       </Card>
 
       <section aria-labelledby="overview-heading">
-        <h2 id="overview-heading" className="mb-3 text-lg font-semibold">Your events</h2>
+        <h2 id="overview-heading" className="mb-3 text-lg font-bold tracking-tight text-ink">Overview</h2>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <StatCard label="Events" value={s.events} icon={<CalendarDays />} />
-          <StatCard label="Registered" value={s.participants} icon={<Users />} hint="Registrations" />
+          <StatCard label="Events" value={s.events} icon={<CalendarDays />} hint="Total created" />
+          <StatCard label="Registered" value={s.participants} icon={<Users />} hint="Confirmed going" />
           <StatCard label="Present" value={s.attendance} icon={<UserCheck />} hint="Checked in" />
-          <StatCard label="Certificates" value={s.certificates} icon={<FileBadge2 />} />
+          <StatCard label="Certificates" value={s.certificates} icon={<FileBadge2 />} hint="Issued & verifiable" />
         </div>
       </section>
 
       {s.live.length > 0 && (
         <section aria-labelledby="live-heading" className="mt-10">
-          <h2 id="live-heading" className="mb-3 flex items-center gap-2 text-lg font-semibold">
-            <Radio className="size-5 text-ok" aria-hidden /> Check-in open now
-          </h2>
+          <div className="mb-3 flex items-center gap-2.5">
+            <h2 id="live-heading" className="flex items-center gap-2 text-lg font-bold tracking-tight text-ink">
+              <Radio className="size-5 text-ok" aria-hidden /> Check-in open now
+            </h2>
+            <Badge tone="ok" pulse>{s.live.length} live</Badge>
+          </div>
           <div className="grid gap-3 md:grid-cols-2">
             {s.live.map((e) => (
-              <Card key={e.id} className="flex items-center justify-between gap-4 p-4">
-                <div className="min-w-0">
-                  <p className="truncate font-semibold">{e.name}</p>
-                  <p className="text-sm text-muted">
+              <Card key={e.id} className="flex flex-col justify-between gap-4 border-emerald-200 bg-ok-soft/35 p-5 sm:flex-row sm:items-center">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-bold text-ink">{e.name}</p>
+                  <p className="mt-0.5 text-sm text-muted">
                     {e.present} of {e._count.registrations} checked in
                     {e._count.days > 1 && e.days.length > 0 ? ` · ${e.days.map((d) => `day ${d.dayNumber}`).join(", ")} open` : ""}
                   </p>
+                  <div className="mt-2.5 max-w-xs">
+                    <ProgressBar value={e.present} max={e._count.registrations} label={`${e.name} attendance progress`} />
+                  </div>
                 </div>
                 <div className="flex shrink-0 gap-2">
                   <ButtonLink variant="secondary" href={`/organizer/events/${e.id}/checkin`}>
                     <QrCode className="size-4" aria-hidden /> QR
                   </ButtonLink>
-                  <ButtonLink variant="secondary" href={`/organizer/events/${e.id}/attendance`}>
+                  <ButtonLink href={`/organizer/events/${e.id}/attendance`}>
                     Manage
                   </ButtonLink>
                 </div>
@@ -110,29 +119,32 @@ export default async function OrganizerDashboard() {
 
       {completed < steps.length && (
         <section aria-labelledby="start-heading" className="mt-10">
-          <div className="mb-3 flex items-baseline justify-between gap-3">
-            <h2 id="start-heading" className="text-lg font-semibold">Getting started</h2>
-            <span className="text-sm text-muted">{completed} of {steps.length} done</span>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <h2 id="start-heading" className="text-lg font-bold tracking-tight text-ink">Getting started</h2>
+            <span className="text-sm font-semibold text-brand">{completed} of {steps.length} complete</span>
+          </div>
+          <div className="mb-4">
+            <ProgressBar value={completed} max={steps.length} label="Onboarding progress" />
           </div>
           <ol className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {steps.map((step) => (
               <li key={step.title}>
-                <Card className={`flex h-full flex-col gap-3 p-4 ${step.done ? "bg-surface" : ""}`}>
+                <Card className={`flex h-full flex-col gap-3 p-4 ${step.done ? "border-emerald-200 bg-ok-soft/30" : ""}`}>
                   <div className="flex items-start gap-3">
                     <span
-                      className={`grid size-9 shrink-0 place-items-center rounded-md ${
-                        step.done ? "bg-ok-soft text-ok" : "bg-brand-soft text-brand"
+                      className={`grid size-9 shrink-0 place-items-center rounded-lg ${
+                        step.done ? "bg-ok text-white" : "bg-brand-soft text-brand"
                       }`}
                     >
                       {step.done ? <Check className="size-5" aria-hidden /> : <step.icon className="size-5" aria-hidden />}
                     </span>
                     <div>
-                      <p className="font-semibold">{step.title}</p>
+                      <p className="font-semibold text-ink">{step.title}</p>
                       <p className="text-sm text-muted">{step.text}</p>
                     </div>
                   </div>
                   {!step.done && (
-                    <Link href={step.href} className="mt-auto inline-flex items-center gap-1 text-sm font-medium text-brand underline">
+                    <Link href={step.href} className="mt-auto inline-flex items-center gap-1 text-sm font-semibold text-brand hover:underline">
                       {step.cta} <ArrowRight className="size-4" aria-hidden />
                     </Link>
                   )}
@@ -144,9 +156,17 @@ export default async function OrganizerDashboard() {
       )}
 
       <section aria-labelledby="recent-heading" className="mt-10">
-        <h2 id="recent-heading" className="mb-3 text-lg font-semibold">Recent events</h2>
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <h2 id="recent-heading" className="text-lg font-bold tracking-tight text-ink">Recent events</h2>
+          {s.recent.length > 0 && (
+            <Link href="/organizer/events" className="text-sm font-semibold text-brand hover:underline">
+              View all
+            </Link>
+          )}
+        </div>
         {s.recent.length === 0 ? (
           <EmptyState
+            icon={<CalendarDays />}
             title="No events yet"
             description="Create an event, import its registered participants, then open attendance."
             action={<ButtonLink href="/organizer/events/new">Create your first event</ButtonLink>}
@@ -167,12 +187,12 @@ export default async function OrganizerDashboard() {
               {s.recent.map((e) => (
                 <tr key={e.id}>
                   <td className={td}>
-                    <Link href={`/organizer/events/${e.id}`} className="font-medium text-brand underline">
+                    <Link href={`/organizer/events/${e.id}`} className="font-semibold text-brand hover:underline">
                       {e.name}
                     </Link>
                   </td>
                   <td className={`${td} tabular-nums`}>{e._count.registrations}</td>
-                  <td className={`${td} tabular-nums`}>{e.present}</td>
+                  <td className={`${td} tabular-nums font-medium`}>{e.present}</td>
                   <td className={`${td} tabular-nums`}>{e.certificateEnabled && e.certificateTemplateId ? e.present : 0}</td>
                   <td className={`${td} tabular-nums`}>{e._count.certificates}</td>
                   <td className={td}>
@@ -185,7 +205,7 @@ export default async function OrganizerDashboard() {
         )}
       </section>
 
-      <div className="mt-10 flex flex-wrap items-center gap-2">
+      <div className="mt-8 flex flex-wrap items-center gap-2">
         <ButtonLink variant="secondary" href="/organizer/events">Events</ButtonLink>
         <ButtonLink variant="secondary" href="/organizer/templates">Templates</ButtonLink>
         <ButtonLink variant="secondary" href="/organizer/certificates">Certificates</ButtonLink>

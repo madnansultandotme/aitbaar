@@ -1,7 +1,8 @@
+import { CalendarDays, CheckCircle2, FileBadge2, UserCheck, Users } from "lucide-react";
 import { requirePageEventAccess } from "@/lib/auth/authorization";
 import { getEventWithStats } from "@/server/services/event.service";
 import { ensureOrganizerProfile } from "@/server/services/organizer-profile.service";
-import { Badge, ButtonLink, Card, formatDate, StatCard } from "@/components/ui";
+import { Badge, ButtonLink, Card, formatDate, ProgressBar, StatCard } from "@/components/ui";
 import { scheduleRangeText } from "@/lib/events/schedule";
 import { EventStatusBadge } from "@/features/events/status-badge";
 import { EventStatusControls } from "@/features/events/status-controls";
@@ -13,7 +14,7 @@ export default async function EventOverviewPage({ params }: { params: Promise<{ 
   const [{ event, stats }, profile] = await Promise.all([getEventWithStats(user, eventId), ensureOrganizerProfile(user)]);
   const multi = event.days.length > 1;
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <ShareLinks
         eventId={event.id}
         eventSlug={event.slug}
@@ -35,6 +36,7 @@ export default async function EventOverviewPage({ params }: { params: Promise<{ 
         <StatCard
           label="Going"
           value={stats.registered}
+          icon={<Users />}
           hint={
             stats.pending || stats.waitlist
               ? [stats.pending ? `${stats.pending} pending` : "", stats.waitlist ? `${stats.waitlist} on waitlist` : ""].filter(Boolean).join(" · ")
@@ -44,19 +46,34 @@ export default async function EventOverviewPage({ params }: { params: Promise<{ 
         <StatCard
           label="Present"
           value={stats.present}
+          icon={<UserCheck />}
           hint={multi ? `${stats.attendanceRate}% attended at least one day` : `${stats.attendanceRate}% attendance`}
         />
         {multi ? (
-          <StatCard label="Attended every day" value={stats.attendedAllDays} hint={`of ${stats.totalDays} days`} />
+          <StatCard label="Attended every day" value={stats.attendedAllDays} icon={<CalendarDays />} hint={`of ${stats.totalDays} days`} />
         ) : (
-          <StatCard label="Eligible" value={stats.eligible} hint={stats.eligible === 0 && stats.present > 0 ? "Enable certificates" : undefined} />
+          <StatCard label="Eligible" value={stats.eligible} icon={<CheckCircle2 />} hint={stats.eligible === 0 && stats.present > 0 ? "Enable certificates" : undefined} />
         )}
         <StatCard
           label="Certificates"
           value={stats.certificates}
+          icon={<FileBadge2 />}
           hint={multi ? `${stats.dayCertificates} day, ${stats.completionCertificates} completion` : undefined}
         />
       </div>
+
+      {stats.registered > 0 && (
+        <Card className="p-4 sm:p-5">
+          <div className="mb-2 flex items-center justify-between gap-2 text-sm">
+            <span className="font-semibold text-ink">Attendance turnout</span>
+            <span className="tabular-nums font-semibold text-brand">{stats.attendanceRate}%</span>
+          </div>
+          <ProgressBar value={stats.present} max={stats.registered} label="Attendance turnout" />
+          <p className="mt-2 text-xs text-muted">
+            {stats.present} of {stats.registered} confirmed guest{stats.registered === 1 ? "" : "s"} checked in
+          </p>
+        </Card>
+      )}
 
       {stats.pending > 0 && (
         <Card className="flex flex-wrap items-center justify-between gap-3 p-5">

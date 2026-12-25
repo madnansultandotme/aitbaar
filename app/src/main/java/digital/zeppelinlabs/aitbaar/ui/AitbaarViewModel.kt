@@ -18,6 +18,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 import digital.zeppelinlabs.aitbaar.data.remote.AitbaarRemoteClient
+import digital.zeppelinlabs.aitbaar.data.remote.RemoteEventDetail
 import digital.zeppelinlabs.aitbaar.data.remote.RemoteEventSummary
 import digital.zeppelinlabs.aitbaar.data.remote.RemoteSignInResult
 import digital.zeppelinlabs.aitbaar.data.remote.RemoteUser
@@ -42,6 +43,8 @@ data class MainUiState(
     val isUploadingQueue: Boolean = false,
     val liveSyncLoading: Boolean = false,
     val authTwoFactorPending: Boolean = false,
+    val eventDetails: Map<String, RemoteEventDetail> = emptyMap(),
+    val loadingEventDetailId: String? = null,
     val participantEmail: String? = null,
     val pendingOtpEmail: String? = null,
     val pendingOtpCode: String? = null,
@@ -83,6 +86,8 @@ class AitbaarViewModel(application: Application) : AndroidViewModel(application)
     private val _isUploadingQueue = MutableStateFlow(false)
     private val _isOnline = MutableStateFlow(true)
     private val _authTwoFactorPending = MutableStateFlow(false)
+    private val _eventDetails = MutableStateFlow<Map<String, RemoteEventDetail>>(emptyMap())
+    private val _loadingEventDetailId = MutableStateFlow<String?>(null)
     private var pendingTwoFactorCookie: String? = null
 
     private val liveSessionFlow = combine(
@@ -151,6 +156,10 @@ class AitbaarViewModel(application: Application) : AndroidViewModel(application)
         state.copy(snackbarMessage = msg)
     }.combine(_initialized) { state, init ->
         state.copy(initialized = init)
+    }.combine(_eventDetails) { state, details ->
+        state.copy(eventDetails = details)
+    }.combine(_loadingEventDetailId) { state, loadingId ->
+        state.copy(loadingEventDetailId = loadingId)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), MainUiState())
 
     init {
@@ -443,6 +452,19 @@ class AitbaarViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun loadEventDetail(eventId: String) {
+        val cookie = uiState.value.liveAuthCookie ?: return
+        if (!_isOnline.value) return
+        viewModelScope.launch {
+            _loadingEventDetailId.value = eventId
+            AitbaarRemoteClient.fetchEventDetail(cookie, eventId)
+                .onSuccess { detail ->
+                    _eventDetails.value = _eventDetails.value + (eventId to detail)
+                }
+            _loadingEventDetailId.value = null
+        }
+    }
+
     fun toggleLiveEventAttendance(eventId: String, open: Boolean) {
         val cookie = uiState.value.liveAuthCookie ?: return
         viewModelScope.launch {
@@ -450,6 +472,7 @@ class AitbaarViewModel(application: Application) : AndroidViewModel(application)
                 .onSuccess {
                     showMessage(if (open) "Live check-in opened" else "Live check-in closed")
                     refreshLiveEvents(cookie)
+                    loadEventDetail(eventId)
                 }
                 .onFailure { showMessage(it.message ?: "Failed to toggle attendance") }
         }
@@ -465,6 +488,7 @@ class AitbaarViewModel(application: Application) : AndroidViewModel(application)
             repository.sessionStore.clearAuthSession()
             offlineRepo.clearAllCache()
             _liveEvents.value = emptyList()
+            _eventDetails.value = emptyMap()
             showMessage("Signed out")
             onDone()
         }

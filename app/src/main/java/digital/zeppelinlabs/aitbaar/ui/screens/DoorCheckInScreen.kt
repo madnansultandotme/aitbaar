@@ -102,11 +102,11 @@ fun DoorCheckInScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(AitbaarWhite)
+            .background(AitbaarCanvas)
     ) {
         // Header bar
-        Surface(color = AitbaarWhite, tonalElevation = 0.dp) {
-            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+        Surface(color = AitbaarWhite, tonalElevation = 0.dp, shadowElevation = 1.dp) {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -141,7 +141,34 @@ fun DoorCheckInScreen(
                     )
                 }
 
-                Spacer(Modifier.height(8.dp))
+                if (guests.isNotEmpty()) {
+                    val pct = if (guests.isNotEmpty()) (presentCount * 100) / guests.size else 0
+                    Spacer(Modifier.height(8.dp))
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Check-in progress",
+                                style = MaterialTheme.typography.labelSmall.copy(color = AitbaarMuted, fontWeight = FontWeight.Medium)
+                            )
+                            Text(
+                                text = "$pct%",
+                                style = MaterialTheme.typography.labelSmall.copy(color = AitbaarBrand, fontWeight = FontWeight.Bold)
+                            )
+                        }
+                        AttendanceProgressBar(present = presentCount, total = guests.size)
+                    }
+                }
+
+                Spacer(Modifier.height(10.dp))
 
                 // Persistent sync strip
                 Row(
@@ -151,7 +178,9 @@ fun DoorCheckInScreen(
                 ) {
                     StatusBadge(
                         text = if (state.isOnline) "Online" else "Offline Mode",
-                        tone = if (state.isOnline) BadgeTone.OK else BadgeTone.WARN
+                        tone = if (state.isOnline) BadgeTone.OK else BadgeTone.WARN,
+                        dot = true,
+                        pulse = state.isOnline
                     )
                     if (pendingCount > 0 || failedCount > 0) {
                         Surface(
@@ -339,25 +368,34 @@ private fun DoorGuestRow(
     val isPending = attendance?.pendingSync == true
     AitbaarCard(
         borderColor = if (isPresent) AitbaarOkBorder else AitbaarLine,
-        containerColor = if (isPresent) AitbaarOkSoft.copy(alpha = 0.45f) else AitbaarWhite,
+        containerColor = if (isPresent) AitbaarOkSoft.copy(alpha = 0.5f) else AitbaarWhite,
         contentPadding = PaddingValues(14.dp),
+        shadowElevation = if (isPresent) 0.dp else 1.dp,
         onClick = onToggle
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+            InitialsAvatar(
+                name = guest.name,
+                size = 42.dp,
+                containerColor = if (isPresent) AitbaarOk.copy(alpha = 0.14f) else AitbaarBrandSoft,
+                contentColor = if (isPresent) AitbaarOk else AitbaarBrand
+            )
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     guest.name,
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold, color = AitbaarInk)
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold, color = AitbaarInk),
+                    maxLines = 1
                 )
                 Text(
                     guest.email,
-                    style = MaterialTheme.typography.bodySmall.copy(color = AitbaarMuted)
+                    style = MaterialTheme.typography.bodySmall.copy(color = AitbaarMuted),
+                    maxLines = 1
                 )
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(5.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (guest.registrationId.isNotBlank()) {
                         StatusBadge(guest.registrationId, BadgeTone.NEUTRAL)
@@ -366,7 +404,7 @@ private fun DoorGuestRow(
                         Text(it, style = MaterialTheme.typography.labelSmall.copy(color = AitbaarMuted), maxLines = 1)
                     }
                     if (isPending) {
-                        StatusBadge("Queued", BadgeTone.WARN)
+                        StatusBadge("Queued", BadgeTone.WARN, dot = true)
                     }
                 }
             }
@@ -377,7 +415,7 @@ private fun DoorGuestRow(
                     modifier = Modifier.minimumInteractiveComponentSize()
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
@@ -388,7 +426,7 @@ private fun DoorGuestRow(
             } else {
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = AitbaarSurface,
+                    color = AitbaarBrandSoft,
                     modifier = Modifier.minimumInteractiveComponentSize()
                 ) {
                     Text(

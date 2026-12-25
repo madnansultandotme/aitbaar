@@ -45,6 +45,49 @@ data class RemoteEventSummary(
     val daysCount: Int
 )
 
+data class RemoteEventDayDetail(
+    val id: String,
+    val dayNumber: Int,
+    val label: String?,
+    val dateIso: String,
+    val startTime: String?,
+    val endTime: String?,
+    val attendanceStatus: String,
+    val presentCount: Int
+)
+
+data class RemoteEventDetail(
+    val id: String,
+    val name: String,
+    val slug: String,
+    val description: String?,
+    val dateIso: String,
+    val startTime: String?,
+    val endTime: String?,
+    val location: String?,
+    val status: String,
+    val attendanceStatus: String,
+    val attendanceToken: String,
+    val checkInMode: String,
+    val certificateCode: String,
+    val certificateEnabled: Boolean,
+    val hasDayTemplate: Boolean,
+    val completionEnabled: Boolean,
+    val hasCompletionTemplate: Boolean,
+    val registered: Int,
+    val pending: Int,
+    val waitlist: Int,
+    val present: Int,
+    val absent: Int,
+    val attendanceRate: Double,
+    val attendedAllDays: Int,
+    val eligible: Int,
+    val certificates: Int,
+    val dayCertificates: Int,
+    val completionCertificates: Int,
+    val days: List<RemoteEventDayDetail>
+)
+
 data class RemoteRosterDay(
     val id: String,
     val dayNumber: Int,
@@ -287,6 +330,94 @@ object AitbaarRemoteClient {
             Result.success(list)
         } catch (e: Exception) {
             Result.failure(IllegalStateException(e.message ?: "Failed to sync events."))
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
+    suspend fun fetchEventDetail(cookieHeader: String, eventId: String): Result<RemoteEventDetail> = withContext(Dispatchers.IO) {
+        var conn: HttpURLConnection? = null
+        try {
+            conn = (URL(AitbaarConfig.eventDetailApiUrl(eventId)).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = CONNECT_TIMEOUT_MS
+                readTimeout = READ_TIMEOUT_MS
+                setRequestProperty("Accept", "application/json")
+                setRequestProperty("Cookie", cookieHeader)
+            }
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val body = stream?.bufferedReader()?.use(BufferedReader::readText).orEmpty()
+            val json = runCatching { JSONObject(body) }.getOrNull()
+            if (code !in 200..299 || json == null) {
+                val msg = json?.optString("error")?.takeIf { it.isNotBlank() }
+                    ?: if (code == 401) "Session expired. Please sign in again." else "Could not load event details (HTTP $code)."
+                return@withContext Result.failure(IllegalStateException(msg))
+            }
+
+            val e = json.getJSONObject("event")
+            val s = json.optJSONObject("stats") ?: JSONObject()
+            val perDayArr = s.optJSONArray("perDay") ?: JSONArray()
+            val presentByDay = mutableMapOf<String, Int>()
+            for (i in 0 until perDayArr.length()) {
+                val pd = perDayArr.getJSONObject(i)
+                presentByDay[pd.optString("dayId")] = pd.optInt("present", 0)
+            }
+
+            val daysArr = e.optJSONArray("days") ?: JSONArray()
+            val days = mutableListOf<RemoteEventDayDetail>()
+            for (i in 0 until daysArr.length()) {
+                val d = daysArr.getJSONObject(i)
+                val dayId = d.getString("id")
+                days.add(
+                    RemoteEventDayDetail(
+                        id = dayId,
+                        dayNumber = d.optInt("dayNumber", i + 1),
+                        label = if (d.isNull("label")) null else d.optString("label").takeIf { it.isNotBlank() },
+                        dateIso = d.optString("date", "").take(10),
+                        startTime = if (d.isNull("startTime")) null else d.optString("startTime").takeIf { it.isNotBlank() },
+                        endTime = if (d.isNull("endTime")) null else d.optString("endTime").takeIf { it.isNotBlank() },
+                        attendanceStatus = d.optString("attendanceStatus", "CLOSED"),
+                        presentCount = presentByDay[dayId] ?: 0
+                    )
+                )
+            }
+
+            Result.success(
+                RemoteEventDetail(
+                    id = e.getString("id"),
+                    name = e.optString("name", "Event"),
+                    slug = e.optString("slug", ""),
+                    description = if (e.isNull("description")) null else e.optString("description").takeIf { it.isNotBlank() },
+                    dateIso = e.optString("date", "").take(10),
+                    startTime = if (e.isNull("startTime")) null else e.optString("startTime").takeIf { it.isNotBlank() },
+                    endTime = if (e.isNull("endTime")) null else e.optString("endTime").takeIf { it.isNotBlank() },
+                    location = if (e.isNull("location")) null else e.optString("location").takeIf { it.isNotBlank() },
+                    status = e.optString("status", "DRAFT"),
+                    attendanceStatus = e.optString("attendanceStatus", "CLOSED"),
+                    attendanceToken = e.optString("attendanceToken", ""),
+                    checkInMode = e.optString("checkInMode", "EVENT_LINK"),
+                    certificateCode = e.optString("certificateCode", "EVT"),
+                    certificateEnabled = e.optBoolean("certificateEnabled", false),
+                    hasDayTemplate = !e.isNull("certificateTemplateId") && e.optString("certificateTemplateId").isNotBlank(),
+                    completionEnabled = e.optBoolean("completionEnabled", false),
+                    hasCompletionTemplate = !e.isNull("completionTemplateId") && e.optString("completionTemplateId").isNotBlank(),
+                    registered = s.optInt("registered", 0),
+                    pending = s.optInt("pending", 0),
+                    waitlist = s.optInt("waitlist", 0),
+                    present = s.optInt("present", 0),
+                    absent = s.optInt("absent", 0),
+                    attendanceRate = s.optDouble("attendanceRate", 0.0),
+                    attendedAllDays = s.optInt("attendedAllDays", 0),
+                    eligible = s.optInt("eligible", 0),
+                    certificates = s.optInt("certificates", 0),
+                    dayCertificates = s.optInt("dayCertificates", 0),
+                    completionCertificates = s.optInt("completionCertificates", 0),
+                    days = days
+                )
+            )
+        } catch (ex: Exception) {
+            Result.failure(IllegalStateException(ex.message ?: "Failed to load event details."))
         } finally {
             conn?.disconnect()
         }
