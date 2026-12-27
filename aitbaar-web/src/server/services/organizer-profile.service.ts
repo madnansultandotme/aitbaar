@@ -119,7 +119,7 @@ function withSchedule<T extends { date: Date; days: { date: Date }[] }>(event: T
 }
 
 export async function getPublicOrganizer(slug: string) {
-  if (!/^[a-z0-9-]{1:60}$/.test(slug)) return null;
+  if (!/^[a-z0-9-]{1,60}$/.test(slug)) return null;
   const profile = await db.organizerProfile.findUnique({
     where: { slug },
     select: {
