@@ -1,5 +1,8 @@
 {
   "mcpServers": {
-  
+   "zeppelin-labs": {
+      "url": "https://zeppelinlabs.digital/mcp"
+     
+    }
   }
 }

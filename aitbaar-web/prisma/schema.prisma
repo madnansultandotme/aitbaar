@@ -56,6 +56,17 @@ enum CertificateStatus {
   REVOKED
 }
 
+enum SessionType {
+  KEYNOTE
+  PANEL
+  WORKSHOP
+  TALK
+  NETWORKING
+  BREAK
+  OPENING
+  CLOSING
+}
+
 enum AuditAction {
   EVENT_CREATED
   EVENT_UPDATED
@@ -275,6 +286,20 @@ model Event {
   allowGuestCancel      Boolean         @default(true)
   /// { phone, organization, role }: each "REQUIRED" | "OPTIONAL" | "HIDDEN". Null = all optional.
   registrationFields    Json?
+  /// Hero & Media for public page
+  heroImage         String?
+  heroImageKey      String?
+  introVideoUrl     String?
+  eventLogoUrl      String?
+  eventLogoKey      String?
+  /// Public page settings
+  publicPageEnabled Boolean  @default(true)
+  showStats         Boolean  @default(true)
+  showSpeakers      Boolean  @default(true)
+  showSchedule      Boolean  @default(true)
+  showFAQ           Boolean  @default(true)
+  /// Marketing stats
+  expectedAttendees Int?
   createdById           String
   createdAt             DateTime        @default(now())
   updatedAt             DateTime        @updatedAt
@@ -288,6 +313,9 @@ model Event {
   registrations       Registration[]
   attendances         Attendance[]
   certificates        Certificate[]
+  speakers            Speaker[]
+  sessions            EventSession[]
+  faqs                EventFAQ[]
 
   @@index([createdById])
   @@index([date])
@@ -314,6 +342,7 @@ model EventDay {
   event        Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
   attendances  Attendance[]
   certificates Certificate[]
+  sessions     EventSession[]
 
   @@unique([eventId, dayNumber])
   @@index([eventId])
@@ -538,6 +567,82 @@ model AuditLog {
   @@index([userId])
   @@index([entityType, entityId])
   @@index([createdAt])
+}
+
+/// Speaker profiles for public event pages.
+model Speaker {
+  id           String   @id @default(cuid())
+  eventId      String
+  name         String
+  title        String?
+  organization String?
+  bio          String?
+  photoUrl     String?
+  photoKey     String?
+  linkedIn     String?
+  twitter      String?
+  website      String?
+  position     Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  event    Event            @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  sessions SessionSpeaker[]
+
+  @@index([eventId])
+}
+
+/// Sessions/talks for multi-day event schedules.
+model EventSession {
+  id          String      @id @default(cuid())
+  eventId     String
+  dayId       String
+  type        SessionType @default(TALK)
+  title       String
+  description String?
+  startTime   String // "HH:mm"
+  endTime     String // "HH:mm"
+  location    String?
+  position    Int         @default(0)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  event    Event            @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  day      EventDay         @relation(fields: [dayId], references: [id], onDelete: Cascade)
+  speakers SessionSpeaker[]
+
+  @@index([eventId])
+  @@index([dayId])
+}
+
+/// Join table: speakers assigned to sessions.
+model SessionSpeaker {
+  id        String   @id @default(cuid())
+  sessionId String
+  speakerId String
+  createdAt DateTime @default(now())
+
+  session EventSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  speaker Speaker      @relation(fields: [speakerId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, speakerId])
+  @@index([sessionId])
+  @@index([speakerId])
+}
+
+/// FAQ items for public event pages.
+model EventFAQ {
+  id        String   @id @default(cuid())
+  eventId   String
+  question  String
+  answer    String
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId])
 }
 
 // ───────────── Infrastructure ─────────────

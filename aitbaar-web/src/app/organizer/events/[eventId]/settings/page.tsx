@@ -4,6 +4,8 @@ import { Card } from "@/components/ui";
 import { EventForm } from "@/features/events/event-form";
 import { updateEventAction } from "@/features/events/actions";
 import { formatDateOnly } from "@/lib/events/schedule";
+import { PublicPageSettingsWrapper } from "@/features/events/public-page-settings-wrapper";
+import { db } from "@/lib/db/client";
 
 export const metadata = { title: "Event settings" };
 
@@ -11,6 +13,10 @@ export default async function EventSettingsPage({ params }: { params: Promise<{ 
   const { eventId } = await params;
   const user = await requirePageEventAccess(eventId);
   const event = await getEvent(user, eventId);
+  
+  // Fetch full event for public settings
+  const fullEvent = await db.event.findUniqueOrThrow({ where: { id: eventId } });
+  
   return (
     <div className="space-y-8">
       <Card className="p-5">
@@ -34,6 +40,12 @@ export default async function EventSettingsPage({ params }: { params: Promise<{ 
           }}
         />
       </Card>
+      
+      <Card className="p-5">
+        <h2 className="mb-4 text-base font-semibold">Public Event Page</h2>
+        <PublicPageSettingsWrapper initialEvent={fullEvent} />
+      </Card>
+      
       <Card className="p-5 text-sm text-muted">
         <h2 className="mb-2 text-base font-semibold text-ink">Attendance and certificates</h2>
         <p>
