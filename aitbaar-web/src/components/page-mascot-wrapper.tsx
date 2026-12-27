@@ -6,10 +6,26 @@ export function PageMascot() {
   const containerRef = useRef<HTMLDivElement>(null);
   const [direction, setDirection] = useState<number>(4); // Center position (middle of 3x3 grid)
   const [isHovered, setIsHovered] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const [position, setPosition] = useState({ x: 0, y: 0 });
+  const dragOffset = useRef({ x: 0, y: 0 });
 
+  // Load saved position from localStorage on mount
   useEffect(() => {
-    // Track mouse movement to change direction
+    const savedPosition = localStorage.getItem("mascot-position");
+    if (savedPosition) {
+      setPosition(JSON.parse(savedPosition));
+    } else {
+      // Default position: bottom-right
+      setPosition({ x: window.innerWidth - 104, y: window.innerHeight - 104 });
+    }
+  }, []);
+
+  // Track mouse movement for direction
+  useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
+      if (isDragging) return; // Don't track direction while dragging
+
       const container = containerRef.current;
       if (!container) return;
 
@@ -19,13 +35,6 @@ export function PageMascot() {
 
       const dx = e.clientX - centerX;
       const dy = e.clientY - centerY;
-      const distance = Math.sqrt(dx * dx + dy * dy);
-
-      // Only track if mouse is within reasonable distance (500px)
-      if (distance > 500) {
-        setDirection(4); // Center
-        return;
-      }
 
       // Calculate angle and map to 3x3 grid positions
       const angle = Math.atan2(dy, dx);
@@ -57,7 +66,56 @@ export function PageMascot() {
 
     window.addEventListener("mousemove", handleMouseMove);
     return () => window.removeEventListener("mousemove", handleMouseMove);
-  }, []);
+  }, [isDragging]);
+
+  // Handle dragging
+  useEffect(() => {
+    const handleMouseMove = (e: MouseEvent) => {
+      if (!isDragging) return;
+
+      const newX = e.clientX - dragOffset.current.x;
+      const newY = e.clientY - dragOffset.current.y;
+
+      // Keep within viewport bounds
+      const maxX = window.innerWidth - 80;
+      const maxY = window.innerHeight - 80;
+      
+      const clampedX = Math.max(0, Math.min(newX, maxX));
+      const clampedY = Math.max(0, Math.min(newY, maxY));
+
+      setPosition({ x: clampedX, y: clampedY });
+    };
+
+    const handleMouseUp = () => {
+      if (isDragging) {
+        setIsDragging(false);
+        // Save position to localStorage
+        localStorage.setItem("mascot-position", JSON.stringify(position));
+      }
+    };
+
+    if (isDragging) {
+      window.addEventListener("mousemove", handleMouseMove);
+      window.addEventListener("mouseup", handleMouseUp);
+    }
+
+    return () => {
+      window.removeEventListener("mousemove", handleMouseMove);
+      window.removeEventListener("mouseup", handleMouseUp);
+    };
+  }, [isDragging, position]);
+
+  const handleMouseDown = (e: React.MouseEvent) => {
+    const rect = containerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+
+    dragOffset.current = {
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top,
+    };
+    setIsDragging(true);
+    setIsHovered(false); // Hide tooltip while dragging
+  };
 
   // Calculate background position for the sprite
   const col = direction % 3;
@@ -67,11 +125,19 @@ export function PageMascot() {
   return (
     <div
       ref={containerRef}
-      className="fixed bottom-6 left-6 z-50 cursor-pointer transition-transform duration-200 hover:scale-110"
-      style={{ width: "80px", height: "80px" }}
-      onMouseEnter={() => setIsHovered(true)}
+      className={`fixed z-50 transition-transform duration-200 ${
+        isDragging ? "cursor-grabbing scale-110" : "cursor-grab hover:scale-110"
+      }`}
+      style={{ 
+        width: "80px", 
+        height: "80px",
+        left: `${position.x}px`,
+        top: `${position.y}px`,
+      }}
+      onMouseEnter={() => !isDragging && setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      title="Hi! I'm Dino 🦕"
+      onMouseDown={handleMouseDown}
+      title="Hi! I'm Dino 🦕 (Drag me to move!)"
     >
       <div
         className="h-full w-full rounded-full shadow-lg transition-shadow duration-300 hover:shadow-xl"
@@ -81,17 +147,23 @@ export function PageMascot() {
           backgroundSize: "240px 240px", // 3x3 grid at 80px each = 240px
           backgroundRepeat: "no-repeat",
           imageRendering: "crisp-edges",
+          pointerEvents: "none", // Let parent handle events
         }}
       />
       
       {/* Tooltip */}
-      {isHovered && (
-        <div className="absolute bottom-full left-1/2 mb-2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-gray-900 px-3 py-2 text-sm text-white shadow-lg animate-in fade-in slide-in-from-bottom-2 duration-200">
+      {isHovered && !isDragging && (
+        <div className="absolute bottom-full left-1/2 mb-2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-gray-900 px-3 py-2 text-sm text-white shadow-lg animate-in fade-in slide-in-from-bottom-2 duration-200 pointer-events-none">
           <div className="relative">
-            Hi! I'm Dino 👋
+            Hi! Drag me to move 👋
             <div className="absolute -bottom-1 left-1/2 h-2 w-2 -translate-x-1/2 rotate-45 bg-gray-900"></div>
           </div>
         </div>
+      )}
+
+      {/* Dragging indicator */}
+      {isDragging && (
+        <div className="absolute -inset-2 rounded-full border-2 border-dashed border-brand/50 animate-pulse pointer-events-none" />
       )}
     </div>
   );
