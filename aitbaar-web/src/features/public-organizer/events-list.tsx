@@ -11,15 +11,15 @@ interface Event {
   name: string;
   slug: string;
   description: string | null;
-  date: Date;
+  date: string;
   startTime: string | null;
   endTime: string | null;
   location: string | null;
   status: EventStatus;
   attendanceStatus: AttendanceState;
   certificateEnabled: boolean;
-  startDate: Date;
-  endDate: Date;
+  startDate: string;
+  endDate: string;
   totalDays: number;
 }
 
@@ -32,18 +32,27 @@ export function EventsList({ events, organizerSlug }: EventsListProps) {
   const [filter, setFilter] = useState<EventFilter>("all");
 
   const now = new Date();
-  const upcomingEvents = events.filter((e) => e.endDate >= now);
-  const pastEvents = events.filter((e) => e.endDate < now);
+  
+  // Convert serialized events back to Date objects for filtering
+  const eventsWithDates = events.map((e) => ({
+    ...e,
+    date: new Date(e.date),
+    startDate: new Date(e.startDate),
+    endDate: new Date(e.endDate),
+  }));
+
+  const upcomingEvents = eventsWithDates.filter((e) => e.endDate >= now);
+  const pastEvents = eventsWithDates.filter((e) => e.endDate < now);
 
   const filteredEvents =
     filter === "upcoming"
       ? upcomingEvents
       : filter === "past"
       ? pastEvents
-      : events;
+      : eventsWithDates;
 
   const counts = {
-    all: events.length,
+    all: eventsWithDates.length,
     upcoming: upcomingEvents.length,
     past: pastEvents.length,
   };

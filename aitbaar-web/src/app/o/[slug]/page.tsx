@@ -25,6 +25,18 @@ export default async function OrganizerPublicPage({ params }: Props) {
   if (!data) notFound();
   const { profile, events } = data;
 
+  // Serialize dates for client component to avoid hydration issues
+  const serializedEvents = events.map((event) => ({
+    ...event,
+    date: event.date.toISOString(),
+    startDate: event.startDate.toISOString(),
+    endDate: event.endDate.toISOString(),
+    days: event.days.map((day) => ({
+      ...day,
+      date: day.date.toISOString(),
+    })),
+  }));
+
   return (
     <PublicShell width="max-w-4xl">
       {/* Header with profile info */}
@@ -70,7 +82,7 @@ export default async function OrganizerPublicPage({ params }: Props) {
           />
         ) : (
           <EventsList 
-            events={events} 
+            events={serializedEvents} 
             organizerSlug={profile.slug}
           />
         )}
