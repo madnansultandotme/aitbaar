@@ -20,7 +20,7 @@ function AreaSwitch({ user, area }: { user: AuthUser; area: DashboardArea }) {
           <Link
             key={o.href}
             href={o.href}
-            prefetch={false}
+            prefetch={true}
             aria-current={o.active ? "page" : undefined}
             className={cx(
               "flex min-h-9 items-center justify-center rounded-full px-3 text-sm font-semibold transition-colors",
