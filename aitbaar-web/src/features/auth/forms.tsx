@@ -6,6 +6,7 @@ import { useState, type FormEvent } from "react";
 import { authClient } from "@/lib/auth/auth-client";
 import { Button, Field, Input, Notice } from "@/components/ui";
 import { PasswordInput } from "@/components/password-input";
+import { GoogleSignInButton } from "./google-button";
 
 /**
  * Only same-site dashboard paths are accepted as a return address. Anything else (other sites,
@@ -114,7 +115,17 @@ export function LoginForm() {
   if (twoFactor) return <TwoFactorStep next={next} />;
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4" noValidate>
+    <>
+      <GoogleSignInButton mode="signin" />
+      <div className="relative my-6">
+        <div className="absolute inset-0 flex items-center">
+          <div className="w-full border-t border-line" />
+        </div>
+        <div className="relative flex justify-center text-sm">
+          <span className="bg-white px-4 text-muted">Or continue with email</span>
+        </div>
+      </div>
+      <form onSubmit={onSubmit} className="space-y-4" noValidate>
       {error && <Notice tone="bad">{error}</Notice>}
       {!error && resetDone && <Notice tone="ok">Your password has been changed. Sign in with your new password.</Notice>}
       <Field label="Email" htmlFor="email">
@@ -145,6 +156,7 @@ export function LoginForm() {
         </p>
       </div>
     </form>
+    </>
   );
 }
 
@@ -187,7 +199,17 @@ export function RegisterForm() {
   if (message) return <Notice tone="ok">{message}</Notice>;
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4" noValidate>
+    <>
+      <GoogleSignInButton mode="signup" />
+      <div className="relative my-6">
+        <div className="absolute inset-0 flex items-center">
+          <div className="w-full border-t border-line" />
+        </div>
+        <div className="relative flex justify-center text-sm">
+          <span className="bg-white px-4 text-muted">Or sign up with email</span>
+        </div>
+      </div>
+      <form onSubmit={onSubmit} className="space-y-4" noValidate>
       {error && <Notice tone="bad">{error}</Notice>}
       <Field label="Full name" htmlFor="name">
         <Input id="name" name="name" autoComplete="name" required />
@@ -201,7 +223,19 @@ export function RegisterForm() {
       <Button type="submit" className="w-full" disabled={pending}>
         {pending ? "Creating account…" : "Create account"}
       </Button>
+      <p className="text-center text-xs text-muted">
+        By creating an account, you agree to our{" "}
+        <Link href="/terms" className="underline hover:text-ink">
+          Terms of Service
+        </Link>{" "}
+        and{" "}
+        <Link href="/privacy" className="underline hover:text-ink">
+          Privacy Policy
+        </Link>
+        .
+      </p>
     </form>
+    </>
   );
 }
 

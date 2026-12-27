@@ -120,6 +120,8 @@ export function AppShell({
             <nav aria-label="Footer" className="flex flex-wrap gap-x-5 gap-y-1">
               <Link href="/" className={footerLink}>Public site</Link>
               <Link href="/verify" className={footerLink}>Verify a certificate</Link>
+              <Link href="/privacy" className={footerLink}>Privacy</Link>
+              <Link href="/terms" className={footerLink}>Terms</Link>
             </nav>
           </div>
         </footer>
