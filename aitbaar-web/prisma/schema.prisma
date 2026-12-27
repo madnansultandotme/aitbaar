@@ -255,7 +255,7 @@ model OrganizerProfile {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@map("organizer_profile")
+  @@map("OrganizerProfile")
 }
 
 model Event {
