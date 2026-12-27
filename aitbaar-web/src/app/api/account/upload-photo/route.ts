@@ -61,7 +61,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Update user record
-    const avatarUrl = `/api/storage/${key}`;
+    const avatarUrl = `/avatars/${filename}`;
     await db.user.update({
       where: { id: user.id },
       data: { image: avatarUrl },
