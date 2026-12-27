@@ -3,7 +3,7 @@ import { z } from "zod";
 import { db } from "@/lib/db/client";
 import { AppError } from "@/lib/errors";
 import { generateToken } from "@/lib/security/tokens";
-import { validateParticipantCSV, type CsvValidationResult } from "@/lib/validation/csv";
+import { validateParticipantCSV, validateParticipantCSVWithMapping, type CsvValidationResult, type ColumnMapping } from "@/lib/validation/csv";
 import { assertEventAccess, type Actor } from "@/lib/auth/access";
 import { writeAudit } from "./audit.service";
 import { defaultTicketTypeId } from "@/server/repositories/ticket.repository";
@@ -21,9 +21,9 @@ export interface ImportSummary {
 }
 
 /** Preview: validates the file and reports clashes with existing registrations. Writes nothing. */
-export async function previewParticipantImport(actor: Actor, eventId: string, csvText: string) {
+export async function previewParticipantImport(actor: Actor, eventId: string, csvText: string, mapping?: ColumnMapping) {
   await assertEventAccess(actor, eventId);
-  const result = validateParticipantCSV(csvText);
+  const result = mapping ? validateParticipantCSVWithMapping(csvText, mapping) : validateParticipantCSV(csvText);
   if (result.fatalError) throw new AppError("INVALID_INPUT", result.fatalError);
   const existing = await findExistingRegistrations(eventId, result);
   const rows = result.rows.map((r) =>
@@ -68,9 +68,9 @@ function duplicateMessage(status: RegistrationStatus): string {
  * Commit an import. The file is re-validated server-side (never trust the preview), and only
  * valid, not-yet-registered rows are written, atomically.
  */
-export async function importParticipants(actor: Actor, eventId: string, csvText: string): Promise<ImportSummary> {
+export async function importParticipants(actor: Actor, eventId: string, csvText: string, mapping?: ColumnMapping): Promise<ImportSummary> {
   await assertEventAccess(actor, eventId);
-  const validation = validateParticipantCSV(csvText);
+  const validation = mapping ? validateParticipantCSVWithMapping(csvText, mapping) : validateParticipantCSV(csvText);
   if (validation.fatalError) throw new AppError("INVALID_INPUT", validation.fatalError);
 
   const valid = validation.rows.filter((r) => r.status === "valid").map((r) => r.data!);

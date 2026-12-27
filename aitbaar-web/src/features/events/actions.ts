@@ -19,6 +19,7 @@ import {
   setCheckInMode,
 } from "@/server/services/attendance.service";
 import { previewParticipantImport, importParticipants } from "@/server/services/participant.service";
+import { parseCsvHeaders, type ColumnMapping } from "@/lib/validation/csv";
 import { revokeCertificate } from "@/server/services/certificate.service";
 import type { EventStatus } from "@/generated/prisma/client";
 
@@ -175,17 +176,41 @@ async function readCsv(fd: FormData): Promise<string> {
 
 export interface PreviewData {
   csv: string;
+  mapping?: ColumnMapping;
   summary: { total: number; valid: number; invalid: number; duplicates: number };
   rows: { line: number; status: "valid" | "invalid" | "duplicate"; errors: string[]; name?: string; email?: string }[];
+}
+
+export interface HeadersData {
+  csv: string;
+  headers: string[];
+}
+
+export async function parseCsvHeadersAction(_eventId: string, _prev: FormState | null, fd: FormData): Promise<FormState> {
+  return formAction(async () => {
+    await requireHost();
+    const csv = await readCsv(fd);
+    const result = parseCsvHeaders(csv);
+    if ("error" in result) throw new AppError("INVALID_INPUT", result.error);
+    const data: HeadersData = { csv, headers: result.headers };
+    return { ok: true, data };
+  });
 }
 
 export async function previewImportAction(eventId: string, _prev: FormState | null, fd: FormData): Promise<FormState> {
   return formAction(async () => {
     const actor = await requireHost();
-    const csv = await readCsv(fd);
-    const result = await previewParticipantImport(actor, eventId, csv);
+    const csv = str(fd, "csv");
+    if (!csv) throw new AppError("INVALID_INPUT", "CSV data is missing.");
+    
+    // Parse column mapping if provided
+    const mappingJson = str(fd, "mapping");
+    const mapping: ColumnMapping | undefined = mappingJson ? JSON.parse(mappingJson) : undefined;
+    
+    const result = await previewParticipantImport(actor, eventId, csv, mapping);
     const data: PreviewData = {
       csv,
+      mapping,
       summary: result.summary,
       rows: result.rows.slice(0, 200).map((r) => ({
         line: r.line,
@@ -204,7 +229,12 @@ export async function commitImportAction(eventId: string, _prev: FormState | nul
     const actor = await requireHost();
     const csv = str(fd, "csv");
     if (!csv) throw new AppError("INVALID_INPUT", "Nothing to import.");
-    const summary = await importParticipants(actor, eventId, csv);
+    
+    // Parse column mapping if provided
+    const mappingJson = str(fd, "mapping");
+    const mapping: ColumnMapping | undefined = mappingJson ? JSON.parse(mappingJson) : undefined;
+    
+    const summary = await importParticipants(actor, eventId, csv, mapping);
     revalidatePath(`/organizer/events/${eventId}`, "layout");
     return { ok: true, data: summary };
   });
