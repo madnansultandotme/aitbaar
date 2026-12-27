@@ -20,6 +20,7 @@ function AreaSwitch({ user, area }: { user: AuthUser; area: DashboardArea }) {
           <Link
             key={o.href}
             href={o.href}
+            prefetch={false}
             aria-current={o.active ? "page" : undefined}
             className={cx(
               "flex min-h-9 items-center justify-center rounded-full px-3 text-sm font-semibold transition-colors",
@@ -93,6 +94,7 @@ export function AppShell({
           </div>
           <Link
             href={settingsHref}
+            prefetch={false}
             className="mb-1 flex min-h-9 items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-muted transition-colors hover:bg-surface hover:text-ink"
           >
             <Settings className="size-4" aria-hidden /> Account settings

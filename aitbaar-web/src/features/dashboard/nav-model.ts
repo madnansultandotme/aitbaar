@@ -28,7 +28,6 @@ export type DashboardArea = "attending" | "hosting" | "admin";
 const ATTENDING_ITEMS: DashboardNavItem[] = [
   { href: "/me", label: "Home", icon: "home" },
   { href: "/me/certificates", label: "Certificates", icon: "certificates" },
-  { href: "/settings", label: "Settings", icon: "settings" },
 ];
 
 /** Hosting (/organizer): the events you organize. */

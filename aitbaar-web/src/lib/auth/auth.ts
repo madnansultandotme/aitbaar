@@ -113,6 +113,13 @@ export const auth = betterAuth({
   databaseHooks: {
     user: {
       create: {
+        // Set signupEmail to the email used at signup
+        before: async (user) => {
+          return {
+            ...user,
+            signupEmail: user.email,
+          };
+        },
         // Every new organizer gets a public page straight away.
         after: async (user) => {
           try {

@@ -39,7 +39,7 @@ export default async function SettingsPage() {
       <div className="max-w-2xl space-y-5">
         <ProfileCard name={user.name} />
         <PhotoCard name={user.name} image={user.image} />
-        <EmailCard email={user.email} />
+        <EmailCard email={user.email} signupEmail={user.signupEmail} />
         <PasswordCard hasPassword={hasPassword} />
         <TwoFactorCard enabled={Boolean(user.twoFactorEnabled)} required={false} />
         <SessionsCard sessions={sessionsWithCurrent} />
