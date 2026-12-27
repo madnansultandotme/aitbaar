@@ -55,6 +55,8 @@ export const organizerProfileSchema = z.object({
       return normalized;
     }),
   location: optionalText(100),
+  jobTitle: optionalText(120),
+  secondaryRole: optionalText(120),
 });
 
 export type OrganizerProfileInput = z.infer<typeof organizerProfileSchema>;

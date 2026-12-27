@@ -64,6 +64,8 @@ export async function updateOwnProfile(actor: Actor, raw: unknown) {
           bio: input.bio,
           website: input.website,
           location: input.location,
+          jobTitle: input.jobTitle,
+          secondaryRole: input.secondaryRole,
         },
       });
       await writeAudit(
@@ -117,7 +119,7 @@ function withSchedule<T extends { date: Date; days: { date: Date }[] }>(event: T
 }
 
 export async function getPublicOrganizer(slug: string) {
-  if (!/^[a-z0-9-]{1,60}$/.test(slug)) return null;
+  if (!/^[a-z0-9-]{1:60}$/.test(slug)) return null;
   const profile = await db.organizerProfile.findUnique({
     where: { slug },
     select: {
@@ -126,6 +128,11 @@ export async function getPublicOrganizer(slug: string) {
       bio: true,
       website: true,
       location: true,
+      jobTitle: true,
+      secondaryRole: true,
+      organizerId: true,
+      isVerified: true,
+      verifiedAt: true,
       createdAt: true,
       user: { select: { id: true, role: true, image: true, ...OWNER_STATE_SELECT } },
     },
@@ -138,8 +145,40 @@ export async function getPublicOrganizer(slug: string) {
     take: 100,
     select: PUBLIC_EVENT_FIELDS,
   });
+
+  // Get statistics
+  const certificatesIssued = await db.certificate.count({
+    where: { 
+      event: { createdById: profile.user.id },
+      status: "GENERATED"
+    },
+  });
+
+  // Check if organizer is active (has events and issued certificates recently)
+  const recentCertificates = await db.certificate.count({
+    where: {
+      event: { createdById: profile.user.id },
+      status: "GENERATED",
+      createdAt: { gte: new Date(Date.now() - 90 * 24 * 60 * 60 * 1000) }, // Last 90 days
+    },
+  });
+
+  const isActive = events.length > 0 && (recentCertificates > 0 || events.some(e => PUBLIC_EVENT_STATUSES.includes(e.status)));
+
   const { user, ...publicProfile } = profile;
-  return { profile: { ...publicProfile, image: safeAvatarUrl(user.image) }, events: events.map(withSchedule) };
+  return { 
+    profile: { 
+      ...publicProfile, 
+      image: safeAvatarUrl(user.image),
+      stats: {
+        publishedEvents: events.length,
+        certificatesIssued,
+        isActive,
+        isTrusted: profile.isVerified && isActive,
+      }
+    }, 
+    events: events.map(withSchedule) 
+  };
 }
 
 export async function getPublicEvent(eventSlug: string) {
