@@ -345,10 +345,7 @@ export function Brand({ className }: { className?: string }) {
   return (
     <Link href="/" aria-label="Aitbaar home" className={cx("inline-flex items-center gap-2.5 leading-none", className)}>
       <Image src="/brand-shield.svg" alt="" width="36" height="36" className="size-9 shrink-0 rounded-lg shadow-xs" />
-      <span className="flex flex-col">
-        <span className="text-base font-bold tracking-[0.2em] text-brand">AITBAAR</span>
-        <span className="mt-0.5 text-[10px] font-medium tracking-wide text-muted">by Zeppelin Labs</span>
-      </span>
+      <span className="text-lg font-bold tracking-tight text-brand">Aitbaar</span>
     </Link>
   );
 }

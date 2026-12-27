@@ -116,7 +116,7 @@ export function AppShell({
         </main>
         <footer className="border-t border-line/80 bg-white px-4 py-4 md:px-8">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-2 text-xs text-muted">
-            <p>Aitbaar · Participation you can trust · A Zeppelin Labs product</p>
+            <p>Built with ❤️ for Zeppelin Student Builders by Zeppelin Labs</p>
             <nav aria-label="Footer" className="flex flex-wrap gap-x-5 gap-y-1">
               <Link href="/" className={footerLink}>Public site</Link>
               <Link href="/verify" className={footerLink}>Verify a certificate</Link>
