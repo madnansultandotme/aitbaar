@@ -11,6 +11,8 @@ export interface AuthUser extends Actor {
   emailVerified: boolean;
   /** Only ever one of our own /avatars/ URLs (see lib/avatar.ts). */
   image: string | null;
+  /** The original email used at signup. Cannot be changed. */
+  signupEmail: string | null;
   /** Set while a deleted account is inside its 90-day restore window. Such a user can only restore or sign out. */
   deletedAt: Date | null;
 }
@@ -31,6 +33,7 @@ export const getCurrentUser = cache(async (): Promise<AuthUser | null> => {
       email: true,
       emailVerified: true,
       image: true,
+      signupEmail: true,
       role: true,
       suspendedAt: true,
       deletedAt: true,
@@ -45,6 +48,7 @@ export const getCurrentUser = cache(async (): Promise<AuthUser | null> => {
     email: user.email,
     emailVerified: user.emailVerified,
     image: user.image,
+    signupEmail: user.signupEmail,
     role: user.role,
     twoFactorEnabled: Boolean(user.twoFactorEnabled),
     deletedAt: user.deletedAt,

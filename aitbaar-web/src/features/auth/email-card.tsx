@@ -122,7 +122,7 @@ export function EmailCard({ email, signupEmail }: { email: string; signupEmail?:
             </Button>
             {canChangeEmail && (
               <Button
-                variant="outline"
+                variant="secondary"
                 onClick={async () => {
                   setPending(true);
                   const { error } = await authClient.changeEmail({ newEmail: primaryEmail });

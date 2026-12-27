@@ -116,8 +116,10 @@ export const auth = betterAuth({
         // Set signupEmail to the email used at signup
         before: async (user) => {
           return {
-            ...user,
-            signupEmail: user.email,
+            data: {
+              ...user,
+              signupEmail: user.email,
+            },
           };
         },
         // Every new organizer gets a public page straight away.
