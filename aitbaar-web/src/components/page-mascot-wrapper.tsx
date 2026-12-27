@@ -8,18 +8,31 @@ export function PageMascot() {
   const [isHovered, setIsHovered] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [position, setPosition] = useState({ x: 0, y: 0 });
+  const [mounted, setMounted] = useState(false);
   const dragOffset = useRef({ x: 0, y: 0 });
+
+  // Only render on client side
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   // Load saved position from localStorage on mount
   useEffect(() => {
+    if (!mounted) return;
+    
     const savedPosition = localStorage.getItem("mascot-position");
     if (savedPosition) {
-      setPosition(JSON.parse(savedPosition));
+      try {
+        setPosition(JSON.parse(savedPosition));
+      } catch {
+        // Invalid JSON, use default
+        setPosition({ x: window.innerWidth - 104, y: window.innerHeight - 104 });
+      }
     } else {
       // Default position: bottom-right
       setPosition({ x: window.innerWidth - 104, y: window.innerHeight - 104 });
     }
-  }, []);
+  }, [mounted]);
 
   // Track mouse movement for direction
   useEffect(() => {
@@ -121,6 +134,11 @@ export function PageMascot() {
   const col = direction % 3;
   const row = Math.floor(direction / 3);
   const bgPosition = `${col * -80}px ${row * -80}px`;
+
+  // Don't render until mounted on client
+  if (!mounted) {
+    return null;
+  }
 
   return (
     <div
