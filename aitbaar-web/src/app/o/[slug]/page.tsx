@@ -4,6 +4,7 @@ import { Globe, MapPin } from "lucide-react";
 import { PublicShell } from "@/components/public-shell";
 import { PublicEventCard } from "@/components/public-event-card";
 import { Card, EmptyState, NewTabHint } from "@/components/ui";
+import { Avatar } from "@/components/avatar";
 import { getPublicOrganizer } from "@/server/services/organizer-profile.service";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -26,12 +27,12 @@ export default async function OrganizerPublicPage({ params }: Props) {
     <PublicShell width="max-w-3xl">
       <Card className="p-5 sm:p-6">
         <div className="flex items-start gap-4">
-          <span
-            aria-hidden
-            className="grid size-14 shrink-0 place-items-center rounded-md bg-brand text-xl font-semibold text-white"
-          >
-            {profile.displayName.trim().charAt(0).toUpperCase()}
-          </span>
+          <Avatar 
+            name={profile.displayName} 
+            image={profile.image} 
+            size="lg"
+            decorative={false}
+          />
           <div className="min-w-0">
             <h1 className="text-2xl font-semibold tracking-tight break-words">{profile.displayName}</h1>
             <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
