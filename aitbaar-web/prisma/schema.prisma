@@ -83,6 +83,13 @@ enum AuditAction {
   AUTH_SIGNED_OUT
   AUTH_PASSWORD_RESET
   AUTH_TWO_FACTOR_CHANGED
+  ACCOUNT_PROFILE_UPDATED
+  AUTH_PASSWORD_CHANGED
+  AUTH_EMAIL_CHANGED
+  AUTH_SESSION_REVOKED
+  ACCOUNT_DELETION_REQUESTED
+  ACCOUNT_RESTORED
+  ACCOUNT_ANONYMIZED
 }
 
 /// Guest status, as in Luma. Only GOING guests can check in, get certificates or count as registered.
@@ -128,6 +135,11 @@ model User {
   role          Role      @default(HOST)
   /// Set by the platform admin. A suspended organizer cannot sign in, and their public pages and check-in are disabled.
   suspendedAt   DateTime?
+  /// Set when the member deletes their account. They can restore it for 90 days; until then their
+  /// public pages, registration and check-in are off, exactly as for a suspended account.
+  deletedAt     DateTime?
+  /// Set by the daily cleanup once the 90 days have passed: name, email, photo and sign-in methods are removed.
+  anonymizedAt  DateTime?
   /// Better Auth two-factor plugin. Required for the platform admin.
   twoFactorEnabled Boolean? @default(false)
   createdAt     DateTime  @default(now())
@@ -141,6 +153,7 @@ model User {
   auditLogs        AuditLog[]
   organizerProfile OrganizerProfile?
 
+  @@index([deletedAt])
   @@map("user")
 }
 

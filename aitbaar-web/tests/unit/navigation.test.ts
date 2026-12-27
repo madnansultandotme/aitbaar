@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getSiteNav, type SiteNavInput } from "@/components/site/nav-model";
-import { getDashboardNav, isNavActive, ROLE_LABEL } from "@/features/dashboard/nav-model";
+import { getDashboardNav, isNavActive, ROLE_LABEL, type DashboardArea } from "@/features/dashboard/nav-model";
 import { dashboardPathFor } from "@/lib/auth/paths";
 
 const base: SiteNavInput = { dashboardHref: null, hasParticipantSession: false, registrationOpen: true, landing: false };
@@ -9,7 +9,7 @@ const labels = (xs: { label: string }[]) => xs.map((x) => x.label);
 describe("public header navigation", () => {
   it("anonymous visitors see sign-in and sign-up", () => {
     const { actions } = getSiteNav(base);
-    expect(labels(actions)).toEqual(["Sign in", "Create organizer account"]);
+    expect(labels(actions)).toEqual(["Sign in", "Create account"]);
     expect(actions.find((a) => a.primary)?.href).toBe("/auth/register");
   });
 
@@ -53,34 +53,37 @@ describe("public header navigation", () => {
 });
 
 describe("dashboard routing by role", () => {
-  it("organizers live at /organizer and the platform admin at /admin", () => {
-    expect(dashboardPathFor("HOST")).toBe("/organizer");
+  it("members land at /me (Attending), the platform admin at /admin", () => {
+    expect(dashboardPathFor("HOST")).toBe("/me");
     expect(dashboardPathFor("ADMIN")).toBe("/admin");
   });
 });
 
 describe("dashboard sidebars", () => {
-  it("organizers get their own area only", () => {
-    const hrefs = getDashboardNav("HOST").map((i) => i.href);
-    expect(hrefs).toEqual([
+  it("members see Attending and Hosting areas", () => {
+    const attendingHrefs = getDashboardNav("attending").map((i) => i.href);
+    expect(attendingHrefs).toEqual(["/me", "/me/certificates", "/settings"]);
+
+    const hostingHrefs = getDashboardNav("hosting").map((i) => i.href);
+    expect(hostingHrefs).toEqual([
       "/organizer",
       "/organizer/events",
       "/organizer/templates",
       "/organizer/certificates",
       "/organizer/profile",
-      "/organizer/security",
     ]);
-    expect(hrefs.every((h) => h.startsWith("/organizer"))).toBe(true);
+    expect(hostingHrefs.every((h) => h.startsWith("/organizer"))).toBe(true);
   });
 
   it("the platform admin gets the oversight area only", () => {
-    const hrefs = getDashboardNav("ADMIN").map((i) => i.href);
-    expect(hrefs).toEqual(["/admin", "/admin/organizers", "/admin/events", "/admin/certificates", "/admin/audit-logs", "/admin/security"]);
+    const hrefs = getDashboardNav("admin").map((i) => i.href);
+    expect(hrefs).toEqual(["/admin", "/admin/organizers", "/admin/events", "/admin/certificates", "/admin/audit-logs", "/admin/settings"]);
     expect(hrefs.every((h) => h.startsWith("/admin"))).toBe(true);
   });
 
   it("labels roles for display", () => {
-    expect(ROLE_LABEL).toEqual({ ADMIN: "Platform admin", HOST: "Organizer" });
+    expect(ROLE_LABEL("ADMIN")).toBe("Platform admin");
+    expect(ROLE_LABEL("HOST")).toBe("Member");
   });
 
   it("marks exactly one entry active for any page inside an area", () => {
@@ -91,13 +94,13 @@ describe("dashboard sidebars", () => {
     expect(isNavActive("/organizer/events", "/organizer/events-archive")).toBe(false);
     expect(isNavActive("/admin/events", "/organizer/events")).toBe(false);
 
-    const organizerPages = ["/organizer", "/organizer/events/abc/settings", "/organizer/templates/new", "/organizer/profile"];
-    for (const path of organizerPages) {
-      expect(getDashboardNav("HOST").filter((i) => isNavActive(i.href, path)), path).toHaveLength(1);
+    const hostingPages = ["/organizer", "/organizer/events/abc/settings", "/organizer/templates/new", "/organizer/profile"];
+    for (const path of hostingPages) {
+      expect(getDashboardNav("hosting").filter((i) => isNavActive(i.href, path)), path).toHaveLength(1);
     }
     const adminPages = ["/admin", "/admin/organizers/u1", "/admin/events/e1", "/admin/certificates", "/admin/audit-logs"];
     for (const path of adminPages) {
-      expect(getDashboardNav("ADMIN").filter((i) => isNavActive(i.href, path)), path).toHaveLength(1);
+      expect(getDashboardNav("admin").filter((i) => isNavActive(i.href, path)), path).toHaveLength(1);
     }
   });
 });

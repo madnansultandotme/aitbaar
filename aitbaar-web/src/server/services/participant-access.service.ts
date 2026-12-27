@@ -127,6 +127,23 @@ export async function getParticipantFromToken(token: string | undefined) {
   return participant;
 }
 
+/**
+ * The guest identity linked to a member account: the Participant with the account's email, but only when the
+ * email is verified and the account is an active member (not the admin, not suspended, not deleted).
+ * Without the verification check, signing up with someone else's email would show their certificates.
+ */
+export async function getParticipantForAccount(userId: string) {
+  const user = await db.user.findUnique({
+    where: { id: userId },
+    select: { email: true, emailVerified: true, role: true, suspendedAt: true, deletedAt: true, anonymizedAt: true },
+  });
+  if (!user || !user.emailVerified || user.role !== "HOST" || user.suspendedAt || user.deletedAt || user.anonymizedAt) return null;
+  return db.participant.findUnique({
+    where: { email: user.email.trim().toLowerCase() },
+    select: { id: true, name: true, email: true },
+  });
+}
+
 export async function endParticipantSession(token: string | undefined) {
   if (!token) return;
   await db.participantAccess.deleteMany({ where: { sessionTokenHash: hashSession(token) } });

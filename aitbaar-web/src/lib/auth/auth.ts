@@ -2,7 +2,7 @@ import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { createAuthMiddleware, APIError, getSessionFromCtx } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
-import { twoFactor } from "better-auth/plugins";
+import { twoFactor, magicLink } from "better-auth/plugins";
 import { db } from "@/lib/db/client";
 import { sendEmail } from "@/lib/email";
 import { consumeRateLimit, ipFromHeaders, peekRateLimit, RATE_LIMITS } from "@/lib/security/rate-limit";
@@ -24,7 +24,7 @@ export const emailVerificationRequired =
   process.env.REQUIRE_EMAIL_VERIFICATION === "true" ||
   (process.env.NODE_ENV === "production" && process.env.REQUIRE_EMAIL_VERIFICATION !== "false");
 
-const SIGN_IN_PATHS = new Set(["/sign-in/email", "/two-factor/verify-totp", "/two-factor/verify-backup-code"]);
+const SIGN_IN_PATHS = new Set(["/sign-in/email", "/sign-in/magic-link", "/two-factor/verify-totp", "/two-factor/verify-backup-code"]);
 const TWO_FACTOR_CHANGE_PATHS = new Set(["/two-factor/enable", "/two-factor/disable"]);
 
 const emailOf = (body: unknown) => {
@@ -136,6 +136,16 @@ export const auth = betterAuth({
       if (ctx.path === "/sign-up/email" && process.env.ALLOW_REGISTRATION === "false") {
         throw new APIError("FORBIDDEN", { message: "Registration is disabled." });
       }
+      // F-10: Block admin from magic link sign-in (would skip required 2FA since twoFactor plugin only intercepts password paths).
+      if (ctx.path === "/magic-link/send-magic-link") {
+        const email = emailOf(ctx.body);
+        if (email) {
+          const user = await db.user.findUnique({ where: { email }, select: { role: true } });
+          if (user?.role === "ADMIN") {
+            throw new APIError("FORBIDDEN", { message: "The platform admin account cannot use email code sign-in. Use password + two-factor instead." });
+          }
+        }
+      }
       // F-10: failed sign-ins are counted per email across all IPs; past the limit, sign-in waits.
       if (ctx.path === "/sign-in/email") {
         const email = emailOf(ctx.body);
@@ -175,7 +185,7 @@ export const auth = betterAuth({
             action: "AUTH_SIGNED_IN",
             entityType: "User",
             entityId: session.user.id,
-            metadata: { ip, method: ctx.path === "/sign-in/email" ? "password" : "password+two-factor" },
+            metadata: { ip, method: ctx.path === "/sign-in/email" ? "password" : ctx.path === "/sign-in/magic-link" ? "email-code" : "password+two-factor" },
           });
         }
         return;
@@ -197,6 +207,17 @@ export const auth = betterAuth({
   plugins: [
     // F-10: TOTP two-factor authentication. Required for the platform admin (see requirePageAdmin).
     twoFactor({ issuer: "Aitbaar" }),
+    // Email code sign-in (magic link). Admin is blocked from using it (would skip required 2FA).
+    magicLink({
+      sendMagicLink: async ({ email, url }) => {
+        await sendEmail({
+          to: email,
+          subject: "Sign in to Aitbaar",
+          text: `Use this link to sign in. It expires in 5 minutes.\n\n${url}\n\nIf you did not request this, ignore this email.`,
+        });
+      },
+      expiresIn: 60 * 5, // 5 minutes
+    }),
     nextCookies(), // must be last
   ],
 });

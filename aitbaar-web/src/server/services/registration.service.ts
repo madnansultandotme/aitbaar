@@ -7,6 +7,7 @@ import { sendEmail } from "@/lib/email";
 import { getAppUrl } from "@/lib/qr";
 import { runTask, type Defer } from "@/lib/defer";
 import { PUBLIC_EVENT_STATUSES } from "@/lib/public-pages";
+import { isOwnerInactive, OWNER_STATE_SELECT } from "@/lib/auth/account-state";
 import { ticketAvailability, type TicketAvailability } from "@/lib/registration/tickets";
 import { parseFieldSettings, type FieldSettings } from "@/lib/registration/settings";
 import { readQuestion, type Question } from "@/lib/registration/questions";
@@ -58,7 +59,7 @@ async function capacityContext(client: Tx | typeof db, eventId: string, now: Dat
         waitlistEnabled: true,
         allowGuestCancel: true,
         registrationFields: true,
-        createdBy: { select: { suspendedAt: true } },
+        createdBy: { select: OWNER_STATE_SELECT },
         days: { orderBy: { dayNumber: "desc" }, take: 1, select: { date: true } },
       },
     }),
@@ -71,8 +72,8 @@ async function capacityContext(client: Tx | typeof db, eventId: string, now: Dat
   const availability = new Map<string, TicketAvailability>(
     tickets.map((t) => [t.id, ticketAvailability({ ticket: t, goingOnTicket: goingOn(t.id), now })]),
   );
-  // A suspended organizer's registration is switched off, like their check-in.
-  const enabled = event.registrationEnabled && !event.createdBy.suspendedAt;
+  // A suspended or deleted organizer's registration is switched off, like their check-in.
+  const enabled = event.registrationEnabled && !isOwnerInactive(event.createdBy);
   const { state, reason } = registrationState({
     enabled,
     eventStatus: event.status,

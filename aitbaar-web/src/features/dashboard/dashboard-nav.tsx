@@ -7,8 +7,10 @@ import {
   FileBadge2,
   Globe,
   History,
+  House,
   ImageIcon,
   LayoutDashboard,
+  Settings,
   ShieldCheck,
   UsersRound,
   type LucideIcon,
@@ -17,6 +19,8 @@ import { cx } from "@/components/ui";
 import { isNavActive, type DashboardNavItem, type NavIcon } from "./nav-model";
 
 const ICONS: Record<NavIcon, LucideIcon> = {
+  home: House,
+  settings: Settings,
   dashboard: LayoutDashboard,
   events: CalendarDays,
   templates: ImageIcon,

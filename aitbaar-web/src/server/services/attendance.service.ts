@@ -4,6 +4,7 @@ import { enforceRateLimit, RATE_LIMITS } from "@/lib/security/rate-limit";
 import { generateToken } from "@/lib/security/tokens";
 import { emailSchema, normalizeEmail } from "@/lib/validation/email";
 import { assertEventAccess, type Actor } from "@/lib/auth/access";
+import { isOwnerInactive, OWNER_STATE_SELECT } from "@/lib/auth/account-state";
 import { assertTransition } from "@/features/events/state";
 import { getEventStats } from "@/server/repositories/event.repository";
 import { writeAudit } from "./audit.service";
@@ -166,7 +167,7 @@ async function resolveCheckInToken(token: string) {
     location: true,
     checkInMode: true,
     checkInLiveCode: true,
-    createdBy: { select: { suspendedAt: true } },
+    createdBy: { select: OWNER_STATE_SELECT },
     days: { orderBy: { dayNumber: "asc" as const } },
   } satisfies Prisma.EventSelect;
 
@@ -189,7 +190,7 @@ export async function getEventForAttendance(token: string, liveCode?: string | n
   const target = await resolveCheckInToken(token);
   if (!target) return null;
   const { event, day } = target;
-  const open = Boolean(day && day.attendanceStatus === "OPEN" && !event.createdBy.suspendedAt);
+  const open = Boolean(day && day.attendanceStatus === "OPEN" && !isOwnerInactive(event.createdBy));
   return {
     liveCodeRequired: event.checkInLiveCode,
     liveCodeOk: !event.checkInLiveCode || isLiveCodeValid(token, liveCode),
@@ -216,8 +217,8 @@ export async function markAttendance(token: string, emailInput: string, ctx: { i
   const target = await resolveCheckInToken(token);
   if (!target) throw new AppError("ATTENDANCE_INVALID_LINK", "Invalid attendance link.");
   const { event, day } = target;
-  // A suspended organizer's check-in is switched off without touching the event's own state.
-  if (!day || day.attendanceStatus !== "OPEN" || event.createdBy.suspendedAt) {
+  // A suspended or deleted organizer's check-in is switched off without touching the event's own state.
+  if (!day || day.attendanceStatus !== "OPEN" || isOwnerInactive(event.createdBy)) {
     throw new AppError("ATTENDANCE_CLOSED", "Attendance is currently closed.");
   }
   // Live code on: only someone looking at the check-in screen right now has a valid code (F-05).
@@ -467,7 +468,7 @@ export async function getOfflineSyncRoster(actor: Actor, eventId: string) {
   const event = await db.event.findUnique({
     where: { id: eventId },
     include: {
-      createdBy: { select: { suspendedAt: true } },
+      createdBy: { select: OWNER_STATE_SELECT },
       days: { orderBy: { dayNumber: "asc" } },
       ticketTypes: { orderBy: { position: "asc" }, select: { id: true, name: true, description: true, capacity: true } },
       registrations: {
@@ -486,7 +487,7 @@ export async function getOfflineSyncRoster(actor: Actor, eventId: string) {
     },
   });
   if (!event) throw new AppError("NOT_FOUND", "Event not found.");
-  if (event.createdBy.suspendedAt) throw new AppError("FORBIDDEN", "This organizer account is suspended.");
+  if (isOwnerInactive(event.createdBy)) throw new AppError("FORBIDDEN", "This organizer account is suspended.");
 
   // Same shape the Android client expects, built from this event's registration.
   const guestOf = (r: (typeof event.registrations)[number]) => ({
@@ -577,10 +578,10 @@ export async function batchOfflineAttendance(
   return db.$transaction(async (tx) => {
     const event = await tx.event.findUnique({
       where: { id: eventId },
-      select: { id: true, createdBy: { select: { suspendedAt: true } } },
+      select: { id: true, createdBy: { select: OWNER_STATE_SELECT } },
     });
     if (!event) throw new AppError("NOT_FOUND", "Event not found.");
-    if (event.createdBy.suspendedAt) throw new AppError("FORBIDDEN", "This organizer account is suspended.");
+    if (isOwnerInactive(event.createdBy)) throw new AppError("FORBIDDEN", "This organizer account is suspended.");
 
     const results: OfflineMutationResult[] = [];
     for (const raw of mutations) {

@@ -1,6 +1,7 @@
 import { db } from "@/lib/db/client";
 import { AppError } from "@/lib/errors";
 import { assertEventAccess, type Actor } from "@/lib/auth/access";
+import { isOwnerInactive, OWNER_STATE_SELECT } from "@/lib/auth/account-state";
 import { getStorage, StorageKeys } from "@/lib/storage";
 import { verificationUrl } from "@/lib/qr";
 import { CERTIFICATE_CHECK_LENGTH, formatCertificateId, isCertificateIdFormat } from "@/lib/certificates/id";
@@ -84,7 +85,7 @@ export async function checkCertificateEligibility(input: {
       event: {
         select: {
           status: true,
-          createdBy: { select: { suspendedAt: true } },
+          createdBy: { select: OWNER_STATE_SELECT },
           certificateEnabled: true,
           certificateTemplateId: true,
           completionEnabled: true,
@@ -98,8 +99,8 @@ export async function checkCertificateEligibility(input: {
   // Only GOING guests are registered for certificate purposes.
   if (!registration || registration.status !== "GOING") return { eligible: false, reason: "NOT_REGISTERED" };
   const event = registration.event;
-  // A suspended organizer's events issue no new certificates (issued ones keep verifying). F-15.
-  if (event.createdBy.suspendedAt) return { eligible: false, reason: "ORGANIZER_SUSPENDED" };
+  // A suspended or deleted organizer's events issue no new certificates (issued ones keep verifying). F-15.
+  if (isOwnerInactive(event.createdBy)) return { eligible: false, reason: "ORGANIZER_SUSPENDED" };
 
   if (kind === "DAY") {
     const day = input.dayId ? event.days.find((d) => d.id === input.dayId) : event.days.length === 1 ? event.days[0] : undefined;
@@ -202,7 +203,7 @@ export async function getEligibleEvents(participantId: string, now: Date = new D
           name: true,
           status: true,
           allowGuestCancel: true,
-          createdBy: { select: { suspendedAt: true } },
+          createdBy: { select: OWNER_STATE_SELECT },
           _count: { select: { ticketTypes: true } },
           certificateEnabled: true,
           certificateTemplateId: true,
@@ -227,7 +228,7 @@ export async function getEligibleEvents(participantId: string, now: Date = new D
 
   const events = registrations.map((r) => {
     const e = r.event;
-    const ownerSuspended = Boolean(e.createdBy.suspendedAt);
+    const ownerSuspended = isOwnerInactive(e.createdBy);
     const days: PortalDay[] = e.days.map((d) => {
       const cert = certificates.find((c) => c.certificateType === "PARTICIPATION" && c.dayId === d.id);
       const attended = attendedDays.has(d.id);
@@ -510,7 +511,7 @@ export async function verifyCertificate(certificateId: string): Promise<PublicVe
         select: {
           name: true,
           _count: { select: { days: true } },
-          createdBy: { select: { name: true, suspendedAt: true, organizerProfile: { select: { displayName: true, slug: true } } } },
+          createdBy: { select: { name: true, ...OWNER_STATE_SELECT, organizerProfile: { select: { displayName: true, slug: true } } } },
         },
       },
     },
@@ -524,8 +525,8 @@ export async function verifyCertificate(certificateId: string): Promise<PublicVe
     participantName: cert.participantName,
     issuer: {
       name: owner.organizerProfile?.displayName ?? owner.name,
-      // A suspended organizer's public page is offline, so do not link to it.
-      slug: owner.suspendedAt ? null : (owner.organizerProfile?.slug ?? null),
+      // A suspended or deleted organizer's public page is offline, so do not link to it.
+      slug: isOwnerInactive(owner) ? null : (owner.organizerProfile?.slug ?? null),
       suspended: Boolean(owner.suspendedAt),
     },
     eventName: cert.event.name,

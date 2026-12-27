@@ -2,11 +2,13 @@ import { Receiver } from "@upstash/qstash";
 import { db } from "@/lib/db/client";
 import { purgeStaleRateLimits } from "@/lib/security/rate-limit";
 import { purgeExpiredRegistrationIntents } from "@/server/services/registration.service";
+import { anonymizeExpiredAccounts } from "@/server/services/account-cleanup.service";
 
 /**
  * Daily housekeeping (F-13), called by an Upstash QStash schedule (POST). Only requests signed by QStash
  * are accepted: the signature is checked against QSTASH_CURRENT_SIGNING_KEY / QSTASH_NEXT_SIGNING_KEY.
- * Removes stale limiter rows, expired or used OTP codes and portal sessions, and unused registration links.
+ * Removes stale limiter rows, expired or used OTP codes and portal sessions, unused registration links,
+ * and anonymizes deleted accounts past their 90-day restore window.
  */
 export async function POST(req: Request) {
   const currentSigningKey = process.env.QSTASH_CURRENT_SIGNING_KEY;
@@ -24,7 +26,7 @@ export async function POST(req: Request) {
   }
 
   const now = new Date();
-  const [throttle, access, intents] = await Promise.all([
+  const [throttle, access, intents, anonymized] = await Promise.all([
     purgeStaleRateLimits(),
     db.participantAccess
       .deleteMany({
@@ -39,6 +41,7 @@ export async function POST(req: Request) {
       })
       .then((r) => r.count),
     purgeExpiredRegistrationIntents(now),
+    anonymizeExpiredAccounts(now),
   ]);
-  return Response.json({ ok: true, removed: { throttle, participantAccess: access, registrationIntents: intents } });
+  return Response.json({ ok: true, removed: { throttle, participantAccess: access, registrationIntents: intents, anonymizedAccounts: anonymized } });
 }

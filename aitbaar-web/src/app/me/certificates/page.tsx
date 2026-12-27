@@ -1,0 +1,56 @@
+import Link from "next/link";
+import { requirePageMember } from "@/lib/auth/authorization";
+import { getEligibleEvents } from "@/server/services/certificate.service";
+import { getParticipantForAccount } from "@/server/services/participant-access.service";
+import { EmptyState, Notice, PageHeader } from "@/components/ui";
+import { EventCertificateCard } from "@/features/certificates/event-certificate-card";
+
+export const metadata = { title: "Certificates" };
+
+export default async function AttendingCertificatesPage() {
+  const user = await requirePageMember();
+  const participant = user.emailVerified ? await getParticipantForAccount(user.id) : null;
+
+  return (
+    <>
+      <PageHeader title="Your certificates" description="Certificates for events you attended" />
+      {!user.emailVerified && (
+        <Notice tone="warn">
+          Verify your email to see your certificates. Check your inbox for a verification link, or{" "}
+          <Link href="/settings" className="font-medium underline">
+            change your email in Settings
+          </Link>
+          .
+        </Notice>
+      )}
+      {user.emailVerified && !participant && (
+        <EmptyState
+          title="No events yet"
+          description="You haven't registered for any events. Browse events on organizer pages to register."
+        />
+      )}
+      {participant && <CertificatesList participantId={participant.id} />}
+    </>
+  );
+}
+
+async function CertificatesList({ participantId }: { participantId: string }) {
+  const events = await getEligibleEvents(participantId);
+  if (events.length === 0) {
+    return (
+      <EmptyState
+        title="No certificates available"
+        description="Register for events and check in to earn certificates."
+      />
+    );
+  }
+  return (
+    <ul className="space-y-4">
+      {events.map((e) => (
+        <li key={e.eventId}>
+          <EventCertificateCard item={e} detailed />
+        </li>
+      ))}
+    </ul>
+  );
+}

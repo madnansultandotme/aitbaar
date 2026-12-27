@@ -7,7 +7,7 @@ export default async function OrganizerLayout({ children }: { children: React.Re
   const user = await requirePageOrganizer();
   const profile = await ensureOrganizerProfile(user);
   return (
-    <AppShell user={user} extraLinks={[{ href: organizerPath(profile.slug), label: "My public page" }]}>
+    <AppShell user={user} area="hosting" extraLinks={[{ href: organizerPath(profile.slug), label: "My public page" }]}>
       {children}
     </AppShell>
   );

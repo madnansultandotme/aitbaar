@@ -12,7 +12,7 @@ import { PasswordInput } from "@/components/password-input";
  * protocol-relative URLs) falls back to /dashboard, which sends each role to its own area.
  */
 function safeNext(value: string | null): string {
-  const ok = value && /^\/(admin|organizer)(\/|$)/.test(value) && !value.startsWith("//") && !value.includes("\\");
+  const ok = value && /^\/(admin|organizer|me|settings|account\/restore)(\/|$)/.test(value) && !value.startsWith("//") && !value.includes("\\");
   return ok ? value : "/dashboard";
 }
 
@@ -130,6 +130,11 @@ export function LoginForm() {
         <p>
           <Link href="/auth/forgot-password" className="font-medium text-brand underline">
             Forgot your password?
+          </Link>
+        </p>
+        <p>
+          <Link href="/auth/email-code" className="font-medium text-brand underline">
+            Sign in with email code instead
           </Link>
         </p>
         <p>
@@ -281,5 +286,98 @@ export function SignOutButton({ className }: { className?: string }) {
     >
       {pending ? "Signing out…" : "Sign out"}
     </Button>
+  );
+}
+
+type EmailCodeStep = "request" | "verify";
+
+/** Email code (magic link) sign-in for members. Admin cannot use this (would skip required 2FA). */
+export function EmailCodeSignInForm() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const next = safeNext(params.get("next"));
+  const { error, setError, message, setMessage, pending, setPending } = useAuthForm();
+  const [step, setStep] = useState<EmailCodeStep>("request");
+  const [email, setEmail] = useState("");
+
+  async function requestCode(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError(null);
+    setMessage(null);
+    const fd = new FormData(e.currentTarget);
+    const emailInput = String(fd.get("email") ?? "").trim().toLowerCase();
+    if (!emailInput) return setError("Enter your email address.");
+    setPending(true);
+    const { error } = await authClient.signIn.magicLink({ email: emailInput, callbackURL: next });
+    setPending(false);
+    if (error) {
+      return setError(
+        error.status === 429
+          ? "Too many attempts. Wait a minute and try again."
+          : error.status === 403 && error.message
+            ? error.message
+            : "Could not send code. Try again or sign in with your password.",
+      );
+    }
+    setEmail(emailInput);
+    setStep("verify");
+    setMessage("Check your email for a sign-in link. It expires in 5 minutes.");
+  }
+
+  if (step === "verify") {
+    return (
+      <div className="space-y-4">
+        {error && <Notice tone="bad">{error}</Notice>}
+        {message && <Notice tone="ok">{message}</Notice>}
+        <p className="text-sm text-muted">
+          We sent a sign-in link to <strong>{email}</strong>. Click it to continue.
+        </p>
+        <div className="space-y-2 text-center text-sm text-muted">
+          <p>
+            <button
+              type="button"
+              onClick={() => {
+                setStep("request");
+                setError(null);
+                setMessage(null);
+              }}
+              className="font-medium text-brand underline"
+            >
+              Use a different email
+            </button>
+          </p>
+          <p>
+            <Link href="/auth/login" className="font-medium text-brand underline">
+              Sign in with password instead
+            </Link>
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={requestCode} className="space-y-4" noValidate>
+      {error && <Notice tone="bad">{error}</Notice>}
+      <Field label="Email" htmlFor="email">
+        <Input id="email" name="email" type="email" autoComplete="email" required />
+      </Field>
+      <Button type="submit" className="w-full" disabled={pending}>
+        {pending ? "Sending…" : "Send sign-in link"}
+      </Button>
+      <div className="space-y-2 text-center text-sm text-muted">
+        <p>
+          <Link href="/auth/login" className="font-medium text-brand underline">
+            Sign in with password instead
+          </Link>
+        </p>
+        <p>
+          New member?{" "}
+          <Link href="/auth/register" className="font-medium text-brand underline">
+            Create an account
+          </Link>
+        </p>
+      </div>
+    </form>
   );
 }

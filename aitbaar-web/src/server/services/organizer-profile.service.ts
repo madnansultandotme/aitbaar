@@ -3,6 +3,8 @@ import { AppError } from "@/lib/errors";
 import { generateToken } from "@/lib/security/tokens";
 import type { Actor } from "@/lib/auth/access";
 import { PUBLIC_EVENT_STATUSES } from "@/lib/public-pages";
+import { isOwnerInactive, OWNER_STATE_SELECT } from "@/lib/auth/account-state";
+import { safeAvatarUrl } from "@/lib/avatar";
 import { deriveOrganizerSlug, organizerProfileSchema } from "@/lib/validation/organizer";
 import { writeAudit } from "./audit.service";
 import { getPublicRegistration } from "./registration.service";
@@ -125,10 +127,10 @@ export async function getPublicOrganizer(slug: string) {
       website: true,
       location: true,
       createdAt: true,
-      user: { select: { id: true, role: true, suspendedAt: true } },
+      user: { select: { id: true, role: true, image: true, ...OWNER_STATE_SELECT } },
     },
   });
-  if (!profile || profile.user.suspendedAt || profile.user.role !== "HOST") return null;
+  if (!profile || isOwnerInactive(profile.user) || profile.user.role !== "HOST") return null;
 
   const events = await db.event.findMany({
     where: { createdById: profile.user.id, status: { in: PUBLIC_EVENT_STATUSES } },
@@ -136,9 +138,8 @@ export async function getPublicOrganizer(slug: string) {
     take: 100,
     select: PUBLIC_EVENT_FIELDS,
   });
-  const { user: _user, ...publicProfile } = profile;
-  void _user;
-  return { profile: publicProfile, events: events.map(withSchedule) };
+  const { user, ...publicProfile } = profile;
+  return { profile: { ...publicProfile, image: safeAvatarUrl(user.image) }, events: events.map(withSchedule) };
 }
 
 export async function getPublicEvent(eventSlug: string) {
@@ -151,8 +152,9 @@ export async function getPublicEvent(eventSlug: string) {
       completionTemplateId: true,
       createdBy: {
         select: {
-          suspendedAt: true,
+          ...OWNER_STATE_SELECT,
           role: true,
+          image: true,
           organizerProfile: { select: { slug: true, displayName: true } },
         },
       },
@@ -160,7 +162,7 @@ export async function getPublicEvent(eventSlug: string) {
   });
   if (!event || !PUBLIC_EVENT_STATUSES.includes(event.status)) return null;
   const owner = event.createdBy;
-  if (owner.suspendedAt || owner.role !== "HOST" || !owner.organizerProfile) return null;
+  if (isOwnerInactive(owner) || owner.role !== "HOST" || !owner.organizerProfile) return null;
 
   const { createdBy: _owner, certificateTemplateId, completionTemplateId, ...publicEvent } = event;
   void _owner;
@@ -175,6 +177,6 @@ export async function getPublicEvent(eventSlug: string) {
       // Registration state, visible tickets and the form. Its own explicit field list (no counts or guests).
       registration: await getPublicRegistration(publicEvent.id),
     },
-    organizer: owner.organizerProfile,
+    organizer: { ...owner.organizerProfile, image: safeAvatarUrl(owner.image) },
   };
 }

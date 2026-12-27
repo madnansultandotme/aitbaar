@@ -1,6 +1,16 @@
 import type { Role } from "@/generated/prisma/client";
 
-export type NavIcon = "dashboard" | "events" | "templates" | "certificates" | "organizers" | "audit" | "public" | "security";
+export type NavIcon =
+  | "home"
+  | "dashboard"
+  | "events"
+  | "templates"
+  | "certificates"
+  | "organizers"
+  | "audit"
+  | "public"
+  | "security"
+  | "settings";
 
 export interface DashboardNavItem {
   href: string;
@@ -8,36 +18,70 @@ export interface DashboardNavItem {
   icon: NavIcon;
 }
 
-/** Organizer dashboard (/organizer). */
-const ORGANIZER_ITEMS: DashboardNavItem[] = [
+/**
+ * The signed-in areas. Members (role HOST) switch between Attending and Hosting, like Luma;
+ * the platform admin only ever sees the admin area.
+ */
+export type DashboardArea = "attending" | "hosting" | "admin";
+
+/** Attending (/me): the events you registered for and your certificates. */
+const ATTENDING_ITEMS: DashboardNavItem[] = [
+  { href: "/me", label: "Home", icon: "home" },
+  { href: "/me/certificates", label: "Certificates", icon: "certificates" },
+  { href: "/settings", label: "Settings", icon: "settings" },
+];
+
+/** Hosting (/organizer): the events you organize. */
+const HOSTING_ITEMS: DashboardNavItem[] = [
   { href: "/organizer", label: "Dashboard", icon: "dashboard" },
   { href: "/organizer/events", label: "Events", icon: "events" },
   { href: "/organizer/templates", label: "Templates", icon: "templates" },
   { href: "/organizer/certificates", label: "Certificates", icon: "certificates" },
   { href: "/organizer/profile", label: "Public page", icon: "public" },
-  { href: "/organizer/security", label: "Security", icon: "security" },
 ];
 
 /** Platform admin area (/admin): oversight of the whole platform. */
 const ADMIN_ITEMS: DashboardNavItem[] = [
   { href: "/admin", label: "Overview", icon: "dashboard" },
-  { href: "/admin/organizers", label: "Organizers", icon: "organizers" },
+  { href: "/admin/organizers", label: "Members", icon: "organizers" },
   { href: "/admin/events", label: "Events", icon: "events" },
   { href: "/admin/certificates", label: "Certificates", icon: "certificates" },
   { href: "/admin/audit-logs", label: "Audit logs", icon: "audit" },
-  { href: "/admin/security", label: "Security", icon: "security" },
+  { href: "/admin/settings", label: "Settings", icon: "settings" },
 ];
 
-/** Sidebar entries for a role. Each role only ever sees its own area. */
-export function getDashboardNav(role: Role): DashboardNavItem[] {
-  return role === "ADMIN" ? ADMIN_ITEMS : ORGANIZER_ITEMS;
+/** Sidebar entries for an area. */
+export function getDashboardNav(area: DashboardArea): DashboardNavItem[] {
+  if (area === "admin") return ADMIN_ITEMS;
+  return area === "hosting" ? HOSTING_ITEMS : ATTENDING_ITEMS;
 }
 
-/** The two dashboard home pages match exactly; every other entry matches its whole subtree. */
-const ROOTS = new Set(["/admin", "/organizer"]);
+/** The area a role lands in, and the only area the admin can use. */
+export function defaultAreaFor(role: Role): DashboardArea {
+  return role === "ADMIN" ? "admin" : "attending";
+}
+
+/** The Attending/Hosting switch. Members only; the admin has a single area. */
+export function getAreaSwitch(role: Role, current: DashboardArea): { href: string; label: string; active: boolean }[] {
+  if (role === "ADMIN") return [];
+  return [
+    { href: "/me", label: "Attending", active: current === "attending" },
+    { href: "/organizer", label: "Hosting", active: current === "hosting" },
+  ];
+}
+
+/** Where a member's settings live. */
+export function settingsPathFor(role: Role): "/admin/settings" | "/settings" {
+  return role === "ADMIN" ? "/admin/settings" : "/settings";
+}
+
+/** The dashboard home pages match exactly; every other entry matches its whole subtree. */
+const ROOTS = new Set(["/admin", "/organizer", "/me"]);
 
 export function isNavActive(href: string, pathname: string): boolean {
   return ROOTS.has(href) ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export const ROLE_LABEL: Record<Role, string> = { ADMIN: "Platform admin", HOST: "Organizer" };
+export function ROLE_LABEL(role: Role): string {
+  return role === "ADMIN" ? "Platform admin" : "Member";
+}

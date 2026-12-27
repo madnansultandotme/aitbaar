@@ -31,7 +31,15 @@ function contentSecurityPolicy(nonce: string): string {
  */
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const protectedArea = pathname === "/admin" || pathname.startsWith("/admin/") || pathname === "/organizer" || pathname.startsWith("/organizer/");
+  const protectedArea =
+    pathname === "/admin" ||
+    pathname.startsWith("/admin/") ||
+    pathname === "/organizer" ||
+    pathname.startsWith("/organizer/") ||
+    pathname === "/me" ||
+    pathname.startsWith("/me/") ||
+    pathname === "/settings" ||
+    pathname === "/account/restore";
   if (protectedArea && !getSessionCookie(request)) {
     const url = new URL("/auth/login", request.url);
     url.searchParams.set("next", pathname);

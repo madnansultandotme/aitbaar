@@ -40,7 +40,7 @@ export function getSiteNav(input: SiteNavInput): { links: NavLink[]; actions: Na
       ? [{ href: "/auth/login", label: "Organizer sign in" }]
       : [
           { href: "/auth/login", label: "Sign in" },
-          ...(input.registrationOpen ? [{ href: "/auth/register", label: "Create organizer account", primary: true }] : []),
+          ...(input.registrationOpen ? [{ href: "/auth/register", label: "Create account", primary: true }] : []),
         ];
 
   return { links, actions };
