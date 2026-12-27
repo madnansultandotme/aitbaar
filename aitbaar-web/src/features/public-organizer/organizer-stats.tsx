@@ -50,8 +50,7 @@ export function OrganizerStats({ stats }: OrganizerStatsProps) {
           <div className="flex-1 min-w-0">
             <div className="mb-1">
               <Badge 
-                tone={stats.isTrusted ? "ok" : stats.isActive ? "brand" : "default"}
-                className="text-xs"
+                tone={stats.isTrusted ? "ok" : stats.isActive ? "brand" : "neutral"}
               >
                 {stats.isTrusted ? "Active • Trusted" : stats.isActive ? "Active" : "Inactive"}
               </Badge>

@@ -36,7 +36,7 @@ export function OrganizerHeader({ profile }: OrganizerHeaderProps) {
               {profile.displayName}
             </h1>
             {profile.isVerified && (
-              <Badge tone="ok" className="inline-flex items-center gap-1">
+              <Badge tone="ok">
                 <BadgeCheck className="size-3.5" aria-hidden />
                 Verified Organizer
               </Badge>

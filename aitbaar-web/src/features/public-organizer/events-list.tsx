@@ -4,6 +4,7 @@ import { useState } from "react";
 import { PublicEventCard } from "@/components/public-event-card";
 import { EmptyState } from "@/components/ui";
 import { EventFilterTabs, type EventFilter } from "./event-filter-tabs";
+import type { AttendanceState, EventStatus } from "@/generated/prisma/client";
 
 interface Event {
   id: string;
@@ -14,7 +15,8 @@ interface Event {
   startTime: string | null;
   endTime: string | null;
   location: string | null;
-  status: string;
+  status: EventStatus;
+  attendanceStatus: AttendanceState;
   certificateEnabled: boolean;
   startDate: Date;
   endDate: Date;
