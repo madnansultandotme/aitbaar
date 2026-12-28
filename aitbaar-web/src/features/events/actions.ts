@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireHost } from "@/lib/auth/authorization";
 import { AppError } from "@/lib/errors";
-import { db } from "@/lib/db/client";
+
 import { formAction, str, type FormState } from "@/features/form-state";
 import {
   createEvent,
@@ -20,6 +20,7 @@ import {
   setCheckInMode,
 } from "@/server/services/attendance.service";
 import { previewParticipantImport, importParticipants } from "@/server/services/participant.service";
+import { removeRegistrations } from "@/server/services/registration.service";
 import { parseCsvHeaders, type ColumnMapping } from "@/lib/validation/csv";
 import { revokeCertificate } from "@/server/services/certificate.service";
 import type { EventStatus } from "@/generated/prisma/client";
@@ -295,35 +296,18 @@ export async function revokeCertificateAction(certificateId: string, _prev: Form
 
 export async function removeParticipantAction(eventId: string, registrationId: string): Promise<FormState> {
   return formAction(async () => {
-    await requireHost();
-    await db.registration.delete({
-      where: { id: registrationId, eventId },
-    });
+    const actor = await requireHost();
+    await removeRegistrations(actor, eventId, [registrationId]);
     revalidatePath(`/organizer/events/${eventId}`, "layout");
-    return { ok: true, message: "Participant removed." };
+    return { ok: true, message: "Registration removed." };
   });
 }
 
 export async function bulkRemoveParticipantsAction(eventId: string, registrationIds: string[]): Promise<FormState> {
   return formAction(async () => {
-    await requireHost();
-    
-    if (!Array.isArray(registrationIds) || registrationIds.length === 0) {
-      throw new AppError("INVALID_INPUT", "At least one participant is required.");
-    }
-    
-    if (registrationIds.length > 500) {
-      throw new AppError("INVALID_INPUT", "At most 500 participants can be removed at once.");
-    }
-    
-    const deleted = await db.registration.deleteMany({
-      where: {
-        id: { in: registrationIds },
-        eventId,
-      },
-    });
-    
+    const actor = await requireHost();
+    const removed = await removeRegistrations(actor, eventId, registrationIds);
     revalidatePath(`/organizer/events/${eventId}`, "layout");
-    return { ok: true, message: `${deleted.count} participant(s) removed.` };
+    return { ok: true, message: `${removed} registration(s) removed.` };
   });
 }

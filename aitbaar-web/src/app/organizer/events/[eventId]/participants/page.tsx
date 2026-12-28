@@ -81,10 +81,10 @@ export default async function ParticipantsPage({ params, searchParams }: { param
               key={t}
               href={query({ tab: t, page: undefined })}
               aria-current={active ? "page" : undefined}
-              className={`group inline-flex min-h-10 items-center gap-2 rounded-full border px-5 text-sm font-medium transition-all duration-200 ${
-                active 
-                  ? "border-brand bg-brand text-white shadow-md shadow-brand/20 scale-105" 
-                  : "border-line bg-white text-ink hover:border-brand/50 hover:bg-brand-soft hover:scale-105 hover:shadow-sm active:scale-100"
+              className={`group inline-flex min-h-11 items-center gap-2 rounded-full border px-5 text-sm font-medium transition-colors duration-150 ${
+                active
+                  ? "border-brand bg-brand text-white"
+                  : "border-line bg-white text-ink hover:border-brand/50 hover:bg-brand-soft"
               }`}
             >
               {TAB_LABEL[t]} 

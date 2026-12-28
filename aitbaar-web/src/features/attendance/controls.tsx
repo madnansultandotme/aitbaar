@@ -68,7 +68,7 @@ export function ManualToggle({
   return (
     <ActionButton
       variant="secondary"
-      className="min-h-8 px-3 text-xs"
+      className="min-h-11 px-3 text-sm"
       action={() => manualAttendanceAction(eventId, participantId, !present, dayId)}
       confirm={present ? "Remove this participant's attendance record?" : "Mark this participant as present?"}
     >
@@ -96,7 +96,7 @@ export function DayCellToggle({
   return (
     <ActionButton
       variant={present ? "primary" : "secondary"}
-      className="size-9 min-h-9 px-0"
+      className="size-11 min-h-11 px-0"
       action={() => manualAttendanceAction(eventId, participantId, !present, dayId)}
       confirm={present ? `Remove ${name}'s attendance on day ${dayNumber}?` : `Mark ${name} present on day ${dayNumber}?`}
       aria-label={`${name}, day ${dayNumber}: ${present ? "present, click to mark absent" : "absent, click to mark present"}`}

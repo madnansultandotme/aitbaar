@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import type { Speaker } from "@/generated/prisma/client";
+import type { SessionType, Speaker } from "@/generated/prisma/client";
 import type { SessionWithSpeakers } from "@/lib/services/session.service";
+import { ModalDialog } from "@/components/modal-dialog";
 import { Button, Input, Textarea } from "@/components/ui";
 import { X } from "lucide-react";
 import { toast } from "sonner";
@@ -37,8 +38,15 @@ export function SessionDialog({
   onOpenChange,
   onSaved,
 }: SessionDialogProps) {
-  const [formData, setFormData] = useState({
-    type: "TALK" as const,
+  const [formData, setFormData] = useState<{
+    type: SessionType;
+    title: string;
+    description: string;
+    startTime: string;
+    endTime: string;
+    location: string;
+  }>({
+    type: "TALK",
     title: "",
     description: "",
     startTime: "",
@@ -52,7 +60,7 @@ export function SessionDialog({
   useEffect(() => {
     if (session) {
       setFormData({
-        type: session.type as any,
+        type: session.type,
         title: session.title,
         description: session.description ?? "",
         startTime: session.startTime,
@@ -160,24 +168,24 @@ export function SessionDialog({
     }
   };
 
-  if (!open) return null;
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-lg bg-white p-6 shadow-xl">
-        <div className="mb-6 flex items-center justify-between">
-          <h2 className="text-2xl font-bold">
+    <ModalDialog open={open} onClose={() => onOpenChange(false)} label={session ? "Edit session" : "Add session"}>
+      <div className="p-5 sm:p-6">
+        <div className="mb-6 flex items-center justify-between gap-4">
+          <h2 className="text-xl font-semibold text-ink">
             {session ? "Edit Session" : "Add Session"}
           </h2>
           <button
+            type="button"
             onClick={() => onOpenChange(false)}
-            className="text-muted-foreground hover:text-foreground"
+            aria-label="Close dialog"
+            className="grid size-11 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-surface hover:text-ink"
           >
-            <X className="h-6 w-6" />
+            <X className="size-5" aria-hidden />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <form onSubmit={handleSubmit} noValidate className="space-y-6">
           {/* Type */}
           <div>
             <label htmlFor="type" className="mb-1 block text-sm font-medium">
@@ -187,9 +195,10 @@ export function SessionDialog({
               id="type"
               value={formData.type}
               onChange={(e) =>
-                setFormData((prev) => ({ ...prev, type: e.target.value as any }))
+                setFormData((prev) => ({ ...prev, type: e.target.value as SessionType }))
               }
-              className="block w-full min-h-10 rounded-lg border border-line bg-white px-3.5 text-sm text-ink shadow-xs transition-colors hover:border-slate-300 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15"
+              required
+              className="block w-full min-h-11 rounded-lg border border-line bg-white px-3.5 text-base text-ink shadow-xs transition-colors hover:border-slate-300 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15 sm:text-sm"
             >
               {SESSION_TYPES.map((type) => (
                 <option key={type.value} value={type.value}>
@@ -206,6 +215,9 @@ export function SessionDialog({
             </label>
             <Input
               id="title"
+              required
+              aria-invalid={Boolean(errors.title)}
+              aria-describedby={errors.title ? "title-error" : undefined}
               value={formData.title}
               onChange={(e) =>
                 setFormData((prev) => ({ ...prev, title: e.target.value }))
@@ -213,7 +225,7 @@ export function SessionDialog({
               placeholder="Session title"
             />
             {errors.title && (
-              <p className="mt-1 text-sm text-destructive">{errors.title}</p>
+              <p id="title-error" role="alert" className="mt-1 text-sm text-destructive">{errors.title}</p>
             )}
           </div>
 
@@ -242,13 +254,16 @@ export function SessionDialog({
               <Input
                 id="startTime"
                 type="time"
+                required
+                aria-invalid={Boolean(errors.startTime)}
+                aria-describedby={errors.startTime ? "start-time-error" : undefined}
                 value={formData.startTime}
                 onChange={(e) =>
                   setFormData((prev) => ({ ...prev, startTime: e.target.value }))
                 }
               />
               {errors.startTime && (
-                <p className="mt-1 text-sm text-destructive">{errors.startTime}</p>
+                <p id="start-time-error" role="alert" className="mt-1 text-sm text-destructive">{errors.startTime}</p>
               )}
             </div>
 
@@ -259,13 +274,16 @@ export function SessionDialog({
               <Input
                 id="endTime"
                 type="time"
+                required
+                aria-invalid={Boolean(errors.endTime)}
+                aria-describedby={errors.endTime ? "end-time-error" : undefined}
                 value={formData.endTime}
                 onChange={(e) =>
                   setFormData((prev) => ({ ...prev, endTime: e.target.value }))
                 }
               />
               {errors.endTime && (
-                <p className="mt-1 text-sm text-destructive">{errors.endTime}</p>
+                <p id="end-time-error" role="alert" className="mt-1 text-sm text-destructive">{errors.endTime}</p>
               )}
             </div>
           </div>
@@ -344,6 +362,6 @@ export function SessionDialog({
           </div>
         </form>
       </div>
-    </div>
+    </ModalDialog>
   );
 }

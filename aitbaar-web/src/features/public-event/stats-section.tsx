@@ -17,7 +17,7 @@ export function StatsSection({
     {
       icon: Users,
       label: "Expected Attendees",
-      value: expectedAttendees ? expectedAttendees.toLocaleString() : registeredCount > 0 ? `${registeredCount}+` : "TBA",
+      value: expectedAttendees !== null ? expectedAttendees.toLocaleString() : registeredCount > 0 ? `${registeredCount}+` : "TBA",
       show: true,
     },
     {

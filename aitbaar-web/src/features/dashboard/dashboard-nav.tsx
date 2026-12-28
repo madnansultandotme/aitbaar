@@ -44,17 +44,17 @@ export function DashboardNav({ items }: { items: DashboardNavItem[] }) {
             href={item.href}
             aria-current={active ? "page" : undefined}
             className={cx(
-              "group relative flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium whitespace-nowrap transition-all duration-200 ease-out",
+              "group relative flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium whitespace-nowrap transition-colors duration-150",
               active
-                ? "bg-brand text-white shadow-sm shadow-brand/20 scale-[1.02]"
-                : "text-muted hover:bg-surface hover:text-ink hover:scale-[1.02] hover:shadow-sm active:scale-100",
+                ? "bg-brand text-white shadow-xs shadow-brand/15"
+                : "text-muted hover:bg-surface hover:text-ink",
             )}
           >
             <Icon 
               className={cx(
-                "size-4 shrink-0 transition-transform duration-200 ease-out",
-                active ? "text-white" : "text-muted group-hover:scale-110 group-hover:text-brand"
-              )} 
+                "size-4 shrink-0",
+                active ? "text-white" : "text-muted group-hover:text-brand"
+              )}
               aria-hidden 
             />
             <span className="relative">

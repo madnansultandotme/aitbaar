@@ -1,83 +1,22 @@
-import { Metadata } from "next";
-import { notFound } from "next/navigation";
-import { db } from "@/lib/db/client";
-import { PublicEventPage } from "@/features/public-event/public-event-page";
+import type { Metadata } from "next";
+import { notFound, redirect } from "next/navigation";
+import { eventPublicPath } from "@/lib/qr";
+import { getPublicEvent } from "@/server/services/organizer-profile.service";
 
-interface PageProps {
-  params: Promise<{ slug: string }>;
-}
+type PageProps = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { slug } = await params;
-  const event = await db.event.findUnique({
-    where: { slug },
-    select: { 
-      name: true, 
-      description: true,
-      heroImage: true,
-    },
-  });
-
-  if (!event) {
-    return { title: "Event Not Found" };
-  }
-
+  const data = await getPublicEvent((await params).slug);
+  if (!data) return { title: "Event not found" };
   return {
-    title: event.name,
-    description: event.description || undefined,
-    openGraph: {
-      title: event.name,
-      description: event.description || undefined,
-      images: event.heroImage ? [event.heroImage] : undefined,
-    },
+    title: `${data.event.name} · ${data.organizer.displayName}`,
+    description: data.event.description?.slice(0, 160) ?? `${data.event.name}, hosted by ${data.organizer.displayName}.`,
   };
 }
 
-export default async function EventPage({ params }: PageProps) {
-  const { slug } = await params;
-  
-  const event = await db.event.findUnique({
-    where: { slug },
-    include: {
-      days: {
-        orderBy: { dayNumber: "asc" },
-        include: {
-          sessions: {
-            orderBy: [{ startTime: "asc" }, { position: "asc" }],
-            include: {
-              speakers: {
-                include: {
-                  speaker: true,
-                },
-              },
-            },
-          },
-        },
-      },
-      speakers: {
-        orderBy: { position: "asc" },
-      },
-      faqs: {
-        orderBy: { position: "asc" },
-      },
-      _count: {
-        select: {
-          registrations: {
-            where: { status: "GOING" },
-          },
-        },
-      },
-    },
-  });
-
-  if (!event) {
-    notFound();
-  }
-
-  // Check if public page is enabled
-  if (!event.publicPageEnabled) {
-    notFound();
-  }
-
-  return <PublicEventPage event={event} />;
+/** Legacy event URLs redirect to the canonical, explicitly public event route. */
+export default async function LegacyEventPage({ params }: PageProps) {
+  const data = await getPublicEvent((await params).slug);
+  if (!data) notFound();
+  redirect(eventPublicPath(data.organizer.slug, data.event.slug));
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState, useEffect } from "react";
+import { useActionState, useState } from "react";
 import { Badge, Button, Input, Notice, StatCard, TableWrap, td, th } from "@/components/ui";
 import { FormMessage } from "@/components/client";
 import { commitImportAction, parseCsvHeadersAction, previewImportAction, type HeadersData, type PreviewData } from "@/features/events/actions";
@@ -58,6 +58,7 @@ function ImportForm({ eventId, eventDays, onClose, onAgain }: { eventId: string;
   const [preview, previewAction, previewing] = useActionState(previewImportAction.bind(null, eventId), null);
   const [commit, commitAction, committing] = useActionState(commitImportAction.bind(null, eventId), null);
   const [mapping, setMapping] = useState<ColumnMapping | null>(null);
+  const [mappingDismissed, setMappingDismissed] = useState(false);
   const [selectedDays, setSelectedDays] = useState<number[] | null>(null);
 
   const headersData = headers?.ok ? (headers.data as HeadersData) : null;
@@ -67,15 +68,10 @@ function ImportForm({ eventId, eventDays, onClose, onAgain }: { eventId: string;
   const handleFileUpload = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
+    setMappingDismissed(false);
+    setMapping(null);
     parseHeadersAction(formData);
   };
-
-  // Automatically move to mapping step when headers are parsed
-  useEffect(() => {
-    if (headersData && step === "upload") {
-      setStep("mapping");
-    }
-  }, [headersData, step]);
 
   const handleMappingConfirm = (columnMapping: ColumnMapping) => {
     setMapping(columnMapping);
@@ -83,15 +79,14 @@ function ImportForm({ eventId, eventDays, onClose, onAgain }: { eventId: string;
     // Check if days column is mapped
     const hasDaysColumn = columnMapping.days !== undefined;
     
-    if (hasDaysColumn) {
-      // Skip day selection, go directly to preview
+    if (hasDaysColumn || eventDays.length <= 1) {
+      // A CSV days column or a single event day needs no additional choice.
       const formData = new FormData();
       formData.append("csv", headersData!.csv);
       formData.append("mapping", JSON.stringify(columnMapping));
       previewAction(formData);
       setStep("preview");
     } else {
-      // Show day selection step
       setStep("day-selection");
     }
   };
@@ -99,6 +94,8 @@ function ImportForm({ eventId, eventDays, onClose, onAgain }: { eventId: string;
   const handleMappingCancel = () => {
     setStep("upload");
     setMapping(null);
+    setSelectedDays(null);
+    setMappingDismissed(true);
   };
 
   const handleDaySelectionContinue = () => {
@@ -137,7 +134,7 @@ function ImportForm({ eventId, eventDays, onClose, onAgain }: { eventId: string;
       ) : (
         <>
           {/* Upload Step */}
-          {step === "upload" && (
+          {step === "upload" && (parsingHeaders || !headersData || mappingDismissed) && (
             <>
               <form onSubmit={handleFileUpload} className="mt-5 flex flex-wrap items-end gap-3">
                 <div className="min-w-64 flex-1">
@@ -154,7 +151,7 @@ function ImportForm({ eventId, eventDays, onClose, onAgain }: { eventId: string;
               
               <div className="mt-5 rounded-lg bg-surface p-4">
                 <p className="text-sm text-muted">
-                  <strong>Tip:</strong> Your CSV can have any column names. After upload, you'll map your columns to our required fields:
+                  <strong>Tip:</strong> Your CSV can have any column names. After upload, you&apos;ll map your columns to our required fields:
                 </p>
                 <ul className="mt-2 ml-4 list-disc text-sm text-muted">
                   <li><strong>Name</strong> and <strong>Email</strong> (required)</li>
@@ -165,7 +162,7 @@ function ImportForm({ eventId, eventDays, onClose, onAgain }: { eventId: string;
           )}
 
           {/* Mapping Step */}
-          {step === "mapping" && headersData && (
+          {(step === "mapping" || (step === "upload" && !mappingDismissed)) && headersData && !parsingHeaders && (
             <div className="mt-5">
               <ColumnMappingForm
                 headers={headersData.headers}
@@ -181,7 +178,7 @@ function ImportForm({ eventId, eventDays, onClose, onAgain }: { eventId: string;
               <div>
                 <h3 className="text-base font-semibold">Select Days for Registration</h3>
                 <p className="mt-1 text-sm text-muted">
-                  Your CSV doesn't include a days column. Select which day(s) these participants should be registered for:
+                  Your CSV doesn&apos;t include a days column. Select which day(s) these participants should be registered for:
                 </p>
               </div>
 
@@ -239,7 +236,7 @@ function ImportForm({ eventId, eventDays, onClose, onAgain }: { eventId: string;
                 {/* Validation Error */}
                 {selectedDays !== null && selectedDays.length === 0 && (
                   <Notice tone="warn">
-                    Please select at least one day or choose "All days"
+                    Please select at least one day or choose All days.
                   </Notice>
                 )}
               </div>
@@ -262,12 +259,6 @@ function ImportForm({ eventId, eventDays, onClose, onAgain }: { eventId: string;
             </div>
           )}
 
-          {/* Single-day event: skip day selection */}
-          {step === "day-selection" && eventDays.length === 1 && (() => {
-            // Auto-advance to preview for single-day events
-            handleDaySelectionContinue();
-            return null;
-          })()}
 
           {/* Preview Step */}
           {step === "preview" && (
@@ -292,6 +283,7 @@ function ImportForm({ eventId, eventDays, onClose, onAgain }: { eventId: string;
                       onClick={() => {
                         setStep("mapping");
                         setMapping(null);
+                        setSelectedDays(null);
                       }}
                     >
                       Change mapping

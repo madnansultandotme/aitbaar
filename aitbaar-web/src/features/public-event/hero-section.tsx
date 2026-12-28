@@ -1,8 +1,16 @@
 import type { Event } from "@/generated/prisma/client";
-import { Calendar, MapPin } from "lucide-react";
+import { Calendar, Clock, MapPin } from "lucide-react";
+import { formatDate } from "@/components/ui";
+import { scheduleRangeText } from "@/lib/events/schedule";
+
+type HeroEvent = Pick<Event, "name" | "date" | "startTime" | "endTime" | "location" | "description" | "heroImage" | "eventLogoUrl" | "introVideoUrl"> & {
+  startDate?: Date;
+  endDate?: Date;
+  totalDays?: number;
+};
 
 interface HeroSectionProps {
-  event: Event;
+  event: HeroEvent;
 }
 
 export function HeroSection({ event }: HeroSectionProps) {
@@ -48,19 +56,26 @@ export function HeroSection({ event }: HeroSectionProps) {
             <div className="flex items-center gap-2">
               <Calendar className="h-5 w-5" />
               <span>
-                {new Date(event.date).toLocaleDateString("en-US", {
-                  weekday: "long",
-                  year: "numeric",
-                  month: "long",
-                  day: "numeric",
-                })}
+                {event.totalDays && event.totalDays > 1 && event.startDate && event.endDate
+                  ? `${scheduleRangeText(event.startDate, event.endDate)} · ${event.totalDays} days`
+                  : formatDate(event.date)}
               </span>
             </div>
           )}
-          {event.location && (
-            <div className="flex items-center gap-2">
-              <MapPin className="h-5 w-5" />
-              <span>{event.location}</span>
+          {(event.startTime || event.location) && (
+            <div className="flex flex-wrap items-center gap-4">
+              {event.startTime && (
+                <div className="flex items-center gap-2">
+                  <Clock className="h-5 w-5" aria-hidden />
+                  <span>{event.startTime}{event.endTime ? ` – ${event.endTime}` : ""}</span>
+                </div>
+              )}
+              {event.location && (
+                <div className="flex items-center gap-2">
+                  <MapPin className="h-5 w-5" aria-hidden />
+                  <span>{event.location}</span>
+                </div>
+              )}
             </div>
           )}
         </div>

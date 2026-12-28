@@ -140,7 +140,7 @@ export async function getPublicOrganizer(slug: string) {
   if (!profile || isOwnerInactive(profile.user) || profile.user.role !== "HOST") return null;
 
   const events = await db.event.findMany({
-    where: { createdById: profile.user.id, status: { in: PUBLIC_EVENT_STATUSES } },
+    where: { createdById: profile.user.id, status: { in: PUBLIC_EVENT_STATUSES }, publicPageEnabled: true },
     orderBy: { date: "desc" },
     take: 100,
     select: PUBLIC_EVENT_FIELDS,
@@ -183,10 +183,68 @@ export async function getPublicOrganizer(slug: string) {
 
 export async function getPublicEvent(eventSlug: string) {
   if (!/^[a-z0-9-]{1,80}$/.test(eventSlug)) return null;
-  const event = await db.event.findUnique({
-    where: { slug: eventSlug },
+  const event = await db.event.findFirst({
+    where: { slug: eventSlug, status: { in: PUBLIC_EVENT_STATUSES }, publicPageEnabled: true },
     select: {
       ...PUBLIC_EVENT_FIELDS,
+      heroImage: true,
+      eventLogoUrl: true,
+      introVideoUrl: true,
+      showStats: true,
+      showSpeakers: true,
+      showSchedule: true,
+      showFAQ: true,
+      expectedAttendees: true,
+      speakers: {
+        orderBy: { position: "asc" },
+        select: {
+          id: true,
+          name: true,
+          title: true,
+          organization: true,
+          bio: true,
+          photoUrl: true,
+          linkedIn: true,
+          twitter: true,
+          website: true,
+        },
+      },
+      faqs: {
+        orderBy: { position: "asc" },
+        select: { id: true, question: true, answer: true },
+      },
+      days: {
+        orderBy: { dayNumber: "asc" },
+        select: {
+          id: true,
+          dayNumber: true,
+          label: true,
+          date: true,
+          startTime: true,
+          endTime: true,
+          attendanceStatus: true,
+          sessions: {
+            orderBy: [{ startTime: "asc" }, { position: "asc" }],
+            select: {
+              id: true,
+              type: true,
+              title: true,
+              description: true,
+              startTime: true,
+              endTime: true,
+              location: true,
+              speakers: {
+                select: {
+                  speaker: {
+                    select: { id: true, name: true, title: true, organization: true, photoUrl: true },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      _count: { select: { registrations: { where: { status: "GOING" } } } },
       certificateTemplateId: true,
       completionTemplateId: true,
       createdBy: {
@@ -199,7 +257,7 @@ export async function getPublicEvent(eventSlug: string) {
       },
     },
   });
-  if (!event || !PUBLIC_EVENT_STATUSES.includes(event.status)) return null;
+  if (!event) return null;
   const owner = event.createdBy;
   if (isOwnerInactive(owner) || owner.role !== "HOST" || !owner.organizerProfile) return null;
 

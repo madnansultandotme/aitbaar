@@ -60,7 +60,7 @@ async function capacityContext(client: Tx | typeof db, eventId: string, now: Dat
         allowGuestCancel: true,
         registrationFields: true,
         createdBy: { select: OWNER_STATE_SELECT },
-        days: { orderBy: { dayNumber: "desc" }, take: 1, select: { date: true } },
+        days: { orderBy: { dayNumber: "asc" }, select: { id: true, date: true } },
       },
     }),
     client.ticketType.findMany({ where: { eventId }, orderBy: [{ position: "asc" }, { createdAt: "asc" }] }),
@@ -77,7 +77,7 @@ async function capacityContext(client: Tx | typeof db, eventId: string, now: Dat
   const { state, reason } = registrationState({
     enabled,
     eventStatus: event.status,
-    lastDay: event.days[0]?.date ?? event.date,
+    lastDay: event.days.at(-1)?.date ?? event.date,
     capacity: event.registrationCapacity,
     going: eventGoing,
     waitlistEnabled: event.waitlistEnabled,
@@ -167,8 +167,10 @@ const OUTCOME_ERROR = {
 /** The public event and its parsed form input. Throws the same errors the form shows. */
 async function parsePublicSubmission(eventSlug: string, raw: SubmitInput) {
   if (!/^[a-z0-9-]{1,80}$/.test(eventSlug)) throw new AppError("NOT_FOUND", "Event not found.");
-  const found = await db.event.findUnique({ where: { slug: eventSlug }, select: { id: true, status: true, registrationFields: true } });
-  if (!found || !PUBLIC_EVENT_STATUSES.includes(found.status)) throw new AppError("NOT_FOUND", "Event not found.");
+  const found = await db.event.findUnique({ where: { slug: eventSlug }, select: { id: true, status: true, publicPageEnabled: true, registrationFields: true } });
+  if (!found || !found.publicPageEnabled || !PUBLIC_EVENT_STATUSES.includes(found.status)) {
+    throw new AppError("NOT_FOUND", "Event not found.");
+  }
   const questions = (await db.registrationQuestion.findMany({ where: { eventId: found.id }, orderBy: [{ position: "asc" }, { createdAt: "asc" }] })).map(readQuestion);
   const parsed = parseRegistrationInput(raw, questions, parseFieldSettings(found.registrationFields));
   if (!parsed.ok) throw new AppError("INVALID_INPUT", parsed.error);
@@ -245,6 +247,14 @@ async function createRegistration(eventSlug: string, raw: SubmitInput, now: Date
       : await tx.registration.create({
           data: { ...data, eventId, participantId: participant.id, registrationId: `REG-${generateToken(8).toUpperCase()}` },
         });
+
+    // Public registration is event-wide (there is no day picker), so every event day is part of the guest's registration.
+    await tx.registrationDay.deleteMany({ where: { registrationId: registration.id } });
+    if (c.event.days.length > 0) {
+      await tx.registrationDay.createMany({
+        data: c.event.days.map((day) => ({ registrationId: registration.id, dayId: day.id })),
+      });
+    }
 
     await writeAudit(
       {
@@ -478,6 +488,51 @@ export async function approveAllPending(actor: Actor, eventId: string): Promise<
       approved++;
     }
     return { approved, remaining: pending.length - approved };
+  });
+}
+
+// ───────── Organizer removal ─────────
+
+/** Remove registrations only when no attendance or certificate history would be orphaned. */
+export async function removeRegistrations(actor: Actor, eventId: string, registrationDbIds: string[]): Promise<number> {
+  await assertEventAccess(actor, eventId);
+  if (!Array.isArray(registrationDbIds) || registrationDbIds.length === 0 || registrationDbIds.some((id) => typeof id !== "string" || !id)) {
+    throw new AppError("INVALID_INPUT", "Choose at least one valid registration.");
+  }
+  const ids = [...new Set(registrationDbIds)];
+  if (ids.length > 500) throw new AppError("INVALID_INPUT", "At most 500 registrations can be removed at once.");
+
+  return db.$transaction(async (tx) => {
+    await lockEvent(tx, eventId);
+    const registrations = await tx.registration.findMany({
+      where: { eventId, id: { in: ids } },
+      select: { id: true, participantId: true, registrationId: true },
+    });
+    if (registrations.length !== ids.length) throw new AppError("NOT_FOUND", "One or more registrations were not found.");
+
+    const participantIds = registrations.map((registration) => registration.participantId);
+    const [attendanceCount, certificateCount] = await Promise.all([
+      tx.attendance.count({ where: { eventId, participantId: { in: participantIds } } }),
+      tx.certificate.count({ where: { eventId, participantId: { in: participantIds } } }),
+    ]);
+    if (attendanceCount > 0 || certificateCount > 0) {
+      throw new AppError("CONFLICT", "Registrations with attendance or certificate history cannot be removed.");
+    }
+
+    await tx.registration.deleteMany({ where: { eventId, id: { in: ids } } });
+    for (const registration of registrations) {
+      await writeAudit(
+        {
+          userId: actor.id,
+          action: "REGISTRATION_REMOVED",
+          entityType: "Registration",
+          entityId: registration.id,
+          metadata: { eventId, participantId: registration.participantId, registrationId: registration.registrationId },
+        },
+        tx,
+      );
+    }
+    return registrations.length;
   });
 }
 

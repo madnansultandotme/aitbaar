@@ -17,7 +17,7 @@ export function BulkParticipantControls({ eventId, selectedIds, onClearSelection
   if (selectedIds.length === 0) return null;
 
   const handleBulkRemove = async () => {
-    if (!confirm(`Are you sure you want to remove ${selectedIds.length} participant(s)? This cannot be undone.`)) {
+    if (!confirm(`Remove ${selectedIds.length} registration(s)? Any selection with attendance or certificate history will be blocked. This cannot be undone.`)) {
       return;
     }
 

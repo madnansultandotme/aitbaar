@@ -6,14 +6,14 @@ import { cloneElement, isValidElement, type ComponentProps, type ReactElement, t
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
 const buttonBase =
-  "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold whitespace-nowrap transition-all duration-150 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold whitespace-nowrap transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50";
 const buttonVariants = {
   primary:
-    "bg-brand text-white shadow-sm shadow-brand/20 hover:bg-brand-hover hover:shadow-md hover:shadow-brand/25",
+    "bg-brand text-white hover:bg-brand-hover",
   secondary:
-    "border border-line bg-white text-ink shadow-xs hover:border-brand/35 hover:bg-surface",
+    "border border-line bg-white text-ink hover:border-brand/35 hover:bg-surface",
   danger:
-    "bg-bad text-white shadow-sm shadow-bad/20 hover:bg-red-800",
+    "bg-bad text-white hover:bg-red-800",
   ghost:
     "text-muted hover:bg-surface hover:text-ink",
 } as const;
@@ -43,7 +43,7 @@ export function ButtonLink({
 }
 
 const inputClass =
-  "block w-full min-h-10 rounded-lg border border-line bg-white px-3.5 text-sm text-ink shadow-xs transition-colors placeholder:text-slate-400 hover:border-slate-300 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15 disabled:bg-surface disabled:text-muted aria-[invalid=true]:border-bad aria-[invalid=true]:focus:ring-bad/15";
+  "block w-full min-h-11 rounded-lg border border-line bg-white px-3.5 text-base text-ink shadow-xs transition-colors placeholder:text-slate-500 hover:border-slate-300 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15 disabled:bg-surface disabled:text-muted aria-[invalid=true]:border-bad aria-[invalid=true]:focus:ring-bad/15 sm:text-sm";
 
 export function Input({ className, ...props }: ComponentProps<"input">) {
   return <input className={cx(inputClass, className)} {...props} />;
@@ -58,16 +58,14 @@ export function Select({ className, ...props }: ComponentProps<"select">) {
     <div className="group relative">
       <select 
         className={cx(
-          inputClass, 
-          "appearance-none pr-10 cursor-pointer transition-all duration-200",
-          "group-hover:border-brand/50 group-hover:shadow-sm",
-          "focus:shadow-md focus:scale-[1.01]",
+          inputClass,
+          "appearance-none pr-10",
           className
-        )} 
+        )}
         {...props} 
       />
       <ChevronDown
-        className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted transition-transform duration-200 group-hover:text-brand group-focus-within:rotate-180"
+        className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted"
         aria-hidden
       />
     </div>
@@ -166,7 +164,7 @@ export function Badge({
 export function Card({ className, ...props }: ComponentProps<"section">) {
   return (
     <section
-      className={cx("aitbaar-card-shadow rounded-xl border border-line bg-white", className)}
+      className={cx("rounded-xl border border-line bg-white", className)}
       {...props}
     />
   );
@@ -244,7 +242,7 @@ export function StatCard({
 export function ProgressBar({ value, max, label }: { value: number; max: number; label?: string }) {
   const pct = max > 0 ? Math.min(100, Math.max(0, Math.round((value / max) * 100))) : 0;
   return (
-    <div className="w-full" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={label}>
+    <div className="w-full" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={label ?? "Progress"}>
       <div className="h-2 w-full overflow-hidden rounded-full bg-surface">
         <div
           className="h-full rounded-full bg-brand transition-all duration-300"
@@ -307,7 +305,7 @@ export function Notice({
 
 export function TableWrap({ children }: { children: ReactNode }) {
   return (
-    <div className="aitbaar-card-shadow overflow-x-auto rounded-xl border border-line bg-white">
+    <div className="overflow-x-auto rounded-xl border border-line bg-white">
       <table className="w-full min-w-[40rem] text-left text-sm">{children}</table>
     </div>
   );

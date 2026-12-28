@@ -10,7 +10,7 @@ export function CheckInForm({ token, liveCode = null }: { token: string; liveCod
   const [state, action, pending] = useActionState(markAttendanceAction.bind(null, token, liveCode), null);
 
   if (state?.ok) {
-    const info = state.data as { dayNumber?: number; totalDays?: number } | undefined;
+    const info = state.data as { dayNumber?: number; totalDays?: number; dayLabel?: string | null } | undefined;
     const multi = (info?.totalDays ?? 1) > 1;
     return (
       <div className="space-y-3">
@@ -18,7 +18,7 @@ export function CheckInForm({ token, liveCode = null }: { token: string; liveCod
           <p className="text-base font-semibold">Attendance marked successfully.</p>
           <p className="mt-1">
             {multi && info?.dayNumber
-              ? `You are checked in for day ${info.dayNumber} of ${info.totalDays}. You can generate your certificates once they are available.`
+              ? `You are checked in for day ${info.dayNumber} of ${info.totalDays}${info.dayLabel ? ` · ${info.dayLabel}` : ""}. You can generate your certificates once they are available.`
               : "You are checked in. After the event you can generate your certificate."}
           </p>
         </Notice>

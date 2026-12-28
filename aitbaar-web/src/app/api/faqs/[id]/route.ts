@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { headers } from "next/headers";
-import { auth } from "@/lib/auth/auth";
+import { requireEventAccess } from "@/lib/auth/authorization";
+import { AppError } from "@/lib/errors";
+import { assertSameOrigin } from "@/lib/security/csrf";
 import { db } from "@/lib/db/client";
 import { faqService } from "@/lib/services/faq.service";
 import { z } from "zod";
@@ -10,23 +11,8 @@ const updateFAQSchema = z.object({
   answer: z.string().min(1).optional(),
 });
 
-async function verifyFAQAccess(faqId: string, userId: string, role: string) {
-  const faq = await db.eventFAQ.findUnique({
-    where: { id: faqId },
-    include: {
-      event: {
-        select: { createdById: true },
-      },
-    },
-  });
-
-  if (!faq) {
-    return { authorized: false, faq: null };
-  }
-
-  const authorized = faq.event.createdById === userId || role === "ADMIN";
-
-  return { authorized, faq };
+async function getFAQEventId(faqId: string) {
+  return db.eventFAQ.findUnique({ where: { id: faqId }, select: { eventId: true } });
 }
 
 export async function PATCH(
@@ -34,24 +20,11 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    assertSameOrigin(req);
     const { id } = await params;
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const { authorized, faq } = await verifyFAQAccess(
-      id,
-      session.user.id,
-      session.user.role ?? "HOST"
-    );
-
-    if (!authorized || !faq) {
-      return NextResponse.json(
-        { error: faq ? "Forbidden" : "FAQ not found" },
-        { status: faq ? 403 : 404 }
-      );
-    }
+    const faq = await getFAQEventId(id);
+    if (!faq) return NextResponse.json({ error: "FAQ not found" }, { status: 404 });
+    await requireEventAccess(faq.eventId);
 
     const body = await req.json();
     const validated = updateFAQSchema.parse(body);
@@ -61,11 +34,9 @@ export async function PATCH(
     return NextResponse.json(updated);
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return NextResponse.json(
-        { error: "Validation error", details: error.issues },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: error.issues[0]?.message ?? "Check the FAQ details and try again." }, { status: 400 });
     }
+    if (error instanceof AppError) return NextResponse.json({ error: error.message }, { status: error.status });
 
     console.error("Failed to update FAQ:", error);
     return NextResponse.json(
@@ -80,29 +51,17 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    assertSameOrigin(req);
     const { id } = await params;
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const { authorized, faq } = await verifyFAQAccess(
-      id,
-      session.user.id,
-      session.user.role ?? "HOST"
-    );
-
-    if (!authorized || !faq) {
-      return NextResponse.json(
-        { error: faq ? "Forbidden" : "FAQ not found" },
-        { status: faq ? 403 : 404 }
-      );
-    }
+    const faq = await getFAQEventId(id);
+    if (!faq) return NextResponse.json({ error: "FAQ not found" }, { status: 404 });
+    await requireEventAccess(faq.eventId);
 
     await faqService.deleteFAQ(id);
 
     return NextResponse.json({ success: true });
   } catch (error) {
+    if (error instanceof AppError) return NextResponse.json({ error: error.message }, { status: error.status });
     console.error("Failed to delete FAQ:", error);
     return NextResponse.json(
       { error: "Failed to delete FAQ" },

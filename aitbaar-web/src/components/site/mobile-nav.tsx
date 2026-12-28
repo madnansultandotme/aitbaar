@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cx } from "@/components/ui";
 import type { NavAction, NavLink } from "./nav-model";
 
 export function MobileNav({ links, actions }: { links: NavLink[]; actions: NavAction[] }) {
   const pathname = usePathname();
+  const triggerRef = useRef<HTMLButtonElement>(null);
   // Open state is tied to the page it was opened on, so navigating closes it without an effect.
   const [openOn, setOpenOn] = useState<string | null>(null);
   const open = openOn === pathname;
@@ -17,7 +18,10 @@ export function MobileNav({ links, actions }: { links: NavLink[]; actions: NavAc
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpenOn(null);
+      if (e.key === "Escape") {
+        setOpenOn(null);
+        triggerRef.current?.focus();
+      }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -26,12 +30,13 @@ export function MobileNav({ links, actions }: { links: NavLink[]; actions: NavAc
   return (
     <div className="md:hidden">
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setOpenOn(open ? null : pathname)}
         aria-expanded={open}
         aria-controls="mobile-nav-panel"
         aria-label={open ? "Close menu" : "Open menu"}
-        className="grid size-11 place-items-center rounded-md border border-line text-ink hover:bg-surface"
+        className="grid size-11 place-items-center rounded-lg border border-line text-ink transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
       >
         {open ? <X className="size-5" aria-hidden /> : <Menu className="size-5" aria-hidden />}
       </button>
@@ -39,7 +44,13 @@ export function MobileNav({ links, actions }: { links: NavLink[]; actions: NavAc
         <div id="mobile-nav-panel" className="absolute inset-x-0 top-full border-b border-line bg-white shadow-sm">
           <nav aria-label="Mobile" className="mx-auto flex max-w-6xl flex-col px-4 py-3">
             {links.map((l) => (
-              <Link key={l.href} href={l.href} onClick={close} className="rounded-md px-2 py-3 text-base font-medium text-ink hover:bg-surface">
+              <Link
+                key={l.href}
+                href={l.href}
+                onClick={close}
+                aria-current={pathname === l.href || (l.href !== "/" && pathname.startsWith(`${l.href}/`)) ? "page" : undefined}
+                className="min-h-11 rounded-md px-2 py-3 text-base font-medium text-ink transition-colors hover:bg-surface aria-[current=page]:bg-brand-soft aria-[current=page]:text-brand"
+              >
                 {l.label}
               </Link>
             ))}

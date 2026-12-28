@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getSiteNav, type SiteNavInput } from "@/components/site/nav-model";
-import { getDashboardNav, isNavActive, ROLE_LABEL, type DashboardArea } from "@/features/dashboard/nav-model";
+import { getDashboardNav, isNavActive, ROLE_LABEL } from "@/features/dashboard/nav-model";
 import { dashboardPathFor } from "@/lib/auth/paths";
 
 const base: SiteNavInput = { dashboardHref: null, hasParticipantSession: false, registrationOpen: true, landing: false };
@@ -62,7 +62,7 @@ describe("dashboard routing by role", () => {
 describe("dashboard sidebars", () => {
   it("members see Attending and Hosting areas", () => {
     const attendingHrefs = getDashboardNav("attending").map((i) => i.href);
-    expect(attendingHrefs).toEqual(["/me", "/me/certificates", "/settings"]);
+    expect(attendingHrefs).toEqual(["/me", "/me/certificates"]);
 
     const hostingHrefs = getDashboardNav("hosting").map((i) => i.href);
     expect(hostingHrefs).toEqual([

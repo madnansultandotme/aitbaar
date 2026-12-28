@@ -28,24 +28,30 @@ export function PasswordCard({ hasPassword }: { hasPassword: boolean }) {
     if (newPassword !== confirmPassword) return setError("The passwords do not match.");
 
     setPending(true);
-    const { error } = await authClient.changePassword({ 
-      currentPassword: currentPassword || "", 
-      newPassword, 
-      revokeOtherSessions: false 
-    });
-    setPending(false);
-    if (error) {
-      return setError(
-        error.status === 401
-          ? "Your current password is not correct."
-          : hasPassword
-            ? "Could not change your password. Try again."
-            : "Could not set your password. Try again.",
-      );
+    try {
+      const { error } = await authClient.changePassword({
+        currentPassword: currentPassword || "",
+        newPassword,
+        revokeOtherSessions: false,
+      });
+      if (error) {
+        setError(
+          hasPassword && error.status === 401
+            ? "Your current password is not correct."
+            : hasPassword
+              ? "Could not change your password. Try again."
+              : "Could not set your password. Try again.",
+        );
+        return;
+      }
+      setMessage(hasPassword ? "Your password has been changed." : "Your password has been set.");
+      setEditing(false);
+      router.refresh();
+    } catch {
+      setError(hasPassword ? "Could not change your password. Try again." : "Could not set your password. Try again.");
+    } finally {
+      setPending(false);
     }
-    setMessage(hasPassword ? "Your password has been changed." : "Your password has been set.");
-    setEditing(false);
-    router.refresh();
   }
 
   return (

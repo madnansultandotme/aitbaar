@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { headers } from "next/headers";
-import { auth } from "@/lib/auth/auth";
+import { requireEventAccess } from "@/lib/auth/authorization";
+import { AppError } from "@/lib/errors";
+import { assertSameOrigin } from "@/lib/security/csrf";
 import { db } from "@/lib/db/client";
 import { sessionService } from "@/lib/services/session.service";
 import { z } from "zod";
@@ -28,27 +29,10 @@ const createSessionSchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
+    assertSameOrigin(req);
     const body = await req.json();
     const validated = createSessionSchema.parse(body);
-
-    // Verify user owns the event or is admin
-    const event = await db.event.findUnique({
-      where: { id: validated.eventId },
-      select: { createdById: true },
-    });
-
-    if (!event) {
-      return NextResponse.json({ error: "Event not found" }, { status: 404 });
-    }
-
-    if (event.createdById !== session.user.id && session.user.role !== "ADMIN") {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
+    await requireEventAccess(validated.eventId);
 
     // Verify day belongs to event
     const day = await db.eventDay.findUnique({
@@ -70,10 +54,11 @@ export async function POST(req: NextRequest) {
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json(
-        { error: "Validation error", details: error.issues },
+        { error: error.issues[0]?.message ?? "Check the session details and try again." },
         { status: 400 }
       );
     }
+    if (error instanceof AppError) return NextResponse.json({ error: error.message }, { status: error.status });
 
     console.error("Failed to create session:", error);
     return NextResponse.json(

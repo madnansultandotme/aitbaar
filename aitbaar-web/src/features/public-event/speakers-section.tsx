@@ -1,8 +1,9 @@
 import type { Speaker } from "@/generated/prisma/client";
+import { NewTabHint } from "@/components/ui";
 import { Link as LinkIcon, Globe } from "lucide-react";
 
 interface SpeakersSectionProps {
-  speakers: Speaker[];
+  speakers: Array<Pick<Speaker, "id" | "name" | "title" | "organization" | "photoUrl" | "bio" | "linkedIn" | "twitter" | "website">>;
 }
 
 export function SpeakersSection({ speakers }: SpeakersSectionProps) {
@@ -62,10 +63,12 @@ export function SpeakersSection({ speakers }: SpeakersSectionProps) {
                     href={speaker.linkedIn}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-muted-foreground transition-colors hover:text-brand"
+                    className="inline-flex size-11 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                     title="LinkedIn"
                   >
-                    <LinkIcon className="h-4 w-4" />
+                    <LinkIcon className="size-4" aria-hidden />
+                    <span className="sr-only">LinkedIn profile for {speaker.name}</span>
+                    <NewTabHint />
                   </a>
                 )}
                 {speaker.twitter && (
@@ -73,10 +76,12 @@ export function SpeakersSection({ speakers }: SpeakersSectionProps) {
                     href={speaker.twitter}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-muted-foreground transition-colors hover:text-brand"
+                    className="inline-flex size-11 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                     title="Twitter/X"
                   >
-                    <LinkIcon className="h-4 w-4" />
+                    <LinkIcon className="size-4" aria-hidden />
+                    <span className="sr-only">Twitter/X profile for {speaker.name}</span>
+                    <NewTabHint />
                   </a>
                 )}
                 {speaker.website && (
@@ -84,10 +89,12 @@ export function SpeakersSection({ speakers }: SpeakersSectionProps) {
                     href={speaker.website}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-muted-foreground transition-colors hover:text-brand"
+                    className="inline-flex size-11 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                     title="Website"
                   >
-                    <Globe className="h-4 w-4" />
+                    <Globe className="size-4" aria-hidden />
+                    <span className="sr-only">Website for {speaker.name}</span>
+                    <NewTabHint />
                   </a>
                 )}
               </div>

@@ -59,7 +59,7 @@ export function EmailCard({ email, signupEmail }: { email: string; signupEmail?:
       
       <div className="mt-4 space-y-4">
         {/* Primary/Signup Email - Cannot be changed */}
-        <div className="rounded-lg border border-border bg-muted/30 p-3">
+        <div className="rounded-lg border border-line bg-surface p-3">
           <div className="flex items-start justify-between gap-3">
             <div className="flex-1 min-w-0">
               <div className="mb-1 flex items-center gap-2">
@@ -95,7 +95,7 @@ export function EmailCard({ email, signupEmail }: { email: string; signupEmail?:
               <Input id="email" name="email" type="email" autoComplete="email" required />
             </Field>
             <p className="text-sm text-muted">
-              You'll receive a verification link at the new address. Click it to complete the change.
+              You&apos;ll receive a verification link at the new address. Click it to complete the change.
               Your primary email ({primaryEmail}) will remain unchanged.
             </p>
             <div className="flex gap-2">

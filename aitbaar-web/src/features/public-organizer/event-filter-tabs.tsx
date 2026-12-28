@@ -29,22 +29,24 @@ export function EventFilterTabs({ onFilterChange, counts }: EventFilterTabsProps
   ];
 
   return (
-    <div className="flex gap-2 border-b border-line">
+    <div role="group" aria-label="Filter events by date" className="flex gap-2 overflow-x-auto border-b border-line">
       {tabs.map((tab) => (
         <button
           key={tab.filter}
           type="button"
           onClick={() => handleFilterChange(tab.filter)}
+          aria-pressed={activeFilter === tab.filter}
           className={cx(
-            "px-4 py-2 text-sm font-medium transition-colors relative",
+            "relative inline-flex min-h-11 shrink-0 items-center gap-1.5 px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand",
             activeFilter === tab.filter
               ? "text-brand"
               : "text-muted hover:text-ink"
           )}
         >
           {tab.label}
+          <span className="text-xs tabular-nums text-muted">{tab.count}</span>
           {activeFilter === tab.filter && (
-            <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-brand" />
+            <span className="absolute right-0 bottom-0 left-0 h-0.5 bg-brand" aria-hidden />
           )}
         </button>
       ))}

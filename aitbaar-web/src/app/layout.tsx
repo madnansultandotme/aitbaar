@@ -3,8 +3,7 @@ import { Inter } from "next/font/google";
 import { connection } from "next/server";
 import { Toaster } from "sonner";
 import "./globals.css";
-import { LoadingScreen } from "@/components/loading-screen";
-import { PageMascot } from "@/components/page-mascot-wrapper";
+
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 
@@ -39,8 +38,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="en" className={`${inter.variable} h-full`}>
       <body className="min-h-full flex flex-col">
         <Toaster position="top-right" expand={false} richColors closeButton />
-        <LoadingScreen />
-        <PageMascot />
+
         <a
           href="#main-content"
           className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-brand focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"

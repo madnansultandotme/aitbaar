@@ -5,6 +5,7 @@ import { useActionState, useEffect, useState } from "react";
 import { Button, ButtonLink, Field, Input, Notice } from "@/components/ui";
 import { ActionButton } from "@/components/client";
 import { cancelRegistrationAction } from "@/features/registration/public-actions";
+import { authClient } from "@/lib/auth/auth-client";
 import {
   generateCertificateAction,
   participantSignOutAction,
@@ -125,6 +126,8 @@ export function PortalSignOut() {
       variant="ghost"
       onClick={async () => {
         await participantSignOutAction();
+        await authClient.signOut();
+        router.replace("/certificates");
         router.refresh();
       }}
     >

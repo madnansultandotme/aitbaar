@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { headers } from "next/headers";
-import { auth } from "@/lib/auth/auth";
+import { requireEventAccess } from "@/lib/auth/authorization";
+import { AppError } from "@/lib/errors";
+import { assertSameOrigin } from "@/lib/security/csrf";
 import { db } from "@/lib/db/client";
 import { speakerService } from "@/lib/services/speaker.service";
 import { getStorage } from "@/lib/storage";
@@ -17,24 +18,8 @@ const updateSpeakerSchema = z.object({
   removePhoto: z.boolean().optional(),
 });
 
-async function verifySpeakerAccess(speakerId: string, userId: string, role: string) {
-  const speaker = await db.speaker.findUnique({
-    where: { id: speakerId },
-    include: {
-      event: {
-        select: { createdById: true },
-      },
-    },
-  });
-
-  if (!speaker) {
-    return { authorized: false, speaker: null };
-  }
-
-  const authorized =
-    speaker.event.createdById === userId || role === "ADMIN";
-
-  return { authorized, speaker };
+async function getSpeakerForMutation(speakerId: string) {
+  return db.speaker.findUnique({ where: { id: speakerId }, select: { eventId: true, photoKey: true } });
 }
 
 export async function PATCH(
@@ -42,53 +27,40 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    assertSameOrigin(req);
     const { id } = await params;
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const { authorized, speaker } = await verifySpeakerAccess(
-      id,
-      session.user.id,
-      session.user.role ?? "HOST"
-    );
-
-    if (!authorized || !speaker) {
-      return NextResponse.json(
-        { error: speaker ? "Forbidden" : "Speaker not found" },
-        { status: speaker ? 403 : 404 }
-      );
-    }
+    const speaker = await getSpeakerForMutation(id);
+    if (!speaker) return NextResponse.json({ error: "Speaker not found" }, { status: 404 });
+    await requireEventAccess(speaker.eventId);
 
     const body = await req.json();
     const validated = updateSpeakerSchema.parse(body);
 
-    // Handle photo removal
-    if (validated.removePhoto && speaker.photoKey) {
-      const storage = getStorage();
-      await storage.delete(speaker.photoKey);
-    }
-
     const updated = await speakerService.updateSpeaker(id, {
       name: validated.name,
-      title: validated.title || null,
-      organization: validated.organization || null,
-      bio: validated.bio || null,
-      linkedIn: validated.linkedIn || null,
-      twitter: validated.twitter || null,
-      website: validated.website || null,
+      title: validated.title === undefined ? undefined : validated.title || null,
+      organization: validated.organization === undefined ? undefined : validated.organization || null,
+      bio: validated.bio === undefined ? undefined : validated.bio || null,
+      linkedIn: validated.linkedIn === undefined ? undefined : validated.linkedIn || null,
+      twitter: validated.twitter === undefined ? undefined : validated.twitter || null,
+      website: validated.website === undefined ? undefined : validated.website || null,
       ...(validated.removePhoto && { photoUrl: null, photoKey: null }),
     });
+
+    if (validated.removePhoto && speaker.photoKey) {
+      try {
+        await getStorage().delete(speaker.photoKey);
+      } catch (error) {
+        console.error("Failed to delete removed speaker photo:", error);
+      }
+    }
 
     return NextResponse.json(updated);
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return NextResponse.json(
-        { error: "Validation error", details: error.issues },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: error.issues[0]?.message ?? "Check the speaker details and try again." }, { status: 400 });
     }
+    if (error instanceof AppError) return NextResponse.json({ error: error.message }, { status: error.status });
 
     console.error("Failed to update speaker:", error);
     return NextResponse.json(
@@ -103,40 +75,25 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    assertSameOrigin(req);
     const { id } = await params;
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const { authorized, speaker } = await verifySpeakerAccess(
-      id,
-      session.user.id,
-      session.user.role ?? "HOST"
-    );
-
-    if (!authorized || !speaker) {
-      return NextResponse.json(
-        { error: speaker ? "Forbidden" : "Speaker not found" },
-        { status: speaker ? 403 : 404 }
-      );
-    }
-
-    // Delete photo from storage if exists
-    if (speaker.photoKey) {
-      const storage = getStorage();
-      try {
-        await storage.delete(speaker.photoKey);
-      } catch (err) {
-        console.error("Failed to delete speaker photo:", err);
-        // Continue with speaker deletion even if photo deletion fails
-      }
-    }
+    const speaker = await getSpeakerForMutation(id);
+    if (!speaker) return NextResponse.json({ error: "Speaker not found" }, { status: 404 });
+    await requireEventAccess(speaker.eventId);
 
     await speakerService.deleteSpeaker(id);
 
+    if (speaker.photoKey) {
+      try {
+        await getStorage().delete(speaker.photoKey);
+      } catch (error) {
+        console.error("Failed to delete speaker photo:", error);
+      }
+    }
+
     return NextResponse.json({ success: true });
   } catch (error) {
+    if (error instanceof AppError) return NextResponse.json({ error: error.message }, { status: error.status });
     console.error("Failed to delete speaker:", error);
     return NextResponse.json(
       { error: "Failed to delete speaker" },

@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import type { Speaker } from "@/generated/prisma/client";
+import { ModalDialog } from "@/components/modal-dialog";
 import { Button, Input, Textarea } from "@/components/ui";
 import { Upload, X } from "lucide-react";
 import { toast } from "sonner";
@@ -182,14 +183,22 @@ export function SpeakerDialog({
     .toUpperCase()
     .slice(0, 2);
 
-  if (!open) return null;
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-lg bg-white p-6 shadow-xl">
-        <h2 className="mb-6 text-2xl font-bold">{speaker ? "Edit Speaker" : "Add Speaker"}</h2>
+    <ModalDialog open={open} onClose={() => onOpenChange(false)} label={speaker ? "Edit speaker" : "Add speaker"}>
+      <div className="p-5 sm:p-6">
+        <div className="mb-6 flex items-center justify-between gap-4">
+          <h2 className="text-xl font-semibold text-ink">{speaker ? "Edit Speaker" : "Add Speaker"}</h2>
+          <button
+            type="button"
+            onClick={() => onOpenChange(false)}
+            aria-label="Close dialog"
+            className="grid size-11 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-surface hover:text-ink"
+          >
+            <X className="size-5" aria-hidden />
+          </button>
+        </div>
 
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <form onSubmit={handleSubmit} noValidate className="space-y-6">
           {/* Photo Upload */}
           <div className="flex items-center gap-4">
             <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface text-lg font-semibold">
@@ -201,18 +210,18 @@ export function SpeakerDialog({
             </div>
 
             <div className="flex-1">
-              <label htmlFor="photo" className="cursor-pointer">
-                <div className="flex items-center gap-2 rounded-md border border-input bg-background px-4 py-2 text-sm hover:bg-accent hover:text-accent-foreground">
-                  <Upload className="h-4 w-4" />
-                  {photoFile ? "Change Photo" : "Upload Photo"}
-                </div>
+              <label htmlFor="photo" className="inline-block cursor-pointer">
                 <input
                   id="photo"
                   type="file"
                   accept="image/*"
-                  className="sr-only"
+                  className="peer sr-only"
                   onChange={handlePhotoChange}
                 />
+                <span className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-line bg-white px-4 text-sm font-medium text-ink transition-colors hover:bg-surface peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand">
+                  <Upload className="size-4" aria-hidden />
+                  {photoFile ? "Change Photo" : "Upload Photo"}
+                </span>
               </label>
               {photoPreview && (
                 <button
@@ -234,6 +243,9 @@ export function SpeakerDialog({
             </label>
             <Input
               id="name"
+              required
+              aria-invalid={Boolean(errors.name)}
+              aria-describedby={errors.name ? "name-error" : undefined}
               value={formData.name}
               onChange={(e) =>
                 setFormData((prev) => ({ ...prev, name: e.target.value }))
@@ -241,7 +253,7 @@ export function SpeakerDialog({
               placeholder="John Doe"
             />
             {errors.name && (
-              <p className="mt-1 text-sm text-destructive">{errors.name}</p>
+              <p id="name-error" role="alert" className="mt-1 text-sm text-destructive">{errors.name}</p>
             )}
           </div>
 
@@ -293,6 +305,8 @@ export function SpeakerDialog({
               <label htmlFor="linkedIn" className="mb-1 block text-sm font-medium">LinkedIn</label>
               <Input
                 id="linkedIn"
+                aria-invalid={Boolean(errors.linkedIn)}
+                aria-describedby={errors.linkedIn ? "linkedin-error" : undefined}
                 value={formData.linkedIn}
                 onChange={(e) =>
                   setFormData((prev) => ({ ...prev, linkedIn: e.target.value }))
@@ -300,7 +314,7 @@ export function SpeakerDialog({
                 placeholder="https://linkedin.com/in/username"
               />
               {errors.linkedIn && (
-                <p className="mt-1 text-sm text-destructive">{errors.linkedIn}</p>
+                <p id="linkedin-error" role="alert" className="mt-1 text-sm text-destructive">{errors.linkedIn}</p>
               )}
             </div>
 
@@ -308,6 +322,8 @@ export function SpeakerDialog({
               <label htmlFor="twitter" className="mb-1 block text-sm font-medium">Twitter/X</label>
               <Input
                 id="twitter"
+                aria-invalid={Boolean(errors.twitter)}
+                aria-describedby={errors.twitter ? "twitter-error" : undefined}
                 value={formData.twitter}
                 onChange={(e) =>
                   setFormData((prev) => ({ ...prev, twitter: e.target.value }))
@@ -315,7 +331,7 @@ export function SpeakerDialog({
                 placeholder="https://twitter.com/username"
               />
               {errors.twitter && (
-                <p className="mt-1 text-sm text-destructive">{errors.twitter}</p>
+                <p id="twitter-error" role="alert" className="mt-1 text-sm text-destructive">{errors.twitter}</p>
               )}
             </div>
 
@@ -323,6 +339,8 @@ export function SpeakerDialog({
               <label htmlFor="website" className="mb-1 block text-sm font-medium">Website</label>
               <Input
                 id="website"
+                aria-invalid={Boolean(errors.website)}
+                aria-describedby={errors.website ? "website-error" : undefined}
                 value={formData.website}
                 onChange={(e) =>
                   setFormData((prev) => ({ ...prev, website: e.target.value }))
@@ -330,7 +348,7 @@ export function SpeakerDialog({
                 placeholder="https://example.com"
               />
               {errors.website && (
-                <p className="mt-1 text-sm text-destructive">{errors.website}</p>
+                <p id="website-error" role="alert" className="mt-1 text-sm text-destructive">{errors.website}</p>
               )}
             </div>
           </div>
@@ -351,6 +369,6 @@ export function SpeakerDialog({
           </div>
         </form>
       </div>
-    </div>
+    </ModalDialog>
   );
 }

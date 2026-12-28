@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import type { EventFAQ } from "@/generated/prisma/client";
+import { ModalDialog } from "@/components/modal-dialog";
 import { Button, Input, Textarea } from "@/components/ui";
 import { X } from "lucide-react";
 import { toast } from "sonner";
@@ -108,22 +109,22 @@ export function FAQDialog({
     }
   };
 
-  if (!open) return null;
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-lg bg-white p-6 shadow-xl">
-        <div className="mb-6 flex items-center justify-between">
-          <h2 className="text-2xl font-bold">{faq ? "Edit FAQ" : "Add FAQ"}</h2>
+    <ModalDialog open={open} onClose={() => onOpenChange(false)} label={faq ? "Edit FAQ" : "Add FAQ"}>
+      <div className="p-5 sm:p-6">
+        <div className="mb-6 flex items-center justify-between gap-4">
+          <h2 className="text-xl font-semibold text-ink">{faq ? "Edit FAQ" : "Add FAQ"}</h2>
           <button
+            type="button"
             onClick={() => onOpenChange(false)}
-            className="text-muted-foreground hover:text-foreground"
+            aria-label="Close dialog"
+            className="grid size-11 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-surface hover:text-ink"
           >
-            <X className="h-6 w-6" />
+            <X className="size-5" aria-hidden />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <form onSubmit={handleSubmit} noValidate className="space-y-6">
           {/* Question */}
           <div>
             <label htmlFor="question" className="mb-1 block text-sm font-medium">
@@ -131,6 +132,9 @@ export function FAQDialog({
             </label>
             <Input
               id="question"
+              required
+              aria-invalid={Boolean(errors.question)}
+              aria-describedby={errors.question ? "question-error" : undefined}
               value={formData.question}
               onChange={(e) =>
                 setFormData((prev) => ({ ...prev, question: e.target.value }))
@@ -138,7 +142,7 @@ export function FAQDialog({
               placeholder="What is your question?"
             />
             {errors.question && (
-              <p className="mt-1 text-sm text-destructive">{errors.question}</p>
+              <p id="question-error" role="alert" className="mt-1 text-sm text-destructive">{errors.question}</p>
             )}
           </div>
 
@@ -149,6 +153,9 @@ export function FAQDialog({
             </label>
             <Textarea
               id="answer"
+              required
+              aria-invalid={Boolean(errors.answer)}
+              aria-describedby={errors.answer ? "answer-error" : undefined}
               value={formData.answer}
               onChange={(e) =>
                 setFormData((prev) => ({ ...prev, answer: e.target.value }))
@@ -157,7 +164,7 @@ export function FAQDialog({
               rows={6}
             />
             {errors.answer && (
-              <p className="mt-1 text-sm text-destructive">{errors.answer}</p>
+              <p id="answer-error" role="alert" className="mt-1 text-sm text-destructive">{errors.answer}</p>
             )}
           </div>
 
@@ -177,6 +184,6 @@ export function FAQDialog({
           </div>
         </form>
       </div>
-    </div>
+    </ModalDialog>
   );
 }

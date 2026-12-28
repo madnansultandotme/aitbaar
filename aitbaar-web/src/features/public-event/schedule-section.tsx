@@ -1,13 +1,16 @@
-import type { EventDay } from "@/generated/prisma/client";
-import type { SessionWithSpeakers } from "@/lib/services/session.service";
+import type { EventDay, EventSession, Speaker } from "@/generated/prisma/client";
 import { Clock, MapPin } from "lucide-react";
 
-interface DayWithSessions extends EventDay {
-  sessions: SessionWithSpeakers[];
-}
+type PublicSession = Pick<EventSession, "id" | "type" | "title" | "description" | "startTime" | "endTime" | "location"> & {
+  speakers: Array<{ speaker: Pick<Speaker, "id" | "name" | "title" | "photoUrl"> }>;
+};
+
+type PublicDay = Pick<EventDay, "id" | "dayNumber" | "label" | "date" | "startTime" | "endTime"> & {
+  sessions: PublicSession[];
+};
 
 interface ScheduleSectionProps {
-  days: DayWithSessions[];
+  days: PublicDay[];
 }
 
 const SESSION_TYPE_LABELS: Record<string, string> = {
@@ -33,14 +36,12 @@ const SESSION_TYPE_COLORS: Record<string, string> = {
 };
 
 export function ScheduleSection({ days }: ScheduleSectionProps) {
-  const daysWithSessions = days.filter((d) => d.sessions.length > 0);
-
   return (
-    <section id="schedule">
-      <h2 className="mb-12 text-center text-4xl font-bold">Schedule</h2>
+    <section id="schedule" aria-labelledby="public-schedule-heading">
+      <h2 id="public-schedule-heading" className="mb-6 text-2xl font-semibold tracking-tight">Schedule</h2>
 
-      <div className="space-y-12">
-        {daysWithSessions.map((day) => (
+      <div className="space-y-8">
+        {days.map((day) => (
           <div key={day.id}>
             <div className="mb-6">
               <h3 className="text-2xl font-semibold">
@@ -62,7 +63,9 @@ export function ScheduleSection({ days }: ScheduleSectionProps) {
             </div>
 
             <div className="space-y-4">
-              {day.sessions.map((session) => (
+              {day.sessions.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No sessions have been announced for this day yet.</p>
+              ) : day.sessions.map((session) => (
                 <div
                   key={session.id}
                   className="relative overflow-hidden rounded-lg border bg-white p-6 shadow-sm transition-shadow hover:shadow-md"

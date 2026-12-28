@@ -126,17 +126,17 @@ export function PhotoCard({ name, image }: { name: string; image: string | null 
             </Button>
           </form>
         ) : (
-          <div className="flex gap-2">
-            <label className="cursor-pointer">
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="inline-block cursor-pointer">
               <input
                 type="file"
                 accept="image/png,image/jpeg,image/jpg"
                 onChange={handleFileChange}
-                className="hidden"
+                className="peer sr-only"
               />
-              <Button type="button" variant="secondary" className="pointer-events-none">
+              <span className="inline-flex min-h-11 items-center justify-center rounded-lg border border-line bg-white px-4 text-sm font-semibold text-ink transition-colors hover:border-brand/35 hover:bg-surface peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand">
                 Choose photo
-              </Button>
+              </span>
             </label>
             {image && (
               <Button variant="ghost" onClick={removePhoto} disabled={pending}>

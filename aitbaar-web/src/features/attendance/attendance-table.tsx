@@ -64,23 +64,25 @@ export function AttendanceTable({ eventId, items, days, chosenDayId, multi }: At
       />
 
       {multi && !chosenDayId ? (
-        // All days: one column per day. Each cell can be corrected by hand.
+        // All days: one column per day. Keep participant names visible while the day columns scroll.
         <TableWrap>
           <thead>
             <tr>
-              <th className={th}>
-                <input
-                  type="checkbox"
-                  checked={allSelected}
-                  ref={(input) => {
-                    if (input) input.indeterminate = someSelected;
-                  }}
-                  onChange={(e) => handleSelectAll(e.target.checked)}
-                  aria-label="Select all participants"
-                  className="size-4 cursor-pointer rounded border-line"
-                />
+              <th className={`${th} sticky left-0 z-20 w-16 min-w-16 px-2`}>
+                <label className="grid size-11 cursor-pointer place-items-center">
+                  <input
+                    type="checkbox"
+                    checked={allSelected}
+                    ref={(input) => {
+                      if (input) input.indeterminate = someSelected;
+                    }}
+                    onChange={(e) => handleSelectAll(e.target.checked)}
+                    aria-label="Select all participants"
+                    className="size-5 cursor-pointer rounded border-line"
+                  />
+                </label>
               </th>
-              <th className={th}>Name</th>
+              <th className={`${th} sticky left-16 z-10 min-w-[12rem]`}>Name</th>
               <th className={th}>Email</th>
               <th className={th}>Registered Days</th>
               {days.map((d) => (
@@ -93,17 +95,19 @@ export function AttendanceTable({ eventId, items, days, chosenDayId, multi }: At
           </thead>
           <tbody>
             {items.map((p) => (
-              <tr key={p.participantId}>
-                <td className={td}>
-                  <input
-                    type="checkbox"
-                    checked={selectedIds.has(p.participantId)}
-                    onChange={(e) => handleSelectOne(p.participantId, e.target.checked)}
-                    aria-label={`Select ${p.name}`}
-                    className="size-4 cursor-pointer rounded border-line"
-                  />
+              <tr key={p.participantId} className="group">
+                <td className={`${td} sticky left-0 z-10 w-16 min-w-16 px-2 bg-white group-hover:bg-surface`}>
+                  <label className="grid size-11 cursor-pointer place-items-center">
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.has(p.participantId)}
+                      onChange={(e) => handleSelectOne(p.participantId, e.target.checked)}
+                      aria-label={`Select ${p.name}`}
+                      className="size-5 cursor-pointer rounded border-line"
+                    />
+                  </label>
                 </td>
-                <td className={`${td} font-medium`}>{p.name}</td>
+                <td className={`${td} sticky left-16 z-10 min-w-[12rem] bg-white group-hover:bg-surface font-medium`}>{p.name}</td>
                 <td className={td}>{p.email}</td>
                 <td className={td}>
                   {p.registeredDays && p.registeredDays.length > 0 ? (

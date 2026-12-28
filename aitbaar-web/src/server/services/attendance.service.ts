@@ -628,6 +628,7 @@ export async function getOfflineSyncRoster(actor: Actor, eventId: string) {
         include: {
           participant: { select: { id: true, email: true } },
           ticketType: { select: { id: true, name: true } },
+          registeredDays: { select: { dayId: true, day: { select: { dayNumber: true } } } },
         },
       },
       attendances: {
@@ -679,6 +680,10 @@ export async function getOfflineSyncRoster(actor: Actor, eventId: string) {
       registrationStatus: registration.status,
       participant: guestOf(registration),
       ticket: registration.ticketType,
+      registeredDays: registration.registeredDays.map((registeredDay) => ({
+        dayId: registeredDay.dayId,
+        dayNumber: registeredDay.day.dayNumber,
+      })),
     })),
     registrations: event.registrations.map((registration) => ({
       id: registration.id,
@@ -688,6 +693,10 @@ export async function getOfflineSyncRoster(actor: Actor, eventId: string) {
       status: registration.status,
       participant: guestOf(registration),
       ticket: registration.ticketType,
+      registeredDays: registration.registeredDays.map((registeredDay) => ({
+        dayId: registeredDay.dayId,
+        dayNumber: registeredDay.day.dayNumber,
+      })),
     })),
     attendanceRecords: event.attendances.map((record) => ({
       participantId: record.participantId,
@@ -793,10 +802,13 @@ export async function batchOfflineAttendance(
       }
       const registration = await tx.registration.findUnique({
         where: { eventId_participantId: { eventId, participantId } },
-        select: { status: true },
+        select: {
+          status: true,
+          registeredDays: { where: { dayId }, select: { dayId: true } },
+        },
       });
-      if (!registration || registration.status !== "GOING") {
-        results.push({ ...base, outcome: "rejected", reason: "Participant is not confirmed GOING." });
+      if (!registration || registration.status !== "GOING" || registration.registeredDays.length === 0) {
+        results.push({ ...base, outcome: "rejected", reason: "Participant is not confirmed for this event day." });
         continue;
       }
 

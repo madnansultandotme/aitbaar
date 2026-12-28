@@ -248,12 +248,27 @@ export function ForgotPasswordForm() {
     setMessage(null);
     const fd = new FormData(e.currentTarget);
     const email = String(fd.get("email") ?? "").trim().toLowerCase();
-    if (!email) return setError("Enter your email address.");
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return setError("Enter a valid email address.");
+    }
+
     setPending(true);
-    await authClient.requestPasswordReset({ email, redirectTo: "/auth/reset-password" });
-    setPending(false);
-    // Same response whether or not the account exists.
-    setMessage("If an account exists for that email, a reset link has been sent.");
+    try {
+      const { error: requestError } = await authClient.requestPasswordReset({
+        email,
+        redirectTo: "/auth/reset-password",
+      });
+      if (requestError) {
+        setError("We couldn't send the reset link right now. Try again shortly.");
+        return;
+      }
+      // Keep the same success response whether or not the account exists.
+      setMessage("If an account exists for that email, a reset link has been sent.");
+    } catch {
+      setError("We couldn't send the reset link right now. Try again shortly.");
+    } finally {
+      setPending(false);
+    }
   }
 
   return (
@@ -327,7 +342,6 @@ type EmailCodeStep = "request" | "verify";
 
 /** Email code (magic link) sign-in for members. Admin cannot use this (would skip required 2FA). */
 export function EmailCodeSignInForm() {
-  const router = useRouter();
   const params = useSearchParams();
   const next = safeNext(params.get("next"));
   const { error, setError, message, setMessage, pending, setPending } = useAuthForm();

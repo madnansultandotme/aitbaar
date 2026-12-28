@@ -41,6 +41,7 @@ export function ScheduleEditor({
   const [rangeStart, setRangeStart] = useState("");
   const [rangeEnd, setRangeEnd] = useState("");
   const [rangeError, setRangeError] = useState<string | null>(null);
+  const [modeError, setModeError] = useState<string | null>(null);
   const [checkInMode, setCheckInMode] = useState<"EVENT_LINK" | "DAY_LINKS">("EVENT_LINK");
 
   const locked = useMemo(() => new Set(lockedIds), [lockedIds]);
@@ -64,7 +65,12 @@ export function ScheduleEditor({
     const next = result.dates.map((date) => byDate.get(date) ?? emptyRow(date));
     // Existing days that fall outside the new range stay in the list so they are not silently removed.
     const outside = rows.filter((r) => r.id && !result.dates.includes(r.date));
-    setRows([...next, ...outside].slice(0, MAX_EVENT_DAYS));
+    const merged = [...next, ...outside].sort((a, b) => a.date.localeCompare(b.date));
+    if (merged.length > MAX_EVENT_DAYS) {
+      setRangeError(`The selected range and preserved event days exceed the ${MAX_EVENT_DAYS}-day limit. Shorten the range and try again.`);
+      return;
+    }
+    setRows(merged);
   }
 
   function addDay() {
@@ -74,6 +80,11 @@ export function ScheduleEditor({
   }
 
   function chooseMode(next: boolean) {
+    setModeError(null);
+    if (!next && rows.slice(1).some((row) => row.id && locked.has(row.id))) {
+      setModeError("Later days have check-ins or certificates. Keep multiple days to preserve those records.");
+      return;
+    }
     setMulti(next);
     if (!next) setRows((rs) => [rs[0] ?? emptyRow()]);
     else if (rows.length < 2) setRows((rs) => [...rs, emptyRow(rs[0]?.date ? addDays(rs[0].date, 1) : "")]);
@@ -105,6 +116,7 @@ export function ScheduleEditor({
           </button>
         ))}
       </div>
+      {modeError && <Notice tone="warn">{modeError}</Notice>}
 
       {multi && (
         <div className="rounded-lg border border-line bg-surface p-4">

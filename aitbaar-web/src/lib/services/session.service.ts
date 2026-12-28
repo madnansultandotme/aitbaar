@@ -1,4 +1,5 @@
 import { db } from "@/lib/db/client";
+import { AppError } from "@/lib/errors";
 import type { EventSession, SessionType, Prisma } from "@/generated/prisma/client";
 
 export interface CreateSessionInput {
@@ -38,6 +39,23 @@ export interface SessionWithSpeakers extends EventSession {
       photoUrl: string | null;
     };
   }>;
+}
+
+const CLOCK_TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+
+function assertTimeRange(startTime: string, endTime: string) {
+  if (!CLOCK_TIME.test(startTime) || !CLOCK_TIME.test(endTime)) {
+    throw new AppError("INVALID_INPUT", "Enter valid 24-hour start and end times.");
+  }
+  if (endTime <= startTime) {
+    throw new AppError("INVALID_INPUT", "The session end time must be after its start time.");
+  }
+}
+
+function assertUniqueSpeakerIds(speakerIds: string[]) {
+  if (new Set(speakerIds).size !== speakerIds.length) {
+    throw new AppError("INVALID_INPUT", "Choose each speaker only once.");
+  }
 }
 
 export const sessionService = {
@@ -119,7 +137,16 @@ export const sessionService = {
    * Create a new session with optional speaker assignments.
    */
   async createSession(input: CreateSessionInput): Promise<SessionWithSpeakers> {
-    const { speakerIds, ...sessionData } = input;
+    const { speakerIds = [], ...sessionData } = input;
+    assertTimeRange(input.startTime, input.endTime);
+    assertUniqueSpeakerIds(speakerIds);
+
+    const day = await db.eventDay.findFirst({ where: { id: input.dayId, eventId: input.eventId }, select: { id: true } });
+    if (!day) throw new AppError("INVALID_INPUT", "Choose a day from this event.");
+    if (speakerIds.length > 0) {
+      const speakerCount = await db.speaker.count({ where: { eventId: input.eventId, id: { in: speakerIds } } });
+      if (speakerCount !== speakerIds.length) throw new AppError("INVALID_INPUT", "Choose speakers from this event.");
+    }
 
     // If no position provided, append to end of day
     if (sessionData.position === undefined) {
@@ -170,6 +197,20 @@ export const sessionService = {
 
     return db.$transaction(async (tx: Prisma.TransactionClient) => {
       // Update session data
+      const current = await tx.eventSession.findUnique({
+        where: { id },
+        select: { eventId: true, startTime: true, endTime: true },
+      });
+      if (!current) throw new AppError("NOT_FOUND", "Session not found.");
+      assertTimeRange(input.startTime ?? current.startTime, input.endTime ?? current.endTime);
+      if (speakerIds !== undefined) {
+        assertUniqueSpeakerIds(speakerIds);
+        if (speakerIds.length > 0) {
+          const speakerCount = await tx.speaker.count({ where: { eventId: current.eventId, id: { in: speakerIds } } });
+          if (speakerCount !== speakerIds.length) throw new AppError("INVALID_INPUT", "Choose speakers from this event.");
+        }
+      }
+
       await tx.eventSession.update({
         where: { id },
         data: sessionData,

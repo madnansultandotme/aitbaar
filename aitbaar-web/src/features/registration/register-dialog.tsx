@@ -75,6 +75,7 @@ function TermsQuestion({ q }: { q: Question }) {
         <input
           type="checkbox"
           name={`q:${q.id}`}
+          required={q.required}
           checked={accepted}
           disabled={mustOpen}
           onChange={(e) => setAccepted(e.target.checked)}

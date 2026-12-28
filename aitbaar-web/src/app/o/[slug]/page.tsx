@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import Link from "next/link";
+
 import { PublicShell } from "@/components/public-shell";
 import { EmptyState, ButtonLink } from "@/components/ui";
 import { getPublicOrganizer } from "@/server/services/organizer-profile.service";
@@ -62,7 +62,7 @@ export default async function OrganizerPublicPage({ params }: Props) {
           <div>
             <h2 className="text-xl font-semibold text-ink">
               Events
-              <span className="ml-2 inline-flex items-center justify-center rounded-full bg-muted px-2 py-0.5 text-sm font-medium text-muted-foreground">
+              <span className="ml-2 inline-flex min-w-7 items-center justify-center rounded-full bg-surface px-2 py-0.5 text-sm font-medium text-muted">
                 {events.length}
               </span>
             </h2>

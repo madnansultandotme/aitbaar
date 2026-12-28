@@ -16,22 +16,26 @@ export const metadata = { title: "Account settings" };
 export default async function SettingsPage() {
   const user = await requireAccount();
   
-  // Fetch all active sessions for this user
-  const sessions = await db.session.findMany({
-    where: { userId: user.id },
-    orderBy: { createdAt: "desc" },
-    select: { id: true, userAgent: true, createdAt: true },
-  });
-
-  // Determine current session
-  const currentSession = await auth.api.getSession({ headers: await headers() });
+  // Fetch the user's active sessions and password credential state from persisted account data.
+  const requestHeaders = await headers();
+  const [sessions, passwordAccount, currentSession] = await Promise.all([
+    db.session.findMany({
+      where: { userId: user.id },
+      orderBy: { createdAt: "desc" },
+      select: { id: true, userAgent: true, createdAt: true },
+    }),
+    db.account.findFirst({
+      where: { userId: user.id, password: { not: null } },
+      select: { id: true },
+    }),
+    auth.api.getSession({ headers: requestHeaders }),
+  ]);
   const sessionsWithCurrent = sessions.map((s) => ({
     ...s,
     current: currentSession?.session?.id === s.id,
   }));
 
-  // Check if user has a password (rough heuristic: if 2FA is on, they must have a password)
-  const hasPassword = Boolean(user.twoFactorEnabled);
+  const hasPassword = Boolean(passwordAccount);
 
   return (
     <>

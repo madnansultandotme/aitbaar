@@ -75,7 +75,7 @@ export async function markAttendanceAction(
   return formAction(async () => {
     const email = str(fd, "email");
     if (!email.trim()) throw new AppError("INVALID_INPUT", "Enter your registered email.");
-    const { eventName, dayNumber, totalDays } = await markAttendance(token, email, { ip: await ip(), liveCode });
-    return { ok: true, message: "Attendance marked successfully.", data: { eventName, dayNumber, totalDays } };
+    const { eventName, dayNumber, totalDays, dayLabel } = await markAttendance(token, email, { ip: await ip(), liveCode });
+    return { ok: true, message: "Attendance marked successfully.", data: { eventName, dayNumber, totalDays, dayLabel } };
   });
 }

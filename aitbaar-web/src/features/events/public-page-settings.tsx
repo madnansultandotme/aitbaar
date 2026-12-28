@@ -11,6 +11,14 @@ interface PublicPageSettingsProps {
   onUpdate: (data: Partial<Event>) => Promise<void>;
 }
 
+async function responseError(response: Response, fallback: string): Promise<string> {
+  const body: unknown = await response.json().catch(() => null);
+  if (typeof body === "object" && body !== null && "error" in body && typeof body.error === "string") {
+    return body.error;
+  }
+  return fallback;
+}
+
 export function PublicPageSettings({ event, onUpdate }: PublicPageSettingsProps) {
   const [formData, setFormData] = useState({
     introVideoUrl: event.introVideoUrl ?? "",
@@ -60,7 +68,7 @@ export function PublicPageSettings({ event, onUpdate }: PublicPageSettingsProps)
       const res = await fetch(`/api/events/${event.id}/hero`, {
         method: "DELETE",
       });
-      if (!res.ok) throw new Error("Failed to remove hero image");
+      if (!res.ok) throw new Error(await responseError(res, "Failed to remove hero image"));
       await onUpdate({ heroImage: null, heroImageKey: null });
       toast.success("Hero image removed");
     } catch (error) {
@@ -76,7 +84,7 @@ export function PublicPageSettings({ event, onUpdate }: PublicPageSettingsProps)
       const res = await fetch(`/api/events/${event.id}/logo`, {
         method: "DELETE",
       });
-      if (!res.ok) throw new Error("Failed to remove logo");
+      if (!res.ok) throw new Error(await responseError(res, "Failed to remove logo"));
       await onUpdate({ eventLogoUrl: null, eventLogoKey: null });
       toast.success("Logo removed");
     } catch (error) {
@@ -98,7 +106,7 @@ export function PublicPageSettings({ event, onUpdate }: PublicPageSettingsProps)
           method: "POST",
           body: formData,
         });
-        if (!res.ok) throw new Error("Failed to upload hero image");
+        if (!res.ok) throw new Error(await responseError(res, "Failed to upload hero image"));
         const { heroImage, heroImageKey } = await res.json();
         await onUpdate({ heroImage, heroImageKey });
         setHeroFile(null);
@@ -113,7 +121,7 @@ export function PublicPageSettings({ event, onUpdate }: PublicPageSettingsProps)
           method: "POST",
           body: formData,
         });
-        if (!res.ok) throw new Error("Failed to upload logo");
+        if (!res.ok) throw new Error(await responseError(res, "Failed to upload logo"));
         const { eventLogoUrl, eventLogoKey } = await res.json();
         await onUpdate({ eventLogoUrl, eventLogoKey });
         setLogoFile(null);
@@ -128,7 +136,7 @@ export function PublicPageSettings({ event, onUpdate }: PublicPageSettingsProps)
         showSpeakers: formData.showSpeakers,
         showSchedule: formData.showSchedule,
         showFAQ: formData.showFAQ,
-        expectedAttendees: formData.expectedAttendees ? parseInt(formData.expectedAttendees.toString()) : null,
+        expectedAttendees: formData.expectedAttendees === "" ? null : Number(formData.expectedAttendees),
       });
 
       toast.success("Public page settings saved");
@@ -208,7 +216,7 @@ export function PublicPageSettings({ event, onUpdate }: PublicPageSettingsProps)
           <input
             id="hero"
             type="file"
-            accept="image/*"
+            accept="image/jpeg,image/png,image/webp"
             className="hidden"
             onChange={handleHeroChange}
           />
@@ -268,7 +276,7 @@ export function PublicPageSettings({ event, onUpdate }: PublicPageSettingsProps)
           <input
             id="logo"
             type="file"
-            accept="image/*"
+            accept="image/jpeg,image/png,image/webp"
             className="hidden"
             onChange={handleLogoChange}
           />
@@ -313,6 +321,7 @@ export function PublicPageSettings({ event, onUpdate }: PublicPageSettingsProps)
           id="expectedAttendees"
           type="number"
           min="0"
+          step="1"
           value={formData.expectedAttendees}
           onChange={(e) =>
             setFormData((prev) => ({ ...prev, expectedAttendees: e.target.value }))
