@@ -166,8 +166,8 @@ export async function importParticipants(
     .filter((r) => r.status === "valid")
     .map((r) => {
       const data = r.data!;
-      // Apply UI selection if no CSV days
-      if (data.dayNumbers === undefined && uiSelectedDays !== undefined) {
+      // Apply UI selection if no CSV days (null means "all days" from CSV, so only override undefined/null when UI selection exists)
+      if ((data.dayNumbers === undefined || data.dayNumbers === null) && uiSelectedDays !== undefined) {
         data.dayNumbers = uiSelectedDays;
       }
       return data;
