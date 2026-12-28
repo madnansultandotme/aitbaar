@@ -11,6 +11,7 @@ export interface ParticipantRow {
   phone?: string;
   organization?: string;
   role?: string;
+  dayNumbers?: number[] | null; // null = all days, from CSV or UI selection
 }
 
 export type CsvRowStatus = "valid" | "invalid" | "duplicate";
@@ -37,6 +38,7 @@ export interface ColumnMapping {
   phone?: string;
   organization?: string;
   role?: string;
+  days?: string; // NEW: optional days column mapping
 }
 
 export interface ParsedCsvHeaders {
@@ -47,6 +49,33 @@ export interface ParsedCsvHeaders {
 const REQUIRED = ["name", "email"] as const;
 const OPTIONAL = ["registration_id", "phone", "organization", "role"] as const;
 const KNOWN = new Set<string>([...REQUIRED, ...OPTIONAL]);
+
+/**
+ * Parse days string into day numbers array.
+ * @param dayString - Comma-separated day numbers like "1,2,3" or "all"
+ * @param totalDays - Total number of days in the event for validation
+ * @returns null for "all days", array of day numbers, or throws error if invalid
+ */
+function parseDayNumbers(dayString: string | undefined, totalDays: number): number[] | null {
+  if (!dayString || dayString.trim() === '' || dayString.toLowerCase() === 'all') {
+    return null; // all days
+  }
+  
+  const parts = dayString.split(',').map(s => s.trim()).filter(Boolean);
+  const numbers: number[] = [];
+  
+  for (const part of parts) {
+    const num = parseInt(part, 10);
+    if (!Number.isInteger(num) || num < 1 || num > totalDays) {
+      throw new Error(`Invalid day number: ${part}. Must be between 1 and ${totalDays}.`);
+    }
+    if (!numbers.includes(num)) {
+      numbers.push(num);
+    }
+  }
+  
+  return numbers.sort((a, b) => a - b);
+}
 
 function fatal(message: string): CsvValidationResult {
   return { fatalError: message, rows: [], summary: { total: 0, valid: 0, invalid: 0, duplicates: 0 } };
@@ -86,7 +115,7 @@ export function parseCsvHeaders(text: string): ParsedCsvHeaders | { error: strin
 /**
  * Validate CSV with custom column mapping.
  */
-export function validateParticipantCSVWithMapping(text: string, mapping: ColumnMapping): CsvValidationResult {
+export function validateParticipantCSVWithMapping(text: string, mapping: ColumnMapping, totalDays: number): CsvValidationResult {
   const input = text.replace(/^\uFEFF/, "");
   if (!input.trim()) return fatal("The CSV file is empty.");
   if (Buffer.byteLength(input, "utf8") > CSV_MAX_BYTES) return fatal("The CSV file is too large (maximum 2 MB).");
@@ -128,6 +157,16 @@ export function validateParticipantCSVWithMapping(text: string, mapping: ColumnM
     if (!emailRaw) errors.push("Missing email");
     else if (!isValidEmail(emailRaw)) errors.push("Invalid email");
 
+    // Parse days if mapped
+    let dayNumbers: number[] | null = null;
+    if (mapping.days && raw[mapping.days]) {
+      try {
+        dayNumbers = parseDayNumbers(raw[mapping.days], totalDays);
+      } catch (err) {
+        errors.push((err as Error).message);
+      }
+    }
+
     if (errors.length > 0) {
       rows.push({ line, status: "invalid", data: null, errors });
       return;
@@ -157,6 +196,7 @@ export function validateParticipantCSVWithMapping(text: string, mapping: ColumnM
         phone: mapping.phone ? clean(raw[mapping.phone], 50) : undefined,
         organization: mapping.organization ? clean(raw[mapping.organization], 200) : undefined,
         role: mapping.role ? clean(raw[mapping.role], 100) : undefined,
+        dayNumbers,
       },
     });
   });
@@ -177,7 +217,7 @@ export function validateParticipantCSVWithMapping(text: string, mapping: ColumnM
 }
 
 /** Pure validation of CSV text. No database access. Auto-detects standard column names. */
-export function validateParticipantCSV(text: string): CsvValidationResult {
+export function validateParticipantCSV(text: string, totalDays: number): CsvValidationResult {
   const input = text.replace(/^\uFEFF/, "");
   if (!input.trim()) return fatal("The CSV file is empty.");
   if (Buffer.byteLength(input, "utf8") > CSV_MAX_BYTES) return fatal("The CSV file is too large (maximum 2 MB).");
@@ -216,6 +256,16 @@ export function validateParticipantCSV(text: string): CsvValidationResult {
     if (!emailRaw) errors.push("Missing email");
     else if (!isValidEmail(emailRaw)) errors.push("Invalid email");
 
+    // Parse days if present
+    let dayNumbers: number[] | null = null;
+    if (raw.days || raw.day) {
+      try {
+        dayNumbers = parseDayNumbers(raw.days || raw.day, totalDays);
+      } catch (err) {
+        errors.push((err as Error).message);
+      }
+    }
+
     if (errors.length > 0) {
       rows.push({ line, status: "invalid", data: null, errors });
       return;
@@ -245,6 +295,7 @@ export function validateParticipantCSV(text: string): CsvValidationResult {
         phone: clean(raw.phone, 50),
         organization: clean(raw.organization, 200),
         role: clean(raw.role, 100),
+        dayNumbers,
       },
     });
   });

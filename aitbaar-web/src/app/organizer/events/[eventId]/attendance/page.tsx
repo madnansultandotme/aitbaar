@@ -4,10 +4,11 @@ import { getAttendance, type AttendanceFilter } from "@/server/services/attendan
 import { getEvent } from "@/server/services/event.service";
 import { formatShortDate } from "@/lib/events/schedule";
 import {
-  Badge, Button, ButtonLink, EmptyState, formatDateTime, Input, Notice, Pagination, Select, StatCard, TableWrap, td, th,
+  Button, ButtonLink, EmptyState, Input, Notice, Pagination, Select, StatCard,
 } from "@/components/ui";
-import { AutoRefresh, DayCellToggle, LiveCodeSwitch, ManualToggle } from "@/features/attendance/controls";
+import { AutoRefresh, LiveCodeSwitch } from "@/features/attendance/controls";
 import { CheckInLinks } from "@/features/attendance/check-in-links";
+import { AttendanceTable } from "@/features/attendance/attendance-table";
 
 export const metadata = { title: "Attendance" };
 
@@ -150,77 +151,14 @@ export default async function AttendancePage({
               description="Only guests who are going appear here. Add them on the Participants tab by import or registration."
             />
           )
-        ) : multi && !chosen ? (
-          // All days: one column per day. Each cell can be corrected by hand.
-          <TableWrap>
-            <thead>
-              <tr>
-                <th className={th}>Name</th>
-                <th className={th}>Email</th>
-                {event.days.map((d) => (
-                  <th key={d.id} className={`${th} text-center`}>Day {d.dayNumber}</th>
-                ))}
-                <th className={`${th} text-center`}>Days attended</th>
-              </tr>
-            </thead>
-            <tbody>
-              {att.items.map((p) => (
-                <tr key={p.participantId}>
-                  <td className={`${td} font-medium`}>{p.name}</td>
-                  <td className={td}>{p.email}</td>
-                  {event.days.map((d) => {
-                    const cell = p.perDay.find((x) => x.dayId === d.id);
-                    return (
-                      <td key={d.id} className={`${td} text-center`} title={cell?.checkedInAt ? formatDateTime(cell.checkedInAt) : undefined}>
-                        <DayCellToggle
-                          eventId={eventId}
-                          participantId={p.participantId}
-                          dayId={d.id}
-                          dayNumber={d.dayNumber}
-                          present={Boolean(cell?.present)}
-                          name={p.name}
-                        />
-                      </td>
-                    );
-                  })}
-                  <td className={`${td} text-center tabular-nums`}>
-                    <Badge tone={p.daysAttended === att.days.length ? "ok" : p.daysAttended > 0 ? "brand" : "neutral"}>
-                      {p.daysAttended} / {att.days.length}
-                    </Badge>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </TableWrap>
         ) : (
-          <TableWrap>
-            <thead>
-              <tr>
-                <th className={th}>Name</th>
-                <th className={th}>Email</th>
-                <th className={th}>Organization</th>
-                <th className={th}>Status</th>
-                <th className={th}>Checked in</th>
-                <th className={th}><span className="sr-only">Correction</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              {att.items.map((p) => (
-                <tr key={p.participantId}>
-                  <td className={`${td} font-medium`}>{p.name}</td>
-                  <td className={td}>{p.email}</td>
-                  <td className={td}>{p.organization ?? "—"}</td>
-                  <td className={td}>
-                    <Badge tone={p.status === "PRESENT" ? "ok" : "neutral"}>{p.status === "PRESENT" ? "Present" : "Absent"}</Badge>
-                  </td>
-                  <td className={td}>{p.checkedInAt ? formatDateTime(p.checkedInAt) : "—"}</td>
-                  <td className={`${td} text-right`}>
-                    <ManualToggle eventId={eventId} participantId={p.participantId} present={p.status === "PRESENT"} dayId={chosen?.id} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </TableWrap>
+          <AttendanceTable
+            eventId={eventId}
+            items={att.items}
+            days={att.days}
+            chosenDayId={chosen?.id ?? null}
+            multi={multi}
+          />
         )}
         <Pagination page={att.page} pageSize={att.pageSize} total={att.total} hrefFor={(p) => qs({ page: String(p) })} />
       </div>

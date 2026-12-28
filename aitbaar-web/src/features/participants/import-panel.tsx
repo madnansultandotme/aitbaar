@@ -15,9 +15,16 @@ interface Summary {
   imported: number;
 }
 
-type ImportStep = "upload" | "mapping" | "preview" | "complete";
+type ImportStep = "upload" | "mapping" | "day-selection" | "preview" | "complete";
 
-export function ImportPanel({ eventId }: { eventId: string }) {
+interface EventDay {
+  id: string;
+  dayNumber: number;
+  label: string | null;
+  date: Date;
+}
+
+export function ImportPanel({ eventId, eventDays }: { eventId: string; eventDays: EventDay[] }) {
   const [open, setOpen] = useState(false);
   // A new key remounts the form, so reopening or importing another file starts from an empty preview
   // instead of showing the last import's result again.
@@ -35,6 +42,7 @@ export function ImportPanel({ eventId }: { eventId: string }) {
     <ImportForm
       key={round}
       eventId={eventId}
+      eventDays={eventDays}
       onClose={() => {
         setOpen(false);
         setRound((n) => n + 1);
@@ -44,12 +52,13 @@ export function ImportPanel({ eventId }: { eventId: string }) {
   );
 }
 
-function ImportForm({ eventId, onClose, onAgain }: { eventId: string; onClose: () => void; onAgain: () => void }) {
+function ImportForm({ eventId, eventDays, onClose, onAgain }: { eventId: string; eventDays: EventDay[]; onClose: () => void; onAgain: () => void }) {
   const [step, setStep] = useState<ImportStep>("upload");
   const [headers, parseHeadersAction, parsingHeaders] = useActionState(parseCsvHeadersAction.bind(null, eventId), null);
   const [preview, previewAction, previewing] = useActionState(previewImportAction.bind(null, eventId), null);
   const [commit, commitAction, committing] = useActionState(commitImportAction.bind(null, eventId), null);
   const [mapping, setMapping] = useState<ColumnMapping | null>(null);
+  const [selectedDays, setSelectedDays] = useState<number[] | null>(null);
 
   const headersData = headers?.ok ? (headers.data as HeadersData) : null;
   const previewData = preview?.ok ? (preview.data as PreviewData) : null;
@@ -71,17 +80,39 @@ function ImportForm({ eventId, onClose, onAgain }: { eventId: string; onClose: (
   const handleMappingConfirm = (columnMapping: ColumnMapping) => {
     setMapping(columnMapping);
     
-    // Trigger preview with mapping
-    const formData = new FormData();
-    formData.append("csv", headersData!.csv);
-    formData.append("mapping", JSON.stringify(columnMapping));
-    previewAction(formData);
-    setStep("preview");
+    // Check if days column is mapped
+    const hasDaysColumn = columnMapping.days !== undefined;
+    
+    if (hasDaysColumn) {
+      // Skip day selection, go directly to preview
+      const formData = new FormData();
+      formData.append("csv", headersData!.csv);
+      formData.append("mapping", JSON.stringify(columnMapping));
+      previewAction(formData);
+      setStep("preview");
+    } else {
+      // Show day selection step
+      setStep("day-selection");
+    }
   };
 
   const handleMappingCancel = () => {
     setStep("upload");
     setMapping(null);
+  };
+
+  const handleDaySelectionContinue = () => {
+    // Trigger preview with mapping and selected days
+    const formData = new FormData();
+    formData.append("csv", headersData!.csv);
+    if (mapping) formData.append("mapping", JSON.stringify(mapping));
+    if (selectedDays !== undefined) formData.append("selectedDays", JSON.stringify(selectedDays));
+    previewAction(formData);
+    setStep("preview");
+  };
+
+  const formatDate = (date: Date) => {
+    return new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   };
 
   return (
@@ -144,6 +175,100 @@ function ImportForm({ eventId, onClose, onAgain }: { eventId: string; onClose: (
             </div>
           )}
 
+          {/* Day Selection Step */}
+          {step === "day-selection" && headersData && eventDays.length > 1 && (
+            <div className="mt-5 space-y-4">
+              <div>
+                <h3 className="text-base font-semibold">Select Days for Registration</h3>
+                <p className="mt-1 text-sm text-muted">
+                  Your CSV doesn't include a days column. Select which day(s) these participants should be registered for:
+                </p>
+              </div>
+
+              <div className="space-y-3 rounded-lg border border-line bg-surface p-4">
+                {/* All Days Option */}
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="day-selection-mode"
+                    checked={selectedDays === null}
+                    onChange={() => setSelectedDays(null)}
+                    className="size-4"
+                  />
+                  <span className="font-medium">All days ({eventDays.length} days)</span>
+                </label>
+
+                {/* Specific Days Option */}
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="day-selection-mode"
+                    checked={selectedDays !== null}
+                    onChange={() => setSelectedDays([])}
+                    className="size-4"
+                  />
+                  <span className="font-medium">Specific days:</span>
+                </label>
+
+                {/* Individual Day Checkboxes */}
+                {selectedDays !== null && (
+                  <div className="ml-6 space-y-2 border-l-2 border-brand/20 pl-4">
+                    {eventDays.map(day => (
+                      <label key={day.id} className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={selectedDays.includes(day.dayNumber)}
+                          onChange={(e) => {
+                            const updated = e.target.checked
+                              ? [...selectedDays, day.dayNumber].sort((a, b) => a - b)
+                              : selectedDays.filter(d => d !== day.dayNumber);
+                            setSelectedDays(updated);
+                          }}
+                          className="size-4 rounded border-line"
+                        />
+                        <span>
+                          Day {day.dayNumber}
+                          {day.label && <span className="text-muted"> - {day.label}</span>}
+                          <span className="text-xs text-muted"> ({formatDate(day.date)})</span>
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                )}
+
+                {/* Validation Error */}
+                {selectedDays !== null && selectedDays.length === 0 && (
+                  <Notice tone="warn">
+                    Please select at least one day or choose "All days"
+                  </Notice>
+                )}
+              </div>
+
+              {/* Navigation */}
+              <div className="flex gap-2">
+                <Button 
+                  onClick={() => setStep("mapping")} 
+                  variant="secondary"
+                >
+                  Back
+                </Button>
+                <Button 
+                  onClick={handleDaySelectionContinue}
+                  disabled={selectedDays !== null && selectedDays.length === 0}
+                >
+                  Continue to Preview
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {/* Single-day event: skip day selection */}
+          {step === "day-selection" && eventDays.length === 1 && (() => {
+            // Auto-advance to preview for single-day events
+            handleDaySelectionContinue();
+            return null;
+          })()}
+
           {/* Preview Step */}
           {step === "preview" && (
             <>
@@ -172,6 +297,17 @@ function ImportForm({ eventId, onClose, onAgain }: { eventId: string; onClose: (
                       Change mapping
                     </Button>
                   </div>
+
+                  {/* Show day selection info */}
+                  {selectedDays !== undefined && eventDays.length > 1 && (
+                    <Notice tone="neutral">
+                      These participants will be registered for:{" "}
+                      {selectedDays === null 
+                        ? `All ${eventDays.length} days` 
+                        : `Day${selectedDays.length > 1 ? 's' : ''} ${selectedDays.join(', ')}`
+                      }
+                    </Notice>
+                  )}
 
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                     <StatCard label="Total" value={previewData.summary.total} />
@@ -217,6 +353,9 @@ function ImportForm({ eventId, onClose, onAgain }: { eventId: string; onClose: (
                   <form action={commitAction}>
                     <input type="hidden" name="csv" value={previewData.csv} />
                     <input type="hidden" name="mapping" value={mapping ? JSON.stringify(mapping) : ""} />
+                    {selectedDays !== undefined && (
+                      <input type="hidden" name="selectedDays" value={JSON.stringify(selectedDays)} />
+                    )}
                     <Button type="submit" disabled={committing || previewData.summary.valid === 0}>
                       {committing ? "Importing…" : `Import ${previewData.summary.valid} valid ${previewData.summary.valid === 1 ? "participant" : "participants"}`}
                     </Button>

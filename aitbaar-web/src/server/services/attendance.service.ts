@@ -234,7 +234,15 @@ export async function markAttendance(token: string, emailInput: string, ctx: { i
   // Only GOING guests can check in. Pending, waitlisted and not-going guests get the same answer as
   // unknown emails, so check-in cannot be used to discover who applied.
   const registration = await db.registration.findFirst({
-    where: { eventId: event.id, status: "GOING", participant: { email } },
+    where: { 
+      eventId: event.id, 
+      status: "GOING", 
+      participant: { email },
+      // NEW: Verify participant is registered for this specific day
+      registeredDays: {
+        some: { dayId: day.id }
+      }
+    },
     select: { participantId: true },
   });
   if (!registration) throw new AppError("NOT_REGISTERED", "This email is not registered for this event.");
@@ -315,6 +323,18 @@ export async function getAttendance(
   const where: Prisma.RegistrationWhereInput = {
     eventId,
     status: "GOING",
+    // NEW: Filter by registered days
+    ...(selected ? {
+      // Show only participants registered for this specific day
+      registeredDays: {
+        some: { dayId: selected.id }
+      }
+    } : {
+      // All days view: show anyone registered for any day
+      registeredDays: {
+        some: {}
+      }
+    }),
     ...(participantFilter ? { participantId: participantFilter } : {}),
     ...(q
       ? {
@@ -397,12 +417,27 @@ export async function setAttendanceManually(
 ) {
   await assertEventAccess(actor, eventId);
   const { day } = await pickDay(eventId, dayId);
+  
+  // Verify participant is registered and GOING
   const registration = await db.registration.findUnique({
     where: { eventId_participantId: { eventId, participantId } },
     select: { id: true, status: true },
   });
   if (!registration || registration.status !== "GOING") {
     throw new AppError("NOT_REGISTERED", "Only guests who are Going can be marked present.");
+  }
+  
+  // NEW: Verify participant is registered for this specific day
+  const registeredForDay = await db.registrationDay.findUnique({
+    where: { 
+      registrationId_dayId: { 
+        registrationId: registration.id, 
+        dayId: day.id 
+      } 
+    },
+  });
+  if (!registeredForDay) {
+    throw new AppError("NOT_REGISTERED", "This participant is not registered for this day.");
   }
 
   await db.$transaction(async (tx) => {
@@ -431,6 +466,107 @@ export async function setAttendanceManually(
       },
       tx,
     );
+  });
+}
+
+/** Bulk manual attendance marking for multiple participants on one day. Maximum 500 participants per operation. */
+export async function setBulkAttendance(
+  actor: Actor,
+  eventId: string,
+  participantIds: string[],
+  present: boolean,
+  dayId?: string,
+) {
+  await assertEventAccess(actor, eventId);
+  if (!Array.isArray(participantIds) || participantIds.length === 0) {
+    throw new AppError("INVALID_INPUT", "At least one participant is required.");
+  }
+  if (participantIds.length > 500) {
+    throw new AppError("INVALID_INPUT", "At most 500 participants are allowed per bulk operation.");
+  }
+
+  const { day } = await pickDay(eventId, dayId);
+
+  return db.$transaction(async (tx) => {
+    // NEW: Verify all participants are registered for this specific day
+    const registeredForDay = await tx.registrationDay.findMany({
+      where: {
+        dayId: day.id,
+        registration: {
+          eventId,
+          participantId: { in: participantIds },
+          status: "GOING",
+        },
+      },
+      select: { registration: { select: { participantId: true } } },
+    });
+    
+    const validIds = new Set(registeredForDay.map(rd => rd.registration.participantId));
+    const notRegistered = participantIds.filter(id => !validIds.has(id));
+    
+    if (notRegistered.length > 0) {
+      throw new AppError(
+        "NOT_REGISTERED", 
+        `${notRegistered.length} participant(s) are not registered for this day.`
+      );
+    }
+
+    // Get current attendance records for these participants on this day
+    const existing = await tx.attendance.findMany({
+      where: { dayId: day.id, participantId: { in: participantIds } },
+      select: { id: true, participantId: true },
+    });
+    const existingSet = new Set(existing.map((e) => e.participantId));
+
+    let affected = 0;
+
+    if (present) {
+      // Mark as present: create records for those not already present
+      const toCreate = participantIds.filter((id) => !existingSet.has(id));
+      if (toCreate.length > 0) {
+        await tx.attendance.createMany({
+          data: toCreate.map((participantId) => ({
+            eventId,
+            dayId: day.id,
+            participantId,
+            status: "PRESENT" as const,
+          })),
+        });
+        affected = toCreate.length;
+      }
+    } else {
+      // Mark as absent: delete existing records
+      const toDelete = existing.filter((e) => existingSet.has(e.participantId));
+      if (toDelete.length > 0) {
+        await tx.attendance.deleteMany({
+          where: { id: { in: toDelete.map((e) => e.id) } },
+        });
+        affected = toDelete.length;
+      }
+    }
+
+    // Write audit log for bulk operation
+    await writeAudit(
+      {
+        userId: actor.id,
+        action: "ATTENDANCE_MANUALLY_UPDATED",
+        entityType: "Attendance",
+        entityId: `${day.id}:bulk`,
+        metadata: {
+          eventId,
+          dayId: day.id,
+          dayNumber: day.dayNumber,
+          participantIds,
+          participantCount: participantIds.length,
+          affectedCount: affected,
+          to: present ? "PRESENT" : "ABSENT",
+          bulkOperation: true,
+        },
+      },
+      tx,
+    );
+
+    return { affected, total: participantIds.length };
   });
 }
 

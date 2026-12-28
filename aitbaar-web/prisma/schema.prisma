@@ -348,10 +348,11 @@ model EventDay {
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
 
-  event        Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  attendances  Attendance[]
-  certificates Certificate[]
-  sessions     EventSession[]
+  event          Event              @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  attendances    Attendance[]
+  certificates   Certificate[]
+  sessions       EventSession[]
+  registrations  RegistrationDay[]
 
   @@unique([eventId, dayNumber])
   @@index([eventId])
@@ -400,11 +401,12 @@ model Registration {
   createdAt      DateTime           @default(now())
   updatedAt      DateTime           @updatedAt
 
-  event       Event       @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  participant Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  event          Event              @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  participant    Participant        @relation(fields: [participantId], references: [id], onDelete: Cascade)
   /// NoAction (checked at end of statement) rather than Restrict: deleting an event cascades to both its
   /// registrations and its ticket types, while deleting a ticket that still has registrations is refused.
-  ticketType  TicketType  @relation(fields: [ticketTypeId], references: [id], onDelete: NoAction)
+  ticketType     TicketType         @relation(fields: [ticketTypeId], references: [id], onDelete: NoAction)
+  registeredDays RegistrationDay[]
 
   @@unique([eventId, participantId])
   @@unique([eventId, registrationId])
@@ -434,6 +436,22 @@ model TicketType {
   registrations Registration[]
 
   @@index([eventId])
+}
+
+/// Junction table: which days a participant is registered for
+model RegistrationDay {
+  id             String   @id @default(cuid())
+  registrationId String
+  dayId          String
+  createdAt      DateTime @default(now())
+
+  registration Registration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  day          EventDay     @relation(fields: [dayId], references: [id], onDelete: Cascade)
+
+  @@unique([registrationId, dayId])
+  @@index([registrationId])
+  @@index([dayId])
+  @@map("registration_day")
 }
 
 /// A custom question on the registration form. `config` is validated per type (src/lib/registration/questions.ts).

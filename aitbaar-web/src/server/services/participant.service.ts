@@ -21,25 +21,56 @@ export interface ImportSummary {
 }
 
 /** Preview: validates the file and reports clashes with existing registrations. Writes nothing. */
-export async function previewParticipantImport(actor: Actor, eventId: string, csvText: string, mapping?: ColumnMapping) {
+export async function previewParticipantImport(
+  actor: Actor, 
+  eventId: string, 
+  csvText: string, 
+  mapping?: ColumnMapping,
+  uiSelectedDays?: number[] | null
+) {
   await assertEventAccess(actor, eventId);
-  const result = mapping ? validateParticipantCSVWithMapping(csvText, mapping) : validateParticipantCSV(csvText);
+  
+  // Get event days for validation
+  const event = await db.event.findUnique({
+    where: { id: eventId },
+    include: { days: { orderBy: { dayNumber: 'asc' } } }
+  });
+  if (!event) throw new AppError("NOT_FOUND", "Event not found.");
+  
+  const totalDays = event.days.length;
+  const result = mapping 
+    ? validateParticipantCSVWithMapping(csvText, mapping, totalDays) 
+    : validateParticipantCSV(csvText, totalDays);
+    
   if (result.fatalError) throw new AppError("INVALID_INPUT", result.fatalError);
+  
+  // Apply UI-selected days to rows that don't have CSV days
+  const rows = result.rows.map(row => {
+    if (row.status === 'valid' && row.data) {
+      // Priority: CSV days > UI selection > all days (null)
+      if (row.data.dayNumbers === undefined && uiSelectedDays !== undefined) {
+        row.data.dayNumbers = uiSelectedDays;
+      }
+    }
+    return row;
+  });
+  
   const existing = await findExistingRegistrations(eventId, result);
-  const rows = result.rows.map((r) =>
+  const finalRows = rows.map((r) =>
     r.status === "valid" && existing.emails.has(r.data!.email)
       ? { ...r, status: "duplicate" as const, errors: [duplicateMessage(existing.emails.get(r.data!.email)!)] }
       : r.status === "valid" && r.data!.registrationId && existing.regIds.has(r.data!.registrationId.toLowerCase())
         ? { ...r, status: "duplicate" as const, errors: ["Registration ID already used in this event"] }
         : r,
   );
+  
   return {
-    rows,
+    rows: finalRows,
     summary: {
       total: result.summary.total,
-      valid: rows.filter((r) => r.status === "valid").length,
+      valid: finalRows.filter((r) => r.status === "valid").length,
       invalid: result.summary.invalid,
-      duplicates: rows.filter((r) => r.status === "duplicate").length,
+      duplicates: finalRows.filter((r) => r.status === "duplicate").length,
     },
   };
 }
@@ -68,12 +99,41 @@ function duplicateMessage(status: RegistrationStatus): string {
  * Commit an import. The file is re-validated server-side (never trust the preview), and only
  * valid, not-yet-registered rows are written, atomically.
  */
-export async function importParticipants(actor: Actor, eventId: string, csvText: string, mapping?: ColumnMapping): Promise<ImportSummary> {
+export async function importParticipants(
+  actor: Actor, 
+  eventId: string, 
+  csvText: string, 
+  mapping?: ColumnMapping,
+  uiSelectedDays?: number[] | null
+): Promise<ImportSummary> {
   await assertEventAccess(actor, eventId);
-  const validation = mapping ? validateParticipantCSVWithMapping(csvText, mapping) : validateParticipantCSV(csvText);
+  
+  // Get event days
+  const event = await db.event.findUnique({
+    where: { id: eventId },
+    include: { days: { orderBy: { dayNumber: 'asc' } } }
+  });
+  if (!event) throw new AppError("NOT_FOUND", "Event not found.");
+  
+  const totalDays = event.days.length;
+  const dayIdByNumber = new Map(event.days.map(d => [d.dayNumber, d.id]));
+  
+  const validation = mapping 
+    ? validateParticipantCSVWithMapping(csvText, mapping, totalDays) 
+    : validateParticipantCSV(csvText, totalDays);
+    
   if (validation.fatalError) throw new AppError("INVALID_INPUT", validation.fatalError);
 
-  const valid = validation.rows.filter((r) => r.status === "valid").map((r) => r.data!);
+  const valid = validation.rows
+    .filter((r) => r.status === "valid")
+    .map((r) => {
+      const data = r.data!;
+      // Apply UI selection if no CSV days
+      if (data.dayNumbers === undefined && uiSelectedDays !== undefined) {
+        data.dayNumbers = uiSelectedDays;
+      }
+      return data;
+    });
 
   const imported = await db.$transaction(
     async (tx) => {
@@ -128,9 +188,30 @@ export async function importParticipants(actor: Actor, eventId: string, csvText:
         });
       }
 
-      if (toCreate.length > 0) await tx.registration.createMany({ data: toCreate, skipDuplicates: true });
+      // Create registrations and their day assignments
+      const createdRegistrations: string[] = [];
+      for (const regData of toCreate) {
+        const registration = await tx.registration.create({ data: regData });
+        createdRegistrations.push(registration.id);
+        
+        // Find the corresponding row to get dayNumbers
+        const participantEmail = Array.from(idByEmail.entries()).find(([_, id]) => id === regData.participantId)?.[0];
+        const row = valid.find(v => v.email === participantEmail);
+        // null explicitly means "all days", undefined means not set (also defaults to all days)
+        const dayNumbers = (row?.dayNumbers !== null && row?.dayNumbers !== undefined) 
+          ? row.dayNumbers 
+          : event.days.map(d => d.dayNumber);
+        
+        // Create RegistrationDay records
+        await tx.registrationDay.createMany({
+          data: dayNumbers.map(dayNum => ({
+            registrationId: registration.id,
+            dayId: dayIdByNumber.get(dayNum)!,
+          })),
+        });
+      }
 
-      const importedCount = toCreate.length;
+      const importedCount = createdRegistrations.length;
       await writeAudit(
         {
           userId: actor.id,

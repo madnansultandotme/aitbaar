@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireHost } from "@/lib/auth/authorization";
 import { AppError } from "@/lib/errors";
+import { db } from "@/lib/db/client";
 import { formAction, str, type FormState } from "@/features/form-state";
 import {
   createEvent,
@@ -159,6 +160,24 @@ export async function manualAttendanceAction(
   });
 }
 
+export async function bulkAttendanceAction(
+  eventId: string,
+  participantIds: string[],
+  present: boolean,
+  dayId?: string,
+): Promise<FormState> {
+  return formAction(async () => {
+    const { setBulkAttendance } = await import("@/server/services/attendance.service");
+    const result = await setBulkAttendance(await requireHost(), eventId, participantIds, present, dayId);
+    revalidatePath(`/organizer/events/${eventId}`, "layout");
+    return {
+      ok: true,
+      message: `${result.affected} participant(s) marked as ${present ? "present" : "absent"}.`,
+      data: result,
+    };
+  });
+}
+
 const MAX_CSV_BYTES = 2 * 1024 * 1024;
 
 async function readCsv(fd: FormData): Promise<string> {
@@ -207,7 +226,11 @@ export async function previewImportAction(eventId: string, _prev: FormState | nu
     const mappingJson = str(fd, "mapping");
     const mapping: ColumnMapping | undefined = mappingJson ? JSON.parse(mappingJson) : undefined;
     
-    const result = await previewParticipantImport(actor, eventId, csv, mapping);
+    // NEW: Parse UI-selected days
+    const selectedDaysJson = str(fd, "selectedDays");
+    const selectedDays: number[] | null | undefined = selectedDaysJson ? JSON.parse(selectedDaysJson) : undefined;
+    
+    const result = await previewParticipantImport(actor, eventId, csv, mapping, selectedDays);
     const data: PreviewData = {
       csv,
       mapping,
@@ -234,7 +257,11 @@ export async function commitImportAction(eventId: string, _prev: FormState | nul
     const mappingJson = str(fd, "mapping");
     const mapping: ColumnMapping | undefined = mappingJson ? JSON.parse(mappingJson) : undefined;
     
-    const summary = await importParticipants(actor, eventId, csv, mapping);
+    // NEW: Parse UI-selected days
+    const selectedDaysJson = str(fd, "selectedDays");
+    const selectedDays: number[] | null | undefined = selectedDaysJson ? JSON.parse(selectedDaysJson) : undefined;
+    
+    const summary = await importParticipants(actor, eventId, csv, mapping, selectedDays);
     revalidatePath(`/organizer/events/${eventId}`, "layout");
     return { ok: true, data: summary };
   });
@@ -246,5 +273,40 @@ export async function revokeCertificateAction(certificateId: string, _prev: Form
     revalidatePath("/organizer/certificates");
     revalidatePath("/admin/certificates");
     return { ok: true, message: "Certificate revoked." };
+  });
+}
+
+export async function removeParticipantAction(eventId: string, registrationId: string): Promise<FormState> {
+  return formAction(async () => {
+    await requireHost();
+    await db.registration.delete({
+      where: { id: registrationId, eventId },
+    });
+    revalidatePath(`/organizer/events/${eventId}`, "layout");
+    return { ok: true, message: "Participant removed." };
+  });
+}
+
+export async function bulkRemoveParticipantsAction(eventId: string, registrationIds: string[]): Promise<FormState> {
+  return formAction(async () => {
+    await requireHost();
+    
+    if (!Array.isArray(registrationIds) || registrationIds.length === 0) {
+      throw new AppError("INVALID_INPUT", "At least one participant is required.");
+    }
+    
+    if (registrationIds.length > 500) {
+      throw new AppError("INVALID_INPUT", "At most 500 participants can be removed at once.");
+    }
+    
+    const deleted = await db.registration.deleteMany({
+      where: {
+        id: { in: registrationIds },
+        eventId,
+      },
+    });
+    
+    revalidatePath(`/organizer/events/${eventId}`, "layout");
+    return { ok: true, message: `${deleted.count} participant(s) removed.` };
   });
 }
