@@ -20,10 +20,16 @@ const ip = async () => ipFromHeaders(await headers());
 export async function requestOtpAction(_prev: FormState | null, fd: FormData): Promise<FormState> {
   return formAction(async () => {
     // `after` makes known and unknown emails take the same time (no timing side channel).
-    await requestParticipantOtp(str(fd, "email"), { ip: await ip(), defer: after });
+    const result = await requestParticipantOtp(str(fd, "email"), { ip: await ip(), defer: after });
+    if (!result.eligible) {
+      const message = result.reason === "RATE_LIMITED"
+        ? "Too many verification codes were requested for this email. Please wait a little before trying again."
+        : "We couldn’t find an active event registration or attendance record for this email. Check the address, or register for an event first.";
+      throw new AppError("IDENTITY_NOT_VERIFIED", message);
+    }
     return {
       ok: true,
-      message: "If this email is registered for an event, a 6-digit code has been sent to it.",
+      message: "A 6-digit verification code has been sent to this email.",
     };
   });
 }

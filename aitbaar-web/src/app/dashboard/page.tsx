@@ -1,11 +1,14 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/authorization";
-import { dashboardPathFor } from "@/lib/auth/paths";
+
 
 export const metadata = { title: "Dashboard" };
 
-/** Sends each signed-in role to its own dashboard (/organizer or /admin). */
+/** Routes new members through onboarding, then to the dashboard matching their chosen intent. */
 export default async function DashboardRedirect() {
   const user = await getCurrentUser();
-  redirect(user ? dashboardPathFor(user.role) : "/auth/login");
+  if (!user) redirect("/auth/login");
+  if (user.role === "ADMIN") redirect("/admin");
+  if (!user.onboardingIntent) redirect("/onboarding");
+  redirect(user.onboardingIntent === "ATTEND_EVENTS" ? "/me" : "/organizer");
 }

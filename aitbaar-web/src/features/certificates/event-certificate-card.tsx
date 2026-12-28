@@ -58,6 +58,13 @@ export function EventCertificateCard({ item, detailed = false }: { item: Item; d
       <div className="p-4 sm:p-5">
         {item.registrationStatus === "GOING" ? (
           item.multiDay ? <MultiDay item={item} /> : <SingleDay item={item} />
+        ) : item.registrationStatus === "NOT_GOING" ? (
+          <div className="space-y-3">
+            <p className="text-sm text-muted">
+              Your registration is no longer active. Recorded attendance and any existing certificates are shown below; contact the organizer if you believe a certificate is missing.
+            </p>
+            {item.days.length > 0 && (item.multiDay ? <MultiDay item={item} /> : <SingleDay item={item} />)}
+          </div>
         ) : (
           <p className="text-sm text-muted">
             {item.registrationStatus === "PENDING"
@@ -89,7 +96,7 @@ function SingleDay({ item }: { item: Item }) {
       {day.state === "UPCOMING" && <p className="text-sm text-muted">This event has not happened yet.</p>}
       {day.state === "CHECKIN_OPEN" && <p className="text-sm text-muted">Check-in is open. Use the link or QR code shared at the event, then come back here.</p>}
       {day.state === "ABSENT" && <p className="text-sm text-muted">You were registered for this event, but attendance was not recorded.</p>}
-      {day.state === "NOT_AVAILABLE" && <p className="text-sm text-muted">Your attendance is recorded. Certificates are not available for this event yet.</p>}
+      {day.state === "NOT_AVAILABLE" && <p className="text-sm text-muted">Your attendance is recorded, but a certificate cannot be generated for this event.</p>}
       {day.state === "AVAILABLE" && <GenerateButton eventId={item.eventId} dayId={day.dayId} />}
       {day.state === "GENERATED" && day.certificateId && <CertificateRow certificateId={day.certificateId} />}
     </div>

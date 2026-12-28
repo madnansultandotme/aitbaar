@@ -1,21 +1,16 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
+
 import { requirePageMember } from "@/lib/auth/authorization";
 import { getEligibleEvents } from "@/server/services/certificate.service";
 import { getParticipantForAccount } from "@/server/services/participant-access.service";
-import { EmptyState, Notice, PageHeader, ButtonLink } from "@/components/ui";
+import { EmptyState, Notice } from "@/components/ui";
 import { EventCertificateCard } from "@/features/certificates/event-certificate-card";
 
 export const metadata = { title: "Certificates" };
 
 export default async function AttendingCertificatesPage() {
   const user = await requirePageMember();
-  
-  // Redirect hosts (organizers) to their dashboard
-  if (user.role === "HOST") {
-    redirect("/organizer/certificates");
-  }
-  
+
   const participant = user.emailVerified ? await getParticipantForAccount(user.id) : null;
 
   return (

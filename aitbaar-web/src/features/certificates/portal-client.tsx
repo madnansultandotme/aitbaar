@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { Button, ButtonLink, Field, Input, Notice } from "@/components/ui";
 import { ActionButton } from "@/components/client";
 import { cancelRegistrationAction } from "@/features/registration/public-actions";
@@ -16,11 +16,14 @@ import {
 export function VerifyIdentity() {
   const router = useRouter();
   const [email, setEmail] = useState("");
-  const [changed, setChanged] = useState(false);
+  const [submittedEmail, setSubmittedEmail] = useState<string | null>(null);
+  const [digits, setDigits] = useState(["", "", "", "", "", ""]);
+  const code = digits.join("");
+  const codeInputs = useRef<Array<HTMLInputElement | null>>([]);
   const [reqState, reqAction, requesting] = useActionState(requestOtpAction, null);
   const [verState, verAction, verifying] = useActionState(verifyOtpAction, null);
-  // The code step shows once a code was requested, until the user chooses a different email.
-  const sent = Boolean(reqState?.ok) && !changed;
+  // The server returns success only after confirming an active registration or attendance record.
+  const sent = Boolean(reqState?.ok) && submittedEmail !== null && submittedEmail === email && !requesting;
 
   useEffect(() => {
     if (verState?.ok) router.refresh();
@@ -31,14 +34,15 @@ export function VerifyIdentity() {
       {!sent ? (
         <form
           action={(fd) => {
-            setChanged(false);
+            setSubmittedEmail(String(fd.get("email") ?? ""));
+            setDigits(["", "", "", "", "", ""]);
             reqAction(fd);
           }}
           className="space-y-4"
           noValidate
         >
-          {reqState?.error && <Notice tone="bad">{reqState.error}</Notice>}
-          <Field label="Your registered email" htmlFor="email" hint="We will email you a 6-digit code to confirm it is you.">
+          {reqState?.error && submittedEmail === email && <Notice tone="bad">{reqState.error}</Notice>}
+          <Field label="Your registered email" htmlFor="email" hint="Use the same email you registered with or that was used for your event attendance.">
             <Input
               id="email"
               name="email"
@@ -58,25 +62,72 @@ export function VerifyIdentity() {
         </form>
       ) : (
         <form action={verAction} className="space-y-4" noValidate>
-          {reqState?.message && <Notice tone="ok">{reqState.message}</Notice>}
+          {reqState?.message && submittedEmail === email && <Notice tone="ok">{reqState.message}</Notice>}
           {verState?.error && <Notice tone="bad">{verState.error}</Notice>}
           <input type="hidden" name="email" value={email} />
-          <Field label="6-digit code" htmlFor="code">
-            <Input
-              id="code"
-              name="code"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              pattern="[0-9]{6}"
-              maxLength={6}
-              required
-              className="min-h-12 text-center text-xl tracking-[0.4em]"
-            />
-          </Field>
-          <Button type="submit" className="min-h-12 w-full text-base" disabled={verifying}>
+          <input type="hidden" name="code" value={code} />
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-medium text-ink">6-digit verification code</legend>
+            <div className="grid grid-cols-6 gap-2" role="group" aria-describedby="certificate-code-hint">
+              {digits.map((digit, index) => (
+                <Input
+                  key={index}
+                  ref={(element) => { codeInputs.current[index] = element; }}
+                  aria-label={`Digit ${index + 1} of 6`}
+                  inputMode="numeric"
+                  autoComplete={index === 0 ? "one-time-code" : "off"}
+                  type="text"
+                  maxLength={index === 0 ? 6 : 1}
+                  value={digit.trim()}
+                  className="h-14 min-h-14 px-0 text-center text-2xl font-semibold tabular-nums sm:h-12 sm:min-h-12"
+                  onChange={(event) => {
+                    const value = event.currentTarget.value.replace(/\D/g, "");
+                    if (!value) {
+                      setDigits((current) => current.map((character, position) => position === index ? "" : character));
+                      return;
+                    }
+                    const inserted = value.slice(0, 6 - index);
+                    setDigits((current) => {
+                      const next = [...current];
+                      inserted.split("").forEach((character, offset) => { next[index + offset] = character; });
+                      return next;
+                    });
+                    codeInputs.current[Math.min(index + inserted.length, 5)]?.focus();
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "Backspace" && !digits[index] && index > 0) {
+                      event.preventDefault();
+                      setDigits((current) => current.map((character, position) => position === index - 1 ? "" : character));
+                      codeInputs.current[index - 1]?.focus();
+                    } else if (event.key === "ArrowLeft" && index > 0) {
+                      event.preventDefault();
+                      codeInputs.current[index - 1]?.focus();
+                    } else if (event.key === "ArrowRight" && index < 5) {
+                      event.preventDefault();
+                      codeInputs.current[index + 1]?.focus();
+                    }
+                  }}
+                  onPaste={(event) => {
+                    const pasted = event.clipboardData.getData("text").replace(/\D/g, "");
+                    if (!pasted) return;
+                    event.preventDefault();
+                    const inserted = pasted.slice(0, 6 - index);
+                    setDigits((current) => {
+                      const next = [...current];
+                      inserted.split("").forEach((character, offset) => { next[index + offset] = character; });
+                      return next;
+                    });
+                    codeInputs.current[Math.min(index + inserted.length, 5)]?.focus();
+                  }}
+                />
+              ))}
+            </div>
+            <p id="certificate-code-hint" className="text-xs text-muted">Paste the full code into any box; we’ll fill the remaining boxes.</p>
+          </fieldset>
+          <Button type="submit" className="min-h-12 w-full text-base" disabled={verifying || code.length !== 6}>
             {verifying ? "Verifying…" : "Verify"}
           </Button>
-          <Button type="button" variant="ghost" className="w-full" onClick={() => setChanged(true)}>
+          <Button type="button" variant="ghost" className="w-full" onClick={() => { setSubmittedEmail(null); setDigits(["", "", "", "", "", ""]); }}>
             Use a different email
           </Button>
         </form>

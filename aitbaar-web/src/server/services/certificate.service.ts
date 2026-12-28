@@ -200,9 +200,16 @@ const dayStartUtc = (d: Date) => Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d
 
 /** Events a participant is registered for, with the state of each day's certificate and the completion certificate. */
 export async function getEligibleEvents(participantId: string, now: Date = new Date()) {
-  // Not-going registrations (declined or cancelled) are hidden; pending and waitlisted ones show their status.
+  // Pending/waitlisted registrations remain visible. A not-going registration is included only when attendance
+  // history exists, so a participant can still see any certificate already issued for that event.
   const registrations = await db.registration.findMany({
-    where: { participantId, status: { in: ACTIVE_STATUSES } },
+    where: {
+      participantId,
+      OR: [
+        { status: { in: ACTIVE_STATUSES } },
+        { event: { attendances: { some: { participantId } } } },
+      ],
+    },
     include: {
       ticketType: { select: { name: true } },
       event: {
@@ -250,7 +257,8 @@ export async function getEligibleEvents(participantId: string, now: Date = new D
       const hasTemplate = e.certificateTemplateId || dayTemplate;
       let state: DayCertificateState;
       if (cert) state = cert.status === "REVOKED" ? "REVOKED" : "GENERATED";
-      else if (attended) state = e.certificateEnabled && hasTemplate && !ownerSuspended ? "AVAILABLE" : "NOT_AVAILABLE";
+      else if (attended) state = r.status === "GOING" && e.certificateEnabled && hasTemplate && !ownerSuspended ? "AVAILABLE" : "NOT_AVAILABLE";
+      else if (r.status === "NOT_GOING") state = "ABSENT";
       else if (d.attendanceStatus === "OPEN") state = "CHECKIN_OPEN";
       else if (dayStartUtc(d.date) > today) state = "UPCOMING";
       else state = "ABSENT";
@@ -303,8 +311,8 @@ export async function getEligibleEvents(participantId: string, now: Date = new D
       ticketName: e._count.ticketTypes > 1 ? r.ticketType.name : null,
       canCancel: canGuestCancel({ allowGuestCancel: e.allowGuestCancel, status: r.status, checkedIn }),
       // Certificates are only for GOING guests.
-      days: r.status === "GOING" ? days : [],
-      completion: r.status === "GOING" ? completion : null,
+      days: r.status === "GOING" || (r.status === "NOT_GOING" && checkedIn) ? days : [],
+      completion: r.status === "GOING" ? completion : completion?.certificateId ? completion : null,
     };
   });
 

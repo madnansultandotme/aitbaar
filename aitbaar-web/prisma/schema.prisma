@@ -14,6 +14,12 @@ enum Role {
   HOST
 }
 
+enum OnboardingIntent {
+  ATTEND_EVENTS
+  HOST_EVENTS
+  BOTH
+}
+
 enum EventStatus {
   DRAFT
   PUBLISHED
@@ -139,25 +145,26 @@ enum QuestionType {
 // ───────────── Better Auth tables ─────────────
 
 model User {
-  id            String    @id
-  name          String
-  email         String    @unique
+  id               String            @id
+  name             String
+  email            String            @unique
   /// The original email used at signup. Cannot be changed. Used for account recovery and primary identity.
-  signupEmail   String?
-  emailVerified Boolean   @default(false)
-  image         String?
-  role          Role      @default(HOST)
+  signupEmail      String?
+  emailVerified    Boolean           @default(false)
+  image            String?
+  role             Role              @default(HOST)
+  onboardingIntent OnboardingIntent?
   /// Set by the platform admin. A suspended organizer cannot sign in, and their public pages and check-in are disabled.
-  suspendedAt   DateTime?
+  suspendedAt      DateTime?
   /// Set when the member deletes their account. They can restore it for 90 days; until then their
   /// public pages, registration and check-in are off, exactly as for a suspended account.
-  deletedAt     DateTime?
+  deletedAt        DateTime?
   /// Set by the daily cleanup once the 90 days have passed: name, email, photo and sign-in methods are removed.
-  anonymizedAt  DateTime?
+  anonymizedAt     DateTime?
   /// Better Auth two-factor plugin. Required for the platform admin.
-  twoFactorEnabled Boolean? @default(false)
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  twoFactorEnabled Boolean?          @default(false)
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
 
   twoFactors       TwoFactor[]
   sessions         Session[]
@@ -297,26 +304,26 @@ model Event {
   /// { phone, organization, role }: each "REQUIRED" | "OPTIONAL" | "HIDDEN". Null = all optional.
   registrationFields    Json?
   /// Hero & Media for public page
-  heroImage         String?
-  heroImageKey      String?
-  introVideoUrl     String?
-  eventLogoUrl      String?
-  eventLogoKey      String?
+  heroImage             String?
+  heroImageKey          String?
+  introVideoUrl         String?
+  eventLogoUrl          String?
+  eventLogoKey          String?
   /// Public page settings
-  publicPageEnabled Boolean  @default(true)
-  showStats         Boolean  @default(true)
-  showSpeakers      Boolean  @default(true)
-  showSchedule      Boolean  @default(true)
-  showFAQ           Boolean  @default(true)
+  publicPageEnabled     Boolean         @default(true)
+  showStats             Boolean         @default(true)
+  showSpeakers          Boolean         @default(true)
+  showSchedule          Boolean         @default(true)
+  showFAQ               Boolean         @default(true)
   /// Marketing stats
-  expectedAttendees Int?
+  expectedAttendees     Int?
   createdById           String
   createdAt             DateTime        @default(now())
   updatedAt             DateTime        @updatedAt
 
-  createdBy           User                 @relation(fields: [createdById], references: [id], onDelete: Restrict)
-  certificateTemplate CertificateTemplate? @relation("DayCertificateTemplate", fields: [certificateTemplateId], references: [id], onDelete: SetNull)
-  completionTemplate  CertificateTemplate? @relation("CompletionCertificateTemplate", fields: [completionTemplateId], references: [id], onDelete: SetNull)
+  createdBy           User                   @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  certificateTemplate CertificateTemplate?   @relation("DayCertificateTemplate", fields: [certificateTemplateId], references: [id], onDelete: SetNull)
+  completionTemplate  CertificateTemplate?   @relation("CompletionCertificateTemplate", fields: [completionTemplateId], references: [id], onDelete: SetNull)
   days                EventDay[]
   ticketTypes         TicketType[]
   questions           RegistrationQuestion[]
@@ -381,7 +388,7 @@ model Participant {
 }
 
 model Registration {
-  id             String   @id @default(cuid())
+  id             String             @id @default(cuid())
   eventId        String
   participantId  String
   /// Organiser-facing registration reference (from CSV or generated).
@@ -403,11 +410,11 @@ model Registration {
   createdAt      DateTime           @default(now())
   updatedAt      DateTime           @updatedAt
 
-  event          Event              @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  participant    Participant        @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  event          Event             @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  participant    Participant       @relation(fields: [participantId], references: [id], onDelete: Cascade)
   /// NoAction (checked at end of statement) rather than Restrict: deleting an event cascades to both its
   /// registrations and its ticket types, while deleting a ticket that still has registrations is refused.
-  ticketType     TicketType         @relation(fields: [ticketTypeId], references: [id], onDelete: NoAction)
+  ticketType     TicketType        @relation(fields: [ticketTypeId], references: [id], onDelete: NoAction)
   registeredDays RegistrationDay[]
 
   @@unique([eventId, participantId])
@@ -498,17 +505,17 @@ model Attendance {
 /// Durable idempotency record for organizer offline-sync attendance mutations.
 /// clientMutationId is intentionally scoped to the event so retries cannot replay another event.
 model OfflineAttendanceMutation {
-  id                 String   @id @default(cuid())
-  eventId            String
-  dayId              String
-  participantId      String
-  clientMutationId   String
-  present            Boolean
-  recordedAt         DateTime
+  id                  String    @id @default(cuid())
+  eventId             String
+  dayId               String
+  participantId       String
+  clientMutationId    String
+  present             Boolean
+  recordedAt          DateTime
   originalCheckedInAt DateTime?
-  outcome            String
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+  outcome             String
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
 
   @@unique([eventId, clientMutationId])
   @@index([eventId])
@@ -545,32 +552,32 @@ model CertificateTemplate {
 }
 
 model Certificate {
-  id              String            @id @default(cuid())
+  id                      String            @id @default(cuid())
   /// Public, human-readable identifier, e.g. CERT-HKD-2026-000921.
-  certificateId   String            @unique
-  eventId         String
-  participantId   String
-  templateId      String
+  certificateId           String            @unique
+  eventId                 String
+  participantId           String
+  templateId              String
   /// PARTICIPATION with a dayId is a day certificate. COMPLETION (no dayId) is the whole-event certificate.
-  certificateType CertificateType   @default(PARTICIPATION)
-  dayId           String?
+  certificateType         CertificateType   @default(PARTICIPATION)
+  dayId                   String?
   /// The day id for a day certificate, the literal "EVENT" for a completion certificate.
   /// Non-null so the unique key below also holds for completion certificates (Postgres treats NULLs as distinct).
-  scope           String
+  scope                   String
   /// The name (and organization) printed on the certificate, frozen at issue time. Verification shows these.
   participantName         String
   participantOrganization String?
   /// Snapshot on completion certificates: how many days the participant attended, out of how many.
-  daysAttended    Int?
-  totalDays       Int?
+  daysAttended            Int?
+  totalDays               Int?
   /// Object storage key of the generated PDF.
-  fileKey         String
-  fileUrl         String
-  status          CertificateStatus @default(GENERATED)
-  issuedAt        DateTime          @default(now())
-  revokedAt       DateTime?
-  createdAt       DateTime          @default(now())
-  updatedAt       DateTime          @updatedAt
+  fileKey                 String
+  fileUrl                 String
+  status                  CertificateStatus @default(GENERATED)
+  issuedAt                DateTime          @default(now())
+  revokedAt               DateTime?
+  createdAt               DateTime          @default(now())
+  updatedAt               DateTime          @updatedAt
 
   event       Event               @relation(fields: [eventId], references: [id], onDelete: Restrict)
   day         EventDay?           @relation(fields: [dayId], references: [id], onDelete: Restrict)

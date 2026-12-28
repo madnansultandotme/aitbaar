@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getSiteNav, type SiteNavInput } from "@/components/site/nav-model";
-import { getDashboardNav, isNavActive, ROLE_LABEL } from "@/features/dashboard/nav-model";
+import { getAreaSwitch, getDashboardNav, isNavActive, ROLE_LABEL } from "@/features/dashboard/nav-model";
 import { dashboardPathFor } from "@/lib/auth/paths";
 
 const base: SiteNavInput = { dashboardHref: null, hasParticipantSession: false, registrationOpen: true, landing: false };
@@ -53,13 +53,27 @@ describe("public header navigation", () => {
 });
 
 describe("dashboard routing by role", () => {
-  it("members land at /me (Attending), the platform admin at /admin", () => {
-    expect(dashboardPathFor("HOST")).toBe("/me");
+  it("members resolve their intent through /dashboard, the platform admin goes to /admin", () => {
+    expect(dashboardPathFor("HOST")).toBe("/dashboard");
     expect(dashboardPathFor("ADMIN")).toBe("/admin");
   });
 });
 
 describe("dashboard sidebars", () => {
+  it("only shows Attending or Hosting when the member has matching activity", () => {
+    expect(getAreaSwitch("HOST", "attending")).toEqual([]);
+    expect(getAreaSwitch("HOST", "attending", { attending: true, hosting: false })).toEqual([
+      { href: "/me", label: "Attending", active: true },
+    ]);
+    expect(getAreaSwitch("HOST", "hosting", { attending: false, hosting: true })).toEqual([
+      { href: "/organizer", label: "Hosting", active: true },
+    ]);
+    expect(getAreaSwitch("HOST", "attending", { attending: true, hosting: true })).toEqual([
+      { href: "/me", label: "Attending", active: true },
+      { href: "/organizer", label: "Hosting", active: false },
+    ]);
+    expect(getAreaSwitch("ADMIN", "admin", { attending: true, hosting: true })).toEqual([]);
+  });
   it("members see Attending and Hosting areas", () => {
     const attendingHrefs = getDashboardNav("attending").map((i) => i.href);
     expect(attendingHrefs).toEqual(["/me", "/me/certificates"]);

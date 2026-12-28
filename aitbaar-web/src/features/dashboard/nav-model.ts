@@ -24,6 +24,13 @@ export interface DashboardNavItem {
  */
 export type DashboardArea = "attending" | "hosting" | "admin";
 
+export interface DashboardAvailability {
+  /** The member has created at least one event. */
+  hosting: boolean;
+  /** The member has at least one PRESENT attendance record. */
+  attending: boolean;
+}
+
 /** Attending (/me): the events you registered for and your certificates. */
 const ATTENDING_ITEMS: DashboardNavItem[] = [
   { href: "/me", label: "Home", icon: "home" },
@@ -55,18 +62,18 @@ export function getDashboardNav(area: DashboardArea): DashboardNavItem[] {
   return area === "hosting" ? HOSTING_ITEMS : ATTENDING_ITEMS;
 }
 
-/** The area a role lands in, and the only area the admin can use. */
-export function defaultAreaFor(role: Role): DashboardArea {
-  return role === "ADMIN" ? "admin" : "attending";
-}
 
-/** The Attending/Hosting switch. Members only; the admin has a single area. */
-export function getAreaSwitch(role: Role, current: DashboardArea): { href: string; label: string; active: boolean }[] {
+/** The Attending/Hosting switch only includes areas backed by real event activity. */
+export function getAreaSwitch(
+  role: Role,
+  current: DashboardArea,
+  availability: DashboardAvailability = { attending: false, hosting: false },
+): { href: string; label: string; active: boolean }[] {
   if (role === "ADMIN") return [];
-  return [
-    { href: "/me", label: "Attending", active: current === "attending" },
-    { href: "/organizer", label: "Hosting", active: current === "hosting" },
-  ];
+  const options: { href: string; label: string; active: boolean }[] = [];
+  if (availability.attending) options.push({ href: "/me", label: "Attending", active: current === "attending" });
+  if (availability.hosting) options.push({ href: "/organizer", label: "Hosting", active: current === "hosting" });
+  return options;
 }
 
 /** Where a member's settings live. */

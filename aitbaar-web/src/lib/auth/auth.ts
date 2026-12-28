@@ -92,7 +92,7 @@ export const auth = betterAuth({
       await sendEmail({
         to: user.email,
         subject: "Verify your Aitbaar email",
-        text: `Confirm your email address to finish creating your organizer account:\n\n${url}\n\nIf you did not sign up, ignore this email.`,
+        text: `Confirm your email address to finish creating your Aitbaar account:\n\n${url}\n\nIf you did not sign up, ignore this email.`,
       });
     },
   },
@@ -122,12 +122,12 @@ export const auth = betterAuth({
             },
           };
         },
-        // Every new organizer gets a public page straight away.
+        // Every new account gets a public organizer profile for when they start hosting.
         after: async (user) => {
           try {
             await ensureOrganizerProfile({ id: user.id, name: user.name });
           } catch (error) {
-            // Non-fatal: the profile is created again on the organizer's first dashboard visit.
+            // Non-fatal: the profile is created again on the hosting dashboard's first visit.
             console.error("[auth] could not create organizer profile", error);
           }
         },
@@ -147,8 +147,8 @@ export const auth = betterAuth({
   },
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
-      // Organizer sign-up is open by default and can be switched off with ALLOW_REGISTRATION=false.
-      // It can only ever create HOST users; the platform ADMIN is created with `npm run admin:create`.
+      // Member sign-up is open by default and can be switched off with ALLOW_REGISTRATION=false.
+      // It can only ever create HOST-role members; the platform ADMIN is created with `npm run admin:create`.
       if (ctx.path === "/sign-up/email" && process.env.ALLOW_REGISTRATION === "false") {
         throw new APIError("FORBIDDEN", { message: "Registration is disabled." });
       }

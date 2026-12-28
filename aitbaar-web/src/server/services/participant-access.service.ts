@@ -24,15 +24,34 @@ function parseEmail(raw: string): string {
   return parsed.data;
 }
 
-/** Looks the email up and, if it belongs to an active guest, stores and emails a new code. */
-async function issueCode(email: string) {
-  // Going, pending and waitlisted guests can sign in (to see their status, cancel, or get certificates).
-  // Declined and cancelled guests are treated like unknown emails.
-  const participant = await db.participant.findUnique({
-    where: { email },
-    select: { id: true, registrations: { where: { status: { in: ACTIVE_STATUSES } }, select: { id: true }, take: 1 } },
+/** Find participants with an active registration or an attendance record. */
+async function findParticipantForPortal(email: string) {
+  return db.participant.findFirst({
+    where: {
+      email,
+      OR: [
+        { registrations: { some: { status: { in: ACTIVE_STATUSES } } } },
+        { attendances: { some: {} } },
+      ],
+    },
+    select: { id: true },
   });
-  if (!participant || participant.registrations.length === 0) return;
+}
+
+/** Store and email a code only while the participant still has event activity. */
+async function issueCode(email: string, participantId: string) {
+  const participant = await db.participant.findFirst({
+    where: {
+      id: participantId,
+      email,
+      OR: [
+        { registrations: { some: { status: { in: ACTIVE_STATUSES } } } },
+        { attendances: { some: {} } },
+      ],
+    },
+    select: { id: true },
+  });
+  if (!participant) return;
   const code = generateOtp();
   await db.participantAccess.create({
     data: { email, codeHash: hashCode(email, code), expiresAt: new Date(Date.now() + OTP_TTL_MS) },
@@ -53,19 +72,20 @@ async function issueCode(email: string) {
 }
 
 /**
- * Step 1: email a one-time code. The answer is the same whether or not the email is known, and so is the
- * time it takes: the lookup, the database writes and the email all run after the response when `defer`
- * is given (the server action passes Next.js `after`). Without `defer` (scripts, tests) they run inline.
- *
- * Over the per-email limit the request is dropped silently rather than refused, so a stranger cannot use
- * the limit to learn anything or to show the real person an error.
+ * Step 1: verify event participation, then email a one-time code. Eligibility is returned so the UI does not
+ * ask an unregistered visitor for a code that was never sent. Requests are rate-limited by IP and email.
  */
 export async function requestParticipantOtp(emailInput: string, ctx: { ip: string; defer?: Defer }) {
   const email = parseEmail(emailInput);
   await enforceRateLimit(RATE_LIMITS.otpRequest, ctx.ip);
   const perEmail = await consumeRateLimit(RATE_LIMITS.otpRequestEmail, `email:${email}`);
-  if (perEmail.allowed) await runTask(ctx.defer, () => issueCode(email));
-  return { sent: true as const };
+  if (!perEmail.allowed) return { eligible: false as const, reason: "RATE_LIMITED" as const };
+
+  const participant = await findParticipantForPortal(email);
+  if (!participant) return { eligible: false as const, reason: "NO_EVENT_ACTIVITY" as const };
+
+  await runTask(ctx.defer, () => issueCode(email, participant.id));
+  return { eligible: true as const };
 }
 
 /** Step 2: exchange the code for a short-lived participant session token. */

@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { auth } from "@/lib/auth/auth";
 import { db } from "@/lib/db/client";
 import { AppError } from "@/lib/errors";
+import type { OnboardingIntent } from "@/generated/prisma/client";
 import { assertAdmin, assertEventAccess, type Actor } from "./access";
 import { ACCOUNT_RESTORE_PATH, dashboardPathFor } from "./paths";
 
@@ -15,6 +16,7 @@ export interface AuthUser extends Actor {
   signupEmail: string | null;
   /** Set while a deleted account is inside its 90-day restore window. Such a user can only restore or sign out. */
   deletedAt: Date | null;
+  onboardingIntent: OnboardingIntent | null;
 }
 
 /**
@@ -37,6 +39,7 @@ export const getCurrentUser = cache(async (): Promise<AuthUser | null> => {
       role: true,
       suspendedAt: true,
       deletedAt: true,
+      onboardingIntent: true,
       anonymizedAt: true,
       twoFactorEnabled: true,
     },
@@ -52,6 +55,7 @@ export const getCurrentUser = cache(async (): Promise<AuthUser | null> => {
     role: user.role,
     twoFactorEnabled: Boolean(user.twoFactorEnabled),
     deletedAt: user.deletedAt,
+    onboardingIntent: user.onboardingIntent,
   };
 });
 
@@ -120,6 +124,7 @@ export async function requirePageAdminSession(): Promise<AuthUser> {
 export async function requirePageMember(): Promise<AuthUser> {
   const user = await requirePageUser();
   if (user.role !== "HOST") redirect(dashboardPathFor(user.role));
+  if (!user.onboardingIntent) redirect("/onboarding");
   return user;
 }
 

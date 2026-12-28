@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
+
 import { requirePageMember } from "@/lib/auth/authorization";
 import { getEligibleEvents } from "@/server/services/certificate.service";
 import { getParticipantForAccount } from "@/server/services/participant-access.service";
@@ -10,12 +10,7 @@ export const metadata = { title: "Home" };
 
 export default async function AttendingHomePage() {
   const user = await requirePageMember();
-  
-  // Redirect hosts (organizers) to their dashboard
-  if (user.role === "HOST") {
-    redirect("/organizer");
-  }
-  
+
   const participant = user.emailVerified ? await getParticipantForAccount(user.id) : null;
 
   return (

@@ -5,17 +5,17 @@ import { Avatar } from "@/components/avatar";
 import { SignOutButton } from "@/features/auth/forms";
 import type { AuthUser } from "@/lib/auth/authorization";
 import { DashboardNav } from "./dashboard-nav";
-import { getAreaSwitch, getDashboardNav, ROLE_LABEL, settingsPathFor, type DashboardArea } from "./nav-model";
+import { getAreaSwitch, getDashboardNav, ROLE_LABEL, settingsPathFor, type DashboardArea, type DashboardAvailability } from "./nav-model";
 
 const footerLink = "text-muted hover:text-ink";
 
 /** Attending / Hosting switch for members (the admin has a single area, so it gets none). */
-function AreaSwitch({ user, area }: { user: AuthUser; area: DashboardArea }) {
-  const options = getAreaSwitch(user.role, area);
+function AreaSwitch({ user, area, availability }: { user: AuthUser; area: DashboardArea; availability?: DashboardAvailability }) {
+  const options = getAreaSwitch(user.role, area, availability);
   if (options.length === 0) return null;
   return (
     <nav aria-label="Area" className="px-3 pb-3 md:pt-4 md:pb-0">
-      <div className="grid grid-cols-2 gap-1 rounded-full border border-line bg-surface p-1 shadow-sm">
+      <div className={`grid ${options.length === 1 ? "grid-cols-1" : "grid-cols-2"} gap-1 rounded-full border border-line bg-surface p-1 shadow-sm`}>
         {options.map((o) => (
           <Link
             key={o.href}
@@ -41,11 +41,13 @@ function AreaSwitch({ user, area }: { user: AuthUser; area: DashboardArea }) {
 export function AppShell({
   user,
   area,
+  availability,
   extraLinks = [],
   children,
 }: {
   user: AuthUser;
   area: DashboardArea;
+  availability?: DashboardAvailability;
   /** Links shown under the account block, such as the organizer's own public page. */
   extraLinks?: { href: string; label: string }[];
   children: React.ReactNode;
@@ -65,7 +67,7 @@ export function AppShell({
             <SignOutButton className="min-h-9 px-3" />
           </div>
         </div>
-        <AreaSwitch user={user} area={area} />
+        <AreaSwitch user={user} area={area} availability={availability} />
         <div className="md:py-4">
           <DashboardNav items={items} />
         </div>

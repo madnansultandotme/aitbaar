@@ -149,7 +149,7 @@ export function LoginForm() {
           </Link>
         </p>
         <p>
-          New organizer?{" "}
+          New to Aitbaar?{" "}
           <Link href="/auth/register" className="font-medium text-brand underline">
             Create an account
           </Link>

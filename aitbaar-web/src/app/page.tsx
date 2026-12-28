@@ -156,7 +156,7 @@ export default async function Home() {
                   </ButtonLink>
                 ) : state.registrationOpen ? (
                   <ButtonLink href="/auth/register" className="min-h-12 px-6 text-base">
-                    Create organizer account <ArrowRight className="size-4" aria-hidden />
+                    Get started <ArrowRight className="size-4" aria-hidden />
                   </ButtonLink>
                 ) : (
                   <ButtonLink href="/auth/login" className="min-h-12 px-6 text-base">
@@ -429,7 +429,7 @@ export default async function Home() {
                         href="/auth/register"
                         className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-white px-6 text-base font-semibold text-brand shadow-sm transition-colors hover:bg-emerald-50"
                       >
-                        Create organizer account
+                        Get started
                       </Link>
                     )}
                     <Link
