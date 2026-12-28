@@ -33,6 +33,7 @@
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "@upstash/qstash": "^2.13.0",
+    "@vercel/analytics": "^2.0.1",
     "better-auth": "^1.7.30",
     "files-sdk": "^3.2.2",
     "image-size": "^2.3.0",

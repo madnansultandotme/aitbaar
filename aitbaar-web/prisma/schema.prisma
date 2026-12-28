@@ -1,10 +1,12 @@
 generator client {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma"
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  previewFeatures = ["postgresqlExtensions"]
 }
 
 datasource db {
-  provider = "postgresql"
+  provider   = "postgresql"
+  extensions = [postgis]
 }
 
 // ───────────── Enums ─────────────
@@ -154,6 +156,19 @@ model User {
   image            String?
   role             Role              @default(HOST)
   onboardingIntent OnboardingIntent?
+  /// Location preferences for discovering nearby events
+  latitude         Float?
+  longitude        Float?
+  city             String?
+  neighborhood     String?
+  /// "exact" | "approximate" (neighborhood-level) | "manual" (city search)
+  locationPrecision String           @default("approximate")
+  /// Discovery radius in kilometers (5, 15, 30, 50)
+  radiusKm         Int               @default(15)
+  /// Interest tags for event recommendations
+  interests        String[]
+  /// Preferred days for events: ["tonight", "this_weekend", "next_week"]
+  preferredDays    String[]
   /// Set by the platform admin. A suspended organizer cannot sign in, and their public pages and check-in are disabled.
   suspendedAt      DateTime?
   /// Set when the member deletes their account. They can restore it for 90 days; until then their
@@ -175,6 +190,9 @@ model User {
   organizerProfile OrganizerProfile?
 
   @@index([deletedAt])
+  @@index([role])
+  @@index([suspendedAt])
+  @@index([anonymizedAt])
   @@map("user")
 }
 
@@ -275,6 +293,15 @@ model Event {
   startTime             String? // "HH:mm"
   endTime               String? // "HH:mm"
   location              String?
+  /// Event visibility: "public" (discoverable on landing) or "unlisted" (only via direct link)
+  visibility            String          @default("public")
+  /// Location fields for spatial queries
+  city                  String?
+  neighborhood          String?
+  latitude              Float?
+  longitude             Float?
+  /// PostGIS geography point for spatial queries (synced with lat/lng)
+  geolocation           Unsupported("geography(Point, 4326)")?
   status                EventStatus     @default(DRAFT)
   /// Check-in link for the whole event. Used only when checkInMode = EVENT_LINK.
   attendanceToken       String          @unique
@@ -338,6 +365,8 @@ model Event {
   @@index([date])
   @@index([certificateTemplateId])
   @@index([completionTemplateId])
+  @@index([visibility, status, date])
+  @@index([geolocation], type: Gist)
 }
 
 /// One day of an event. Every event has at least one; a single-day event has exactly one.

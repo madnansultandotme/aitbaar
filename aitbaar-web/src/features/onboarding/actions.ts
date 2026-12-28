@@ -1,26 +1,84 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
-import { formAction, type FormState } from "@/features/form-state";
-import { requireAccount } from "@/lib/auth/authorization";
-import { AppError } from "@/lib/errors";
 import { db } from "@/lib/db/client";
-import { z } from "zod";
+import { getCurrentUser } from "@/lib/auth/authorization";
+import { dashboardPathFor } from "@/lib/auth/paths";
+import { setLocationPrefsCookie } from "@/lib/geolocation";
 
-const intentSchema = z.enum(["ATTEND_EVENTS", "HOST_EVENTS", "BOTH"]);
+interface OnboardingData {
+  latitude: number;
+  longitude: number;
+  city?: string;
+  neighborhood?: string;
+  locationPrecision: "exact" | "approximate" | "manual";
+  radiusKm: number;
+  interests: string[];
+  preferredDays: string[];
+  intent: "ATTEND_EVENTS" | "HOST_EVENTS" | "BOTH";
+}
 
-export async function completeOnboardingAction(_prev: FormState | null, formData: FormData): Promise<FormState> {
-  return formAction(async () => {
-    const user = await requireAccount();
-    if (user.role !== "HOST") throw new AppError("FORBIDDEN", "Only member accounts can complete onboarding.");
-    if (user.onboardingIntent) redirect("/dashboard");
+export async function completeOnboarding(data: OnboardingData) {
+  try {
+    const user = await getCurrentUser();
+    if (!user) {
+      return { success: false, error: "Not authenticated" };
+    }
 
-    const parsed = intentSchema.safeParse(formData.get("intent"));
-    if (!parsed.success) throw new AppError("INVALID_INPUT", "Choose what you want to do on Aitbaar.");
+    // Update user with location preferences and onboarding intent
+    await db.user.update({
+      where: { id: user.id },
+      data: {
+        latitude: data.latitude,
+        longitude: data.longitude,
+        city: data.city,
+        neighborhood: data.neighborhood,
+        locationPrecision: data.locationPrecision,
+        radiusKm: data.radiusKm,
+        interests: data.interests,
+        preferredDays: data.preferredDays,
+        onboardingIntent: data.intent,
+      },
+    });
 
-    await db.user.update({ where: { id: user.id }, data: { onboardingIntent: parsed.data } });
-    revalidatePath("/dashboard");
-    redirect("/dashboard");
-  });
+    // Also set guest cookie for consistency
+    await setLocationPrefsCookie({
+      latitude: data.latitude,
+      longitude: data.longitude,
+      city: data.city,
+      neighborhood: data.neighborhood,
+      locationPrecision: data.locationPrecision,
+      radiusKm: data.radiusKm,
+      interests: data.interests,
+      preferredDays: data.preferredDays,
+    });
+
+    revalidatePath("/");
+    revalidatePath(dashboardPathFor(user.role));
+
+    return {
+      success: true,
+      redirectTo: data.intent === "ATTEND_EVENTS" ? "/" : dashboardPathFor(user.role),
+    };
+  } catch (error) {
+    console.error("Onboarding error:", error);
+    return { success: false, error: "Failed to save preferences" };
+  }
+}
+
+export async function saveLocationPreferences(prefs: {
+  latitude: number;
+  longitude: number;
+  city?: string;
+  neighborhood?: string;
+  locationPrecision: "exact" | "approximate" | "manual";
+  radiusKm?: number;
+}) {
+  try {
+    await setLocationPrefsCookie(prefs);
+    revalidatePath("/");
+    return { success: true };
+  } catch (error) {
+    return { success: false, error: "Failed to save location" };
+  }
 }

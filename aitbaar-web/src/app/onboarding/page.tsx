@@ -1,27 +1,25 @@
 import { redirect } from "next/navigation";
-import { Card } from "@/components/ui";
-import { PublicShell } from "@/components/public-shell";
-import { OnboardingForm } from "@/features/onboarding/onboarding-form";
-import { requirePageUser } from "@/lib/auth/authorization";
+import { getCurrentUser } from "@/lib/auth/authorization";
 import { dashboardPathFor } from "@/lib/auth/paths";
+import { OnboardingFlow } from "@/features/onboarding/onboarding-flow";
 
-export const metadata = { title: "Set up your account" };
+export const metadata = {
+  title: "Welcome to Aitbaar",
+  description: "Let's personalize your experience",
+};
 
 export default async function OnboardingPage() {
-  const user = await requirePageUser();
-  if (user.role !== "HOST") redirect(dashboardPathFor(user.role));
-  if (user.onboardingIntent) redirect("/dashboard");
+  const user = await getCurrentUser();
+  
+  // Redirect to dashboard if user has already completed onboarding
+  if (user && user.onboardingIntent) {
+    redirect(dashboardPathFor(user.role));
+  }
+  
+  // Redirect to login if not authenticated
+  if (!user) {
+    redirect("/auth/login?from=/onboarding");
+  }
 
-  return (
-    <PublicShell width="max-w-2xl" header="minimal" footer="minimal">
-      <Card className="p-5 sm:p-8">
-        <p className="text-sm font-semibold text-brand">One quick step</p>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-ink">Welcome to Aitbaar, {user.name.split(" ")[0]}</h1>
-        <p className="mt-2 mb-6 text-sm leading-relaxed text-muted">
-          Tell us what brought you here. We’ll tailor your dashboard, and only show Attending or Hosting when you have matching event activity.
-        </p>
-        <OnboardingForm />
-      </Card>
-    </PublicShell>
-  );
+  return <OnboardingFlow user={user} />;
 }

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import { connection } from "next/server";
 import { Toaster } from "sonner";
+import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 
 
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
   title: { default: "Aitbaar | Participation you can trust", template: "%s | Aitbaar" },
   description:
     "Aitbaar by Zeppelin Labs: event attendance, self-service certificates and public certificate verification.",
-  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"),
+  ...(process.env.NEXT_PUBLIC_APP_URL && { metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL) }),
   icons: {
     icon: [{ url: "/favicon.svg", type: "image/svg+xml" }],
     apple: "/brand-shield.svg",
@@ -46,6 +47,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           Skip to main content
         </a>
         {children}
+        <Analytics />
       </body>
     </html>
   );
