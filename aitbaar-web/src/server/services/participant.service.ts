@@ -56,13 +56,38 @@ export async function previewParticipantImport(
   });
   
   const existing = await findExistingRegistrations(eventId, result);
-  const finalRows = rows.map((r) =>
-    r.status === "valid" && existing.emails.has(r.data!.email)
-      ? { ...r, status: "duplicate" as const, errors: [duplicateMessage(existing.emails.get(r.data!.email)!)] }
-      : r.status === "valid" && r.data!.registrationId && existing.regIds.has(r.data!.registrationId.toLowerCase())
-        ? { ...r, status: "duplicate" as const, errors: ["Registration ID already used in this event"] }
-        : r,
-  );
+  const finalRows = rows.map((r) => {
+    if (r.status !== "valid" || !r.data) return r;
+    
+    const email = r.data.email;
+    const existingStatus = existing.emails.get(email);
+    const existingDays = existing.existingDays.get(email) || [];
+    
+    // Get the days this row is trying to register for
+    // Priority: CSV days > UI selection > all event days
+    const newDays = r.data.dayNumbers !== undefined && r.data.dayNumbers !== null 
+      ? r.data.dayNumbers 
+      : event.days.map(d => d.dayNumber);
+    
+    // Check if trying to register for days they're already registered for
+    const duplicateDays = newDays.filter(day => existingDays.includes(day));
+    
+    if (existingStatus && duplicateDays.length > 0 && duplicateDays.length === newDays.length) {
+      // All requested days are already registered - full duplicate
+      return { ...r, status: "duplicate" as const, errors: [`Already registered for Day ${duplicateDays.join(', ')}`] };
+    } else if (existingStatus && duplicateDays.length > 0) {
+      // Some days are duplicates - partial duplicate (we'll handle this in import by merging)
+      return { 
+        ...r, 
+        status: "valid" as const, 
+        warnings: [`Already registered for Day ${duplicateDays.join(', ')}. Will add remaining days.`] 
+      };
+    } else if (r.data.registrationId && existing.regIds.has(r.data.registrationId.toLowerCase())) {
+      return { ...r, status: "duplicate" as const, errors: ["Registration ID already used in this event"] };
+    }
+    
+    return r;
+  });
   
   return {
     rows: finalRows,
@@ -79,12 +104,25 @@ async function findExistingRegistrations(eventId: string, result: CsvValidationR
   const emails = result.rows.filter((r) => r.data).map((r) => r.data!.email);
   const regs = await db.registration.findMany({
     where: { eventId },
-    select: { registrationId: true, status: true, participant: { select: { email: true } } },
+    select: { 
+      registrationId: true, 
+      status: true, 
+      participant: { select: { email: true } },
+      registeredDays: { select: { dayId: true, day: { select: { dayNumber: true } } } }
+    },
   });
   const emailSet = new Set(emails);
   return {
-    emails: new Map(regs.filter((r) => emailSet.has(r.participant.email)).map((r) => [r.participant.email, r.status])),
+    emails: new Map(regs.filter((r) => emailSet.has(r.participant.email)).map((r) => [
+      r.participant.email, 
+      r.status
+    ])),
     regIds: new Set(regs.map((r) => r.registrationId.toLowerCase())),
+    // Track existing day registrations per email
+    existingDays: new Map(regs.filter((r) => emailSet.has(r.participant.email)).map((r) => [
+      r.participant.email,
+      r.registeredDays.map(rd => rd.day.dayNumber)
+    ]))
   };
 }
 
@@ -155,60 +193,98 @@ export async function importParticipants(
       });
       const idByEmail = new Map(participants.map((p) => [p.email, p.id]));
 
-      // Any existing registration (whatever its status) blocks a second one: the key is unique per event.
+      // Fetch existing registrations with their day assignments
       const existing = await tx.registration.findMany({
         where: { eventId },
-        select: { participantId: true, registrationId: true },
+        select: { 
+          id: true,
+          participantId: true, 
+          registrationId: true,
+          registeredDays: { select: { dayId: true } }
+        },
       });
+      
       // Imported guests are the organizer's own list: they are GOING on the default ticket, ignoring capacity.
       const ticketTypeId = await defaultTicketTypeId(eventId, tx);
       const registeredIds = new Set(existing.map((r) => r.participantId));
       const usedRegIds = new Set(existing.map((r) => r.registrationId.toLowerCase()));
+      const existingByParticipantId = new Map(existing.map(r => [r.participantId, r]));
 
-      const toCreate: Prisma.RegistrationCreateManyInput[] = [];
+      const toCreate: Array<{ regData: Prisma.RegistrationCreateManyInput; dayNumbers: number[] }> = [];
+      const toUpdate: Array<{ registrationId: string; newDays: string[] }> = [];
+      
       for (const row of valid) {
         const participantId = idByEmail.get(row.email);
-        if (!participantId || registeredIds.has(participantId)) continue;
-        let registrationId = row.registrationId;
-        if (registrationId && usedRegIds.has(registrationId.toLowerCase())) continue;
-        registrationId ??= `REG-${generateToken(8).toUpperCase()}`;
-        usedRegIds.add(registrationId.toLowerCase());
-        registeredIds.add(participantId);
-        toCreate.push({
-          eventId,
-          participantId,
-          registrationId,
-          ticketTypeId,
-          status: "GOING",
-          source: "IMPORT",
-          name: row.name,
-          phone: row.phone ?? null,
-          organization: row.organization ?? null,
-          role: row.role ?? null,
-        });
-      }
-
-      // Create registrations and their day assignments
-      const createdRegistrations: string[] = [];
-      for (const regData of toCreate) {
-        const registration = await tx.registration.create({ data: regData });
-        createdRegistrations.push(registration.id);
+        if (!participantId) continue;
         
-        // Find the corresponding row to get dayNumbers
-        const participantEmail = Array.from(idByEmail.entries()).find(([_, id]) => id === regData.participantId)?.[0];
-        const row = valid.find(v => v.email === participantEmail);
-        // null explicitly means "all days", undefined means not set (also defaults to all days)
-        const dayNumbers = (row?.dayNumbers !== null && row?.dayNumbers !== undefined) 
+        const dayNumbers = (row.dayNumbers !== null && row.dayNumbers !== undefined) 
           ? row.dayNumbers 
           : event.days.map(d => d.dayNumber);
+        const newDayIds = dayNumbers.map(dayNum => dayIdByNumber.get(dayNum)!);
+        
+        // Check if participant already has a registration
+        const existingReg = existingByParticipantId.get(participantId);
+        
+        if (existingReg) {
+          // Participant exists - add new days they're not already registered for
+          const existingDayIds = new Set(existingReg.registeredDays.map(rd => rd.dayId));
+          const daysToAdd = newDayIds.filter(dayId => !existingDayIds.has(dayId));
+          
+          if (daysToAdd.length > 0) {
+            toUpdate.push({ registrationId: existingReg.id, newDays: daysToAdd });
+          }
+        } else {
+          // New participant - create registration
+          let registrationId = row.registrationId;
+          if (registrationId && usedRegIds.has(registrationId.toLowerCase())) continue;
+          registrationId ??= `REG-${generateToken(8).toUpperCase()}`;
+          usedRegIds.add(registrationId.toLowerCase());
+          registeredIds.add(participantId);
+          
+          toCreate.push({
+            regData: {
+              eventId,
+              participantId,
+              registrationId,
+              ticketTypeId,
+              status: "GOING",
+              source: "IMPORT",
+              name: row.name,
+              phone: row.phone ?? null,
+              organization: row.organization ?? null,
+              role: row.role ?? null,
+            },
+            dayNumbers
+          });
+        }
+      }
+
+      // Create new registrations and their day assignments
+      const createdRegistrations: string[] = [];
+      for (const item of toCreate) {
+        const registration = await tx.registration.create({ data: item.regData });
+        createdRegistrations.push(registration.id);
         
         // Create RegistrationDay records
         await tx.registrationDay.createMany({
-          data: dayNumbers.map(dayNum => ({
+          data: item.dayNumbers.map(dayNum => ({
             registrationId: registration.id,
             dayId: dayIdByNumber.get(dayNum)!,
           })),
         });
+      }
+      
+      // Add new days to existing registrations
+      let updatedCount = 0;
+      for (const update of toUpdate) {
+        await tx.registrationDay.createMany({
+          data: update.newDays.map(dayId => ({
+            registrationId: update.registrationId,
+            dayId,
+          })),
+          skipDuplicates: true,
+        });
+        updatedCount++;
       }
 
       const importedCount = createdRegistrations.length;
@@ -218,11 +294,16 @@ export async function importParticipants(
           action: "CSV_IMPORTED",
           entityType: "Event",
           entityId: eventId,
-          metadata: { ...validation.summary, imported: importedCount },
+          metadata: { 
+            ...validation.summary, 
+            imported: importedCount,
+            updated: updatedCount,
+            totalProcessed: importedCount + updatedCount
+          },
         },
         tx,
       );
-      return importedCount;
+      return { imported: importedCount, updated: updatedCount };
     },
     { timeout: 60_000, maxWait: 10_000 },
   );
@@ -232,8 +313,8 @@ export async function importParticipants(
     total: s.total,
     valid: s.valid,
     invalid: s.invalid,
-    duplicates: s.duplicates + (s.valid - imported),
-    imported,
+    duplicates: s.duplicates,
+    imported: imported.imported + imported.updated,
   };
 }
 

@@ -359,7 +359,13 @@ export async function getAttendance(
       skip: (page - 1) * pageSize,
       take: pageSize,
       // Details are this event's own; only the email comes from the shared participant row.
-      include: { participant: { select: { email: true } } },
+      include: { 
+        participant: { select: { email: true } },
+        registeredDays: { 
+          select: { dayId: true },
+          orderBy: { day: { dayNumber: "asc" } }
+        }
+      },
     }),
     getEventStats(eventId),
   ]);
@@ -389,12 +395,20 @@ export async function getAttendance(
       const mine = byParticipant.get(r.participantId) ?? [];
       const onSelected = selected ? mine.find((m) => m.dayId === selected.id) : undefined;
       const latest = [...mine].sort((a, b) => b.checkedInAt.getTime() - a.checkedInAt.getTime())[0];
+      
+      // Map registered day IDs to day numbers
+      const registeredDayIds = new Set(r.registeredDays.map(rd => rd.dayId));
+      const registeredDayNumbers = days
+        .filter(d => registeredDayIds.has(d.id))
+        .map(d => d.dayNumber);
+      
       return {
         participantId: r.participantId,
         name: r.name,
         email: r.participant.email,
         organization: r.organization,
         daysAttended: mine.length,
+        registeredDays: registeredDayNumbers,
         perDay: days.map((d) => {
           const rec = mine.find((m) => m.dayId === d.id);
           return { dayId: d.id, present: Boolean(rec), checkedInAt: rec?.checkedInAt ?? null };

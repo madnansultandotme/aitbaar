@@ -13,6 +13,7 @@ interface AttendanceTableProps {
     email: string;
     organization: string | null;
     daysAttended: number;
+    registeredDays?: number[]; // Add this to show which days they registered for
     perDay: Array<{ dayId: string; present: boolean; checkedInAt: Date | null }>;
     status: "PRESENT" | "ABSENT";
     checkedInAt: Date | null;
@@ -81,6 +82,7 @@ export function AttendanceTable({ eventId, items, days, chosenDayId, multi }: At
               </th>
               <th className={th}>Name</th>
               <th className={th}>Email</th>
+              <th className={th}>Registered Days</th>
               {days.map((d) => (
                 <th key={d.id} className={`${th} text-center`}>
                   Day {d.dayNumber}
@@ -103,6 +105,19 @@ export function AttendanceTable({ eventId, items, days, chosenDayId, multi }: At
                 </td>
                 <td className={`${td} font-medium`}>{p.name}</td>
                 <td className={td}>{p.email}</td>
+                <td className={td}>
+                  {p.registeredDays && p.registeredDays.length > 0 ? (
+                    <div className="flex flex-wrap gap-1">
+                      {p.registeredDays.map((dayNum) => (
+                        <Badge key={dayNum} tone="neutral">
+                          <span className="text-xs">Day {dayNum}</span>
+                        </Badge>
+                      ))}
+                    </div>
+                  ) : (
+                    <span className="text-muted">All days</span>
+                  )}
+                </td>
                 {days.map((d) => {
                   const cell = p.perDay.find((x) => x.dayId === d.id);
                   return (

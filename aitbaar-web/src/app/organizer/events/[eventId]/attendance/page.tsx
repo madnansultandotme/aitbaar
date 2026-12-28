@@ -14,6 +14,16 @@ export const metadata = { title: "Attendance" };
 
 const FILTERS: AttendanceFilter[] = ["all", "present", "absent", "complete", "partial"];
 
+type ViewMode = "all" | "day" | "repeating" | "complete-only";
+
+function getViewMode(multi: boolean, chosenDay: boolean, filter: AttendanceFilter): ViewMode {
+  if (!multi) return "all";
+  if (chosenDay) return "day";
+  if (filter === "complete") return "complete-only";
+  if (filter === "partial") return "repeating";
+  return "all";
+}
+
 export default async function AttendancePage({
   params,
   searchParams,
@@ -35,6 +45,7 @@ export default async function AttendancePage({
 
   const anyOpen = event.days.some((d) => d.attendanceStatus === "OPEN");
   const canOpen = event.status === "PUBLISHED" || event.status === "ATTENDANCE_CLOSED" || event.status === "ONGOING" || event.status === "ATTENDANCE_OPEN";
+  const viewMode = getViewMode(multi, Boolean(chosen), filter);
 
   const qs = (patch: Record<string, string | undefined>) => {
     const next = { q: sp.q, filter: filter !== "all" ? filter : undefined, day: chosen && multi ? chosen.id : undefined, ...patch };
@@ -87,36 +98,58 @@ export default async function AttendancePage({
 
       <div>
         {multi && (
-          <nav aria-label="Choose a day" className="mb-4 flex flex-wrap gap-2">
-            <Link
-              href={qs({ day: undefined, filter: undefined, page: undefined })}
-              aria-current={!chosen ? "page" : undefined}
-              className={`inline-flex min-h-9 items-center rounded-full border px-4 text-sm font-medium ${!chosen ? "border-brand bg-brand text-white" : "border-line hover:bg-surface"}`}
-            >
-              All days
-            </Link>
-            {event.days.map((d) => {
-              const active = chosen?.id === d.id;
-              const count = att.stats.perDay.find((x) => x.dayId === d.id)?.present ?? 0;
-              return (
-                <Link
-                  key={d.id}
-                  href={qs({ day: d.id, filter: undefined, page: undefined })}
-                  aria-current={active ? "page" : undefined}
-                  className={`inline-flex min-h-9 items-center gap-2 rounded-full border px-4 text-sm font-medium ${active ? "border-brand bg-brand text-white" : "border-line hover:bg-surface"}`}
-                >
-                  Day {d.dayNumber}
-                  <span className={`text-xs ${active ? "text-white" : "text-muted"}`}>{formatShortDate(d.date)} · {count}</span>
-                  {d.attendanceStatus === "OPEN" && (
-                    <>
-                      <span aria-hidden className={`size-2 rounded-full ${active ? "bg-white" : "bg-ok"}`} />
-                      <span className="sr-only">(check-in open)</span>
-                    </>
-                  )}
-                </Link>
-              );
-            })}
-          </nav>
+          <>
+            <div className="mb-4 flex flex-wrap gap-2 border-b border-line pb-2">
+              <Link
+                href={qs({ day: undefined, filter: "all", page: undefined })}
+                className={`inline-flex min-h-9 items-center rounded-t-lg border-b-2 px-4 text-sm font-medium ${
+                  viewMode === "all" ? "border-brand text-brand" : "border-transparent text-muted hover:text-ink"
+                }`}
+              >
+                All Days Overview
+              </Link>
+              <Link
+                href={qs({ day: undefined, filter: "complete", page: undefined })}
+                className={`inline-flex min-h-9 items-center rounded-t-lg border-b-2 px-4 text-sm font-medium ${
+                  viewMode === "complete-only" ? "border-brand text-brand" : "border-transparent text-muted hover:text-ink"
+                }`}
+              >
+                Attended All Days ({att.stats.attendedAllDays})
+              </Link>
+              <Link
+                href={qs({ day: undefined, filter: "partial", page: undefined })}
+                className={`inline-flex min-h-9 items-center rounded-t-lg border-b-2 px-4 text-sm font-medium ${
+                  viewMode === "repeating" ? "border-brand text-brand" : "border-transparent text-muted hover:text-ink"
+                }`}
+              >
+                Repeating Attendance ({att.stats.present - att.stats.attendedAllDays})
+              </Link>
+            </div>
+            <nav aria-label="Choose a day" className="mb-4 flex flex-wrap gap-2">
+              {event.days.map((d) => {
+                const active = chosen?.id === d.id;
+                const count = att.stats.perDay.find((x) => x.dayId === d.id)?.present ?? 0;
+                return (
+                  <Link
+                    key={d.id}
+                    href={qs({ day: d.id, filter: undefined, page: undefined })}
+                    aria-current={active ? "page" : undefined}
+                    className={`inline-flex min-h-9 items-center gap-2 rounded-full border px-4 text-sm font-medium ${active ? "border-brand bg-brand text-white" : "border-line hover:bg-surface"}`}
+                  >
+                    Day {d.dayNumber}
+                    {d.label && <span className="text-xs">· {d.label}</span>}
+                    <span className={`text-xs ${active ? "text-white" : "text-muted"}`}>{formatShortDate(d.date)} · {count} present</span>
+                    {d.attendanceStatus === "OPEN" && (
+                      <>
+                        <span aria-hidden className={`size-2 rounded-full ${active ? "bg-white" : "bg-ok"}`} />
+                        <span className="sr-only">(check-in open)</span>
+                      </>
+                    )}
+                  </Link>
+                );
+              })}
+            </nav>
+          </>
         )}
 
         <form className="mb-4 flex flex-wrap gap-2" role="search">
