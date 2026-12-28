@@ -1,15 +1,3 @@
--- DropIndex
-DROP INDEX "user_anonymizedAt_idx";
-
--- DropIndex
-DROP INDEX "user_role_idx";
-
--- DropIndex
-DROP INDEX "user_suspendedAt_idx";
-
--- AlterTable
-ALTER TABLE "OrganizerProfile" ALTER COLUMN "verifiedAt" SET DATA TYPE TIMESTAMP(3);
-
 -- CreateTable
 CREATE TABLE "registration_day" (
     "id" TEXT NOT NULL,

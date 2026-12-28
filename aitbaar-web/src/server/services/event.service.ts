@@ -218,7 +218,10 @@ export async function getEvent(actor: Actor, eventId: string) {
       days: {
         orderBy: { dayNumber: "asc" },
         // Days with check-ins or certificates are locked: they cannot be removed from the schedule.
-        include: { _count: { select: { attendances: true, certificates: true } } },
+        include: { 
+          _count: { select: { attendances: true, certificates: true } },
+          certificateTemplate: { select: { templateId: true } },
+        },
       },
       certificateTemplate: { select: { id: true, name: true } },
       completionTemplate: { select: { id: true, name: true } },
@@ -304,6 +307,7 @@ export async function updateCertificateSettings(
   settings: {
     day?: DayCertificateSettings;
     completion?: CompletionCertificateSettings;
+    dayTemplates?: Record<string, string | null>;
     /** @deprecated original shape, same as `day`. */
     enabled?: boolean;
     templateId?: string | null;
@@ -313,16 +317,28 @@ export async function updateCertificateSettings(
   const day: DayCertificateSettings | undefined =
     settings.day ?? (settings.enabled !== undefined ? { enabled: settings.enabled, templateId: settings.templateId ?? null } : undefined);
   const completion = settings.completion;
-  if (!day && !completion) throw new AppError("INVALID_INPUT", "Nothing to change.");
+  const dayTemplates = settings.dayTemplates;
+  
+  if (!day && !completion && !dayTemplates) throw new AppError("INVALID_INPUT", "Nothing to change.");
 
   const totalDays = await db.eventDay.count({ where: { eventId } });
 
   if (day) {
     await assertUsableTemplate(actor, day.templateId);
-    if (day.enabled && !day.templateId) {
+    if (day.enabled && !day.templateId && !dayTemplates) {
       throw new AppError("INVALID_INPUT", "Select a certificate template before turning on day certificates.");
     }
   }
+  
+  // Validate per-day templates
+  if (dayTemplates) {
+    for (const templateId of Object.values(dayTemplates)) {
+      if (templateId) {
+        await assertUsableTemplate(actor, templateId);
+      }
+    }
+  }
+  
   if (completion) {
     await assertUsableTemplate(actor, completion.templateId);
     const wantsCompletion = completion.enabled || completion.templateId || completion.minDays != null;
@@ -350,6 +366,24 @@ export async function updateCertificateSettings(
           : {}),
       },
     });
+    
+    // Handle per-day certificate templates
+    if (dayTemplates) {
+      for (const [dayId, templateId] of Object.entries(dayTemplates)) {
+        if (templateId) {
+          // Upsert: create or update the DayCertificateTemplate
+          await tx.dayCertificateTemplate.upsert({
+            where: { dayId },
+            create: { dayId, templateId },
+            update: { templateId },
+          });
+        } else {
+          // Remove the day-specific template if templateId is null
+          await tx.dayCertificateTemplate.deleteMany({ where: { dayId } });
+        }
+      }
+    }
+    
     await writeAudit(
       {
         userId: actor.id,
@@ -361,6 +395,7 @@ export async function updateCertificateSettings(
           ...(completion
             ? { completionEnabled: completion.enabled, completionTemplateId: completion.templateId, completionMinDays: completion.minDays }
             : {}),
+          ...(dayTemplates ? { dayTemplates: Object.keys(dayTemplates).length } : {}),
         },
       },
       tx,

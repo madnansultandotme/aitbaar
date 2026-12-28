@@ -16,6 +16,14 @@ export default async function EventCertificatePage({ params }: { params: Promise
   const multi = completionOffered(totalDays);
   const used = [event.certificateTemplate, event.completionTemplate].filter((t): t is { id: string; name: string } => Boolean(t));
 
+  // Fetch day-specific certificate templates
+  const days = event.days.map((d) => ({
+    id: d.id,
+    dayNumber: d.dayNumber,
+    label: d.label,
+    templateId: d.certificateTemplate?.templateId ?? null,
+  }));
+
   return (
     <div className="space-y-8">
       {multi ? (
@@ -54,6 +62,7 @@ export default async function EventCertificatePage({ params }: { params: Promise
             day={{ enabled: event.certificateEnabled, templateId: event.certificateTemplateId }}
             completion={{ enabled: event.completionEnabled, templateId: event.completionTemplateId, minDays: event.completionMinDays }}
             templates={templates.map((t) => ({ id: t.id, name: t.name }))}
+            days={days}
           />
         )}
       </Card>

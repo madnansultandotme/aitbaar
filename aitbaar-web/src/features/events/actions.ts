@@ -131,8 +131,25 @@ export async function certificateSettingsAction(
   return formAction(async () => {
     const actor = await requireHost();
     const hasCompletion = str(fd, "hasCompletion") === "1";
+    const usePerDayTemplates = str(fd, "usePerDayTemplates") === "1";
+
+    // Collect per-day templates if enabled
+    const dayTemplates: Record<string, string | null> = {};
+    if (usePerDayTemplates) {
+      for (const [key, value] of fd.entries()) {
+        if (key.startsWith("dayTemplate_")) {
+          const dayId = key.replace("dayTemplate_", "");
+          dayTemplates[dayId] = (value as string) || null;
+        }
+      }
+    }
+
     await updateCertificateSettings(actor, eventId, {
-      day: { enabled: fd.get("dayEnabled") === "on", templateId: str(fd, "dayTemplateId") || null },
+      day: { 
+        enabled: fd.get("dayEnabled") === "on", 
+        templateId: !usePerDayTemplates ? (str(fd, "dayTemplateId") || null) : null,
+      },
+      dayTemplates: usePerDayTemplates ? dayTemplates : undefined,
       ...(hasCompletion
         ? {
             completion: {

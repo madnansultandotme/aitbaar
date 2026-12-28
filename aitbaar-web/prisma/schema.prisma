@@ -348,11 +348,12 @@ model EventDay {
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
 
-  event          Event              @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  attendances    Attendance[]
-  certificates   Certificate[]
-  sessions       EventSession[]
-  registrations  RegistrationDay[]
+  event               Event                   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  attendances         Attendance[]
+  certificates        Certificate[]
+  sessions            EventSession[]
+  registrations       RegistrationDay[]
+  certificateTemplate DayCertificateTemplate?
 
   @@unique([eventId, dayNumber])
   @@index([eventId])
@@ -530,12 +531,14 @@ model CertificateTemplate {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  createdBy        User          @relation(fields: [createdById], references: [id], onDelete: Restrict)
-  /// Events using this template for their per-day certificates.
-  events           Event[]       @relation("DayCertificateTemplate")
+  createdBy        User                     @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  /// Events using this template for their per-day certificates (legacy: one template for all days).
+  events           Event[]                  @relation("DayCertificateTemplate")
   /// Events using this template for their completion certificate.
-  completionEvents Event[]       @relation("CompletionCertificateTemplate")
+  completionEvents Event[]                  @relation("CompletionCertificateTemplate")
   certificates     Certificate[]
+  /// Day-specific certificate templates (new: one template per day).
+  dayCertificates  DayCertificateTemplate[]
 
   @@index([createdById])
 }
@@ -670,6 +673,21 @@ model EventFAQ {
   event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
 
   @@index([eventId])
+}
+
+/// Day-specific certificate templates. Each day can have its own template.
+model DayCertificateTemplate {
+  id         String   @id @default(cuid())
+  dayId      String   @unique
+  templateId String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  day      EventDay            @relation(fields: [dayId], references: [id], onDelete: Cascade)
+  template CertificateTemplate @relation(fields: [templateId], references: [id], onDelete: Restrict)
+
+  @@index([dayId])
+  @@index([templateId])
 }
 
 // ───────────── Infrastructure ─────────────
