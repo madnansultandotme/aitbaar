@@ -113,13 +113,21 @@ export async function checkCertificateEligibility(input: {
     });
     if (!attendance || attendance.status !== "PRESENT") return { eligible: false, reason: "NOT_ATTENDED" };
     if (!event.certificateEnabled) return { eligible: false, reason: "CERTIFICATES_DISABLED" };
-    if (!event.certificateTemplateId) return { eligible: false, reason: "NO_TEMPLATE" };
+    
+    // Check for day-specific template first, then fall back to event-level template
+    const dayTemplate = await db.dayCertificateTemplate.findUnique({
+      where: { dayId: day.id },
+      select: { templateId: true },
+    });
+    const templateId = dayTemplate?.templateId ?? event.certificateTemplateId;
+    
+    if (!templateId) return { eligible: false, reason: "NO_TEMPLATE" };
     return {
       eligible: true,
       participantId: input.participantId,
       eventId: input.eventId,
       kind,
-      templateId: event.certificateTemplateId,
+      templateId,
       day,
       progress: null,
     };
@@ -216,14 +224,20 @@ export async function getEligibleEvents(participantId: string, now: Date = new D
     },
   });
   const eventIds = registrations.map((r) => r.eventId);
-  const [attendances, certificates] = await Promise.all([
+  const dayIds = registrations.flatMap((r) => r.event.days.map((d) => d.id));
+  const [attendances, certificates, dayCertificateTemplates] = await Promise.all([
     db.attendance.findMany({ where: { participantId, eventId: { in: eventIds }, status: "PRESENT" }, select: { dayId: true } }),
     db.certificate.findMany({
       where: { participantId, eventId: { in: eventIds } },
       select: { eventId: true, dayId: true, certificateId: true, status: true, certificateType: true },
     }),
+    db.dayCertificateTemplate.findMany({
+      where: { dayId: { in: dayIds } },
+      select: { dayId: true, templateId: true },
+    }),
   ]);
   const attendedDays = new Set(attendances.map((a) => a.dayId));
+  const dayTemplateMap = new Map(dayCertificateTemplates.map((dct) => [dct.dayId, dct.templateId]));
   const today = dayStartUtc(now);
 
   const events = registrations.map((r) => {
@@ -232,9 +246,11 @@ export async function getEligibleEvents(participantId: string, now: Date = new D
     const days: PortalDay[] = e.days.map((d) => {
       const cert = certificates.find((c) => c.certificateType === "PARTICIPATION" && c.dayId === d.id);
       const attended = attendedDays.has(d.id);
+      const dayTemplate = dayTemplateMap.get(d.id);
+      const hasTemplate = e.certificateTemplateId || dayTemplate;
       let state: DayCertificateState;
       if (cert) state = cert.status === "REVOKED" ? "REVOKED" : "GENERATED";
-      else if (attended) state = e.certificateEnabled && e.certificateTemplateId && !ownerSuspended ? "AVAILABLE" : "NOT_AVAILABLE";
+      else if (attended) state = e.certificateEnabled && hasTemplate && !ownerSuspended ? "AVAILABLE" : "NOT_AVAILABLE";
       else if (d.attendanceStatus === "OPEN") state = "CHECKIN_OPEN";
       else if (dayStartUtc(d.date) > today) state = "UPCOMING";
       else state = "ABSENT";
