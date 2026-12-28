@@ -90,50 +90,58 @@ export function GuestDetailButton({ eventId, guest }: { eventId: string; guest: 
             {guest.ticketName && <Badge>{guest.ticketName}</Badge>}
             <Badge>{guest.source === "FORM" ? "Registration form" : "CSV import"}</Badge>
           </div>
-          <dl className="grid grid-cols-[8rem_1fr] gap-x-3 gap-y-1.5">
-            <dt className="text-muted">Email</dt>
-            <dd className="break-all">{guest.email}</dd>
+          <dl className="space-y-3">
+            <div>
+              <dt className="text-xs font-medium text-muted uppercase tracking-wider">Email</dt>
+              <dd className="mt-1 break-all text-ink">{guest.email}</dd>
+            </div>
             {guest.phone && (
-              <>
-                <dt className="text-muted">Phone</dt>
-                <dd>{guest.phone}</dd>
-              </>
+              <div>
+                <dt className="text-xs font-medium text-muted uppercase tracking-wider">Phone</dt>
+                <dd className="mt-1 text-ink">{guest.phone}</dd>
+              </div>
             )}
             {guest.organization && (
-              <>
-                <dt className="text-muted">Organization</dt>
-                <dd>{guest.organization}</dd>
-              </>
+              <div>
+                <dt className="text-xs font-medium text-muted uppercase tracking-wider">Organization</dt>
+                <dd className="mt-1 text-ink">{guest.organization}</dd>
+              </div>
             )}
             {guest.role && (
-              <>
-                <dt className="text-muted">Role</dt>
-                <dd>{guest.role}</dd>
-              </>
+              <div>
+                <dt className="text-xs font-medium text-muted uppercase tracking-wider">Role</dt>
+                <dd className="mt-1 text-ink">{guest.role}</dd>
+              </div>
             )}
-            <dt className="text-muted">Registration ID</dt>
-            <dd className="font-mono text-xs">{guest.registrationId}</dd>
-            <dt className="text-muted">Registered</dt>
-            <dd>
-              <LocalDateTime value={guest.createdAt} />
-            </dd>
-            <dt className="text-muted">Attendance</dt>
-            <dd>{guest.totalDays > 1 ? `${guest.daysAttended} of ${guest.totalDays} days` : guest.daysAttended > 0 ? "Present" : "Not checked in"}</dd>
+            <div>
+              <dt className="text-xs font-medium text-muted uppercase tracking-wider">Registration ID</dt>
+              <dd className="mt-1 font-mono text-xs text-ink">{guest.registrationId}</dd>
+            </div>
+            <div>
+              <dt className="text-xs font-medium text-muted uppercase tracking-wider">Registered</dt>
+              <dd className="mt-1 text-ink">
+                <LocalDateTime value={guest.createdAt} />
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs font-medium text-muted uppercase tracking-wider">Attendance</dt>
+              <dd className="mt-1 text-ink">{guest.totalDays > 1 ? `${guest.daysAttended} of ${guest.totalDays} days` : guest.daysAttended > 0 ? "Present" : "Not checked in"}</dd>
+            </div>
           </dl>
 
-          <section aria-label="Answers">
-            <h3 className="mb-2 font-semibold">Answers</h3>
+          <section aria-label="Answers" className="border-t border-line pt-4">
+            <h3 className="mb-3 text-sm font-semibold">Answers</h3>
             {answers.length === 0 ? (
-              <p className="text-muted">No answers.</p>
+              <p className="text-sm text-muted">No answers.</p>
             ) : (
-              <dl className="space-y-2">
+              <dl className="space-y-3">
                 {answers.map((a) => (
                   <div key={a.questionId}>
-                    <dt className="text-muted">
+                    <dt className="text-xs font-medium text-muted uppercase tracking-wider">
                       {a.label}
-                      {!liveQuestions.has(a.questionId) && <span className="ml-1 text-xs">(question deleted)</span>}
+                      {!liveQuestions.has(a.questionId) && <span className="ml-1 text-xs normal-case">(deleted question)</span>}
                     </dt>
-                    <dd className="break-words whitespace-pre-line">
+                    <dd className="mt-1 break-words whitespace-pre-line text-ink">
                       {typeof a.value === "string" && /^https?:\/\//.test(a.value) ? (
                         <a href={a.value} target="_blank" rel="noreferrer noopener nofollow" className="text-brand underline">
                           {a.value}

@@ -70,7 +70,7 @@ export default async function ParticipantsPage({ params, searchParams }: { param
 
   return (
     <>
-      <nav aria-label="Guest status" className="mb-4 flex flex-wrap gap-2">
+      <nav aria-label="Guest status" className="mb-6 flex flex-wrap gap-2">
         {GUEST_TABS.filter((t) => t !== "all").map((t) => {
           const active = t === tab;
           const count = counts[t as Exclude<GuestTab, "all">];
@@ -81,11 +81,18 @@ export default async function ParticipantsPage({ params, searchParams }: { param
               key={t}
               href={query({ tab: t, page: undefined })}
               aria-current={active ? "page" : undefined}
-              className={`inline-flex min-h-9 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors ${
-                active ? "border-brand bg-brand text-white" : "border-line bg-white text-ink hover:border-brand hover:bg-brand-soft"
+              className={`group inline-flex min-h-10 items-center gap-2 rounded-full border px-5 text-sm font-medium transition-all duration-200 ${
+                active 
+                  ? "border-brand bg-brand text-white shadow-md shadow-brand/20 scale-105" 
+                  : "border-line bg-white text-ink hover:border-brand/50 hover:bg-brand-soft hover:scale-105 hover:shadow-sm active:scale-100"
               }`}
             >
-              {TAB_LABEL[t]} <span className={`tabular-nums ${active ? "text-white" : "text-muted"}`}>{count}</span>
+              {TAB_LABEL[t]} 
+              <span className={`flex items-center justify-center min-w-[24px] h-6 rounded-full px-2 tabular-nums text-xs font-semibold transition-colors ${
+                active ? "bg-white/20 text-white" : "bg-surface text-muted group-hover:bg-brand/10 group-hover:text-brand"
+              }`}>
+                {count}
+              </span>
             </Link>
           );
         })}
@@ -99,40 +106,61 @@ export default async function ParticipantsPage({ params, searchParams }: { param
         </div>
       )}
 
-      <div className="aitbaar-card-shadow mb-6 flex flex-wrap items-end justify-between gap-3 rounded-xl border border-line bg-white p-3.5">
-        <form className="flex flex-1 flex-wrap gap-2" role="search">
+      <div className="aitbaar-card-shadow mb-6 overflow-hidden rounded-xl border border-line bg-white">
+        <form className="flex flex-wrap items-end gap-3 p-4" role="search">
           <input type="hidden" name="tab" value={tab} />
-          <Input name="q" defaultValue={sp.q} placeholder="Name, email, email domain, organization" aria-label="Search guests" className="min-w-56 flex-1" />
+          <div className="flex-1 min-w-[280px]">
+            <label htmlFor="search-input" className="mb-1.5 block text-xs font-medium text-muted">Search</label>
+            <Input 
+              id="search-input"
+              name="q" 
+              defaultValue={sp.q} 
+              placeholder="Name, email, domain, organization..." 
+              aria-label="Search guests" 
+              className="w-full"
+            />
+          </div>
           {multipleTickets && (
-            <Select name="ticket" defaultValue={ticket ?? ""} aria-label="Filter by ticket" className="w-44">
-              <option value="">All tickets</option>
-              {tickets.map((t) => (
-                <option key={t.id} value={t.id}>{t.name}</option>
-              ))}
-            </Select>
+            <div className="w-48">
+              <label htmlFor="ticket-filter" className="mb-1.5 block text-xs font-medium text-muted">Ticket</label>
+              <Select id="ticket-filter" name="ticket" defaultValue={ticket ?? ""} aria-label="Filter by ticket">
+                <option value="">All tickets</option>
+                {tickets.map((t) => (
+                  <option key={t.id} value={t.id}>{t.name}</option>
+                ))}
+              </Select>
+            </div>
           )}
           {(tab === "going" || tab === "all") && (
-            <Select name="filter" defaultValue={filter} aria-label="Filter by attendance" className={multi ? "w-56" : "w-36"}>
-              <option value="all">Any attendance</option>
-              <option value="present">{multi ? "Attended at least one day" : "Present"}</option>
-              <option value="absent">{multi ? "Attended no day" : "Absent"}</option>
-              {multi && <option value="complete">Attended every day</option>}
-              {multi && <option value="partial">Attended some days</option>}
-            </Select>
+            <div className={multi ? "w-60" : "w-44"}>
+              <label htmlFor="attendance-filter" className="mb-1.5 block text-xs font-medium text-muted">Attendance</label>
+              <Select id="attendance-filter" name="filter" defaultValue={filter} aria-label="Filter by attendance">
+                <option value="all">Any attendance</option>
+                <option value="present">{multi ? "Attended at least one day" : "Present"}</option>
+                <option value="absent">{multi ? "Attended no day" : "Absent"}</option>
+                {multi && <option value="complete">Attended every day</option>}
+                {multi && <option value="partial">Attended some days</option>}
+              </Select>
+            </div>
           )}
-          <Select name="sort" defaultValue={sort} aria-label="Sort by" className="w-52">
-            {GUEST_SORTS.map((s) => (
-              <option key={s} value={s}>{SORT_LABEL[s]}</option>
-            ))}
-          </Select>
-          <Button type="submit" variant="secondary">Apply</Button>
+          <div className="w-52">
+            <label htmlFor="sort-select" className="mb-1.5 block text-xs font-medium text-muted">Sort by</label>
+            <Select id="sort-select" name="sort" defaultValue={sort} aria-label="Sort by">
+              {GUEST_SORTS.map((s) => (
+                <option key={s} value={s}>{SORT_LABEL[s]}</option>
+              ))}
+            </Select>
+          </div>
+          <div className="flex gap-2">
+            <Button type="submit" variant="secondary" className="shadow-sm">Apply filters</Button>
+          </div>
         </form>
-        <div className="flex flex-wrap gap-2">
-          <ButtonLink variant="secondary" href={`/api/events/${eventId}/participants/export`} prefetch={false}>
-            <Download className="size-4" aria-hidden /> Download all
+        <div className="flex flex-wrap gap-2 border-t border-line/50 bg-surface/30 px-4 py-3">
+          <ButtonLink variant="secondary" href={`/api/events/${eventId}/participants/export`} prefetch={false} className="shadow-sm">
+            <Download className="size-4" aria-hidden /> Export all
           </ButtonLink>
-          <ButtonLink variant="secondary" href={`/api/events/${eventId}/participants/export?${exportParams.toString()}`} prefetch={false}>
-            <Download className="size-4" aria-hidden /> Download filtered
+          <ButtonLink variant="secondary" href={`/api/events/${eventId}/participants/export?${exportParams.toString()}`} prefetch={false} className="shadow-sm">
+            <Download className="size-4" aria-hidden /> Export filtered
           </ButtonLink>
         </div>
       </div>

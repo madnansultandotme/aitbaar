@@ -1,18 +1,16 @@
 import { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
-import { headers } from "next/headers";
-import { auth } from "@/lib/auth/auth";
+import { requirePageEventAccess } from "@/lib/auth/authorization";
 import { db } from "@/lib/db/client";
 import { SpeakersManager } from "@/features/organizer/speakers/speakers-manager";
 
 interface PageProps {
-  params: Promise<{ slug: string }>;
+  params: Promise<{ eventId: string }>;
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { slug } = await params;
+  const { eventId } = await params;
   const event = await db.event.findUnique({
-    where: { slug },
+    where: { id: eventId },
     select: { name: true },
   });
 
@@ -22,30 +20,17 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 export default async function SpeakersPage({ params }: PageProps) {
-  const { slug } = await params;
-  const session = await auth.api.getSession({ headers: await headers() });
+  const { eventId } = await params;
+  const user = await requirePageEventAccess(eventId);
 
-  if (!session) {
-    redirect("/login");
-  }
-
-  const event = await db.event.findUnique({
-    where: { slug },
+  const event = await db.event.findUniqueOrThrow({
+    where: { id: eventId },
     include: {
       speakers: {
         orderBy: { position: "asc" },
       },
     },
   });
-
-  if (!event) {
-    notFound();
-  }
-
-  // Only event creator or admin can manage speakers
-  if (event.createdById !== session.user.id && session.user.role !== "ADMIN") {
-    notFound();
-  }
 
   return <SpeakersManager event={event} speakers={event.speakers} />;
 }

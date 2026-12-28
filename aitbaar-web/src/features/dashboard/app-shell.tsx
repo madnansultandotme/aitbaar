@@ -15,7 +15,7 @@ function AreaSwitch({ user, area }: { user: AuthUser; area: DashboardArea }) {
   if (options.length === 0) return null;
   return (
     <nav aria-label="Area" className="px-3 pb-3 md:pt-4 md:pb-0">
-      <div className="grid grid-cols-2 gap-1 rounded-full border border-line bg-surface p-1">
+      <div className="grid grid-cols-2 gap-1 rounded-full border border-line bg-surface p-1 shadow-sm">
         {options.map((o) => (
           <Link
             key={o.href}
@@ -23,8 +23,10 @@ function AreaSwitch({ user, area }: { user: AuthUser; area: DashboardArea }) {
             prefetch={true}
             aria-current={o.active ? "page" : undefined}
             className={cx(
-              "flex min-h-9 items-center justify-center rounded-full px-3 text-sm font-semibold transition-colors",
-              o.active ? "bg-white text-brand shadow-sm" : "text-muted hover:text-ink",
+              "flex min-h-9 items-center justify-center rounded-full px-3 text-sm font-semibold transition-all duration-200",
+              o.active 
+                ? "bg-white text-brand shadow-md scale-105" 
+                : "text-muted hover:text-ink hover:bg-white/50 hover:scale-105 active:scale-100",
             )}
           >
             {o.label}
@@ -80,9 +82,11 @@ export function AppShell({
           ))}
         </div>
         <div className="hidden border-t border-line/80 p-4 text-sm md:mt-auto md:block">
-          <div className="mb-3 rounded-xl border border-line/80 bg-surface p-3">
+          <div className="group mb-3 rounded-xl border border-line/80 bg-surface p-3 transition-all duration-200 hover:border-brand/30 hover:shadow-sm">
             <div className="flex items-center gap-2.5">
-              <Avatar name={user.name} image={user.image} />
+              <div className="shrink-0 transition-transform duration-200 group-hover:scale-105">
+                <Avatar name={user.name} image={user.image} />
+              </div>
               <div className="min-w-0">
                 <p className="truncate font-semibold text-ink">{user.name}</p>
                 <p className="truncate text-xs text-muted">{user.email}</p>
@@ -95,17 +99,25 @@ export function AppShell({
           <Link
             href={settingsHref}
             prefetch={false}
-            className="mb-1 flex min-h-9 items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-muted transition-colors hover:bg-surface hover:text-ink"
+            className="group mb-1 flex min-h-9 items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-muted transition-all duration-200 hover:bg-surface hover:text-ink hover:pl-3"
           >
-            <Settings className="size-4" aria-hidden /> Account settings
+            <Settings className="size-4 transition-transform duration-200 group-hover:rotate-90" aria-hidden /> 
+            <span className="relative">
+              Account settings
+              <span className="absolute bottom-0 left-0 h-[1px] w-0 bg-brand transition-all duration-300 group-hover:w-full" />
+            </span>
           </Link>
           {links.map((l) => (
             <Link
               key={l.href}
               href={l.href}
-              className="mb-1 flex min-h-9 items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-muted transition-colors hover:bg-surface hover:text-ink"
+              className="group mb-1 flex min-h-9 items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-muted transition-all duration-200 hover:bg-surface hover:text-ink hover:pl-3"
             >
-              <ExternalLink className="size-4" aria-hidden /> {l.label}
+              <ExternalLink className="size-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden /> 
+              <span className="relative">
+                {l.label}
+                <span className="absolute bottom-0 left-0 h-[1px] w-0 bg-brand transition-all duration-300 group-hover:w-full" />
+              </span>
             </Link>
           ))}
           <SignOutButton />

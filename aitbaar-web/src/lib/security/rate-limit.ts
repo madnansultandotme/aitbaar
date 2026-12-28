@@ -17,6 +17,7 @@ export const RATE_LIMITS = {
   otpRequestEmail: { name: "otp-request-email", limit: 5, windowSeconds: 900 },
   otpVerify: { name: "otp-verify", limit: 10, windowSeconds: 900 },
   certificateGenerate: { name: "certificate-generate", limit: 10, windowSeconds: 600 },
+  certificateAccess: { name: "certificate-access", limit: 20, windowSeconds: 60 },
   verify: { name: "verify", limit: 60, windowSeconds: 60 },
   /** Failed staff sign-ins per email, whatever the source IP. Counted only on failure. */
   loginFailures: { name: "login-failures", limit: 10, windowSeconds: 900 },

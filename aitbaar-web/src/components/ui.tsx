@@ -55,10 +55,19 @@ export function Textarea({ className, ...props }: ComponentProps<"textarea">) {
 
 export function Select({ className, ...props }: ComponentProps<"select">) {
   return (
-    <div className="relative">
-      <select className={cx(inputClass, "appearance-none pr-9", className)} {...props} />
+    <div className="group relative">
+      <select 
+        className={cx(
+          inputClass, 
+          "appearance-none pr-10 cursor-pointer transition-all duration-200",
+          "group-hover:border-brand/50 group-hover:shadow-sm",
+          "focus:shadow-md focus:scale-[1.01]",
+          className
+        )} 
+        {...props} 
+      />
       <ChevronDown
-        className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted"
+        className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted transition-transform duration-200 group-hover:text-brand group-focus-within:rotate-180"
         aria-hidden
       />
     </div>

@@ -44,14 +44,25 @@ export function DashboardNav({ items }: { items: DashboardNavItem[] }) {
             href={item.href}
             aria-current={active ? "page" : undefined}
             className={cx(
-              "flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium whitespace-nowrap transition-all",
+              "group relative flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium whitespace-nowrap transition-all duration-200 ease-out",
               active
-                ? "bg-brand text-white shadow-sm shadow-brand/20"
-                : "text-muted hover:bg-surface hover:text-ink",
+                ? "bg-brand text-white shadow-sm shadow-brand/20 scale-[1.02]"
+                : "text-muted hover:bg-surface hover:text-ink hover:scale-[1.02] hover:shadow-sm active:scale-100",
             )}
           >
-            <Icon className={cx("size-4 shrink-0", active ? "text-white" : "text-muted")} aria-hidden />
-            {item.label}
+            <Icon 
+              className={cx(
+                "size-4 shrink-0 transition-transform duration-200 ease-out",
+                active ? "text-white" : "text-muted group-hover:scale-110 group-hover:text-brand"
+              )} 
+              aria-hidden 
+            />
+            <span className="relative">
+              {item.label}
+              {!active && (
+                <span className="absolute bottom-0 left-0 h-[2px] w-0 bg-brand transition-all duration-300 ease-out group-hover:w-full" />
+              )}
+            </span>
           </Link>
         );
       })}

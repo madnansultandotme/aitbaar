@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import { connection } from "next/server";
+import { Toaster } from "sonner";
 import "./globals.css";
 import { LoadingScreen } from "@/components/loading-screen";
 import { PageMascot } from "@/components/page-mascot-wrapper";
@@ -37,6 +38,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en" className={`${inter.variable} h-full`}>
       <body className="min-h-full flex flex-col">
+        <Toaster position="top-right" expand={false} richColors closeButton />
         <LoadingScreen />
         <PageMascot />
         <a

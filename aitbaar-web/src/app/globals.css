@@ -101,6 +101,70 @@ table tbody tr:hover {
   animation: aitbaar-pulse 2s ease-in-out infinite;
 }
 
+/* Enhanced dropdown styling */
+select {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-brand) var(--color-surface);
+}
+
+select::-webkit-scrollbar {
+  width: 8px;
+}
+
+select::-webkit-scrollbar-track {
+  background: var(--color-surface);
+  border-radius: 4px;
+}
+
+select::-webkit-scrollbar-thumb {
+  background: var(--color-brand);
+  border-radius: 4px;
+}
+
+select::-webkit-scrollbar-thumb:hover {
+  background: var(--color-brand-hover);
+}
+
+select option {
+  padding: 8px 12px;
+  background: white;
+  color: var(--color-ink);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  transition: background-color 150ms ease;
+}
+
+select option:hover,
+select option:focus,
+select option:checked {
+  background: var(--color-brand-soft);
+  color: var(--color-brand);
+  font-weight: 500;
+}
+
+select option:disabled {
+  color: var(--color-muted);
+  background: var(--color-surface);
+  cursor: not-allowed;
+}
+
+/* Smooth focus animation for select */
+select:focus-within {
+  animation: select-focus 0.3s ease-out;
+}
+
+@keyframes select-focus {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.02);
+  }
+  100% {
+    transform: scale(1.01);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

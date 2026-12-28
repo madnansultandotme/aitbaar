@@ -33,40 +33,48 @@ const DAY_BADGE: Partial<Record<DayCertificateState, { tone: "ok" | "neutral" | 
 export function EventCertificateCard({ item, detailed = false }: { item: Item; detailed?: boolean }) {
   const dateText = item.multiDay ? scheduleRangeText(item.startDate, item.endDate) : formatDate(item.startDate);
   return (
-    <Card className="p-4 sm:p-5">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h2 className="text-lg font-semibold">
-            {detailed ? item.eventName : <Link href={`/certificates/${item.eventId}`} className="hover:underline">{item.eventName}</Link>}
-          </h2>
-          <p className="text-sm text-muted">
-            {dateText}
-            {item.multiDay ? ` · ${item.totalDays} days` : ""}
-            {item.ticketName ? ` · ${item.ticketName}` : ""}
-          </p>
+    <Card className="overflow-hidden p-0">
+      <div className="bg-gradient-to-br from-brand/5 to-transparent p-4 sm:p-5">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 className="text-lg font-semibold text-ink">
+              {detailed ? item.eventName : <Link href={`/certificates/${item.eventId}`} className="hover:text-brand transition-colors">{item.eventName}</Link>}
+            </h2>
+            <p className="mt-1 text-sm text-muted">
+              {dateText}
+              {item.multiDay ? ` · ${item.totalDays} days` : ""}
+            </p>
+            {item.ticketName && (
+              <p className="mt-1 text-xs text-muted">
+                Ticket: {item.ticketName}
+              </p>
+            )}
+          </div>
+          {item.registrationStatus === "PENDING" && <Badge tone="warn">Pending approval</Badge>}
+          {item.registrationStatus === "WAITLIST" && <Badge tone="brand">Waitlist</Badge>}
         </div>
-        {item.registrationStatus === "PENDING" && <Badge tone="warn">Pending approval</Badge>}
-        {item.registrationStatus === "WAITLIST" && <Badge tone="brand">Waitlist</Badge>}
       </div>
 
-      {item.registrationStatus === "GOING" ? (
-        <div className="mt-4">{item.multiDay ? <MultiDay item={item} /> : <SingleDay item={item} />}</div>
-      ) : (
-        <p className="mt-4 text-sm text-muted">
-          {item.registrationStatus === "PENDING"
-            ? "The organizer is reviewing your registration. You can check in and get certificates once you are approved."
-            : "The event is full. The organizer may approve you if a place opens up."}
-        </p>
-      )}
-
-      {item.canCancel && (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
-          <p className="text-xs text-muted">
-            Registration ID <span className="font-mono">{item.registrationId}</span>
+      <div className="p-4 sm:p-5">
+        {item.registrationStatus === "GOING" ? (
+          item.multiDay ? <MultiDay item={item} /> : <SingleDay item={item} />
+        ) : (
+          <p className="text-sm text-muted">
+            {item.registrationStatus === "PENDING"
+              ? "The organizer is reviewing your registration. You can check in and get certificates once you are approved."
+              : "The event is full. The organizer may approve you if a place opens up."}
           </p>
-          <CancelRegistrationButton eventId={item.eventId} eventName={item.eventName} />
-        </div>
-      )}
+        )}
+
+        {item.canCancel && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4">
+            <p className="text-xs text-muted">
+              Registration ID <span className="font-mono font-medium">{item.registrationId}</span>
+            </p>
+            <CancelRegistrationButton eventId={item.eventId} eventName={item.eventName} />
+          </div>
+        )}
+      </div>
     </Card>
   );
 }
