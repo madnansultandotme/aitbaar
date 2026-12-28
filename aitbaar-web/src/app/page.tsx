@@ -9,6 +9,24 @@ import { LocationHero } from "@/features/landing/location-hero";
 import { EventsGrid } from "@/features/landing/events-grid";
 import { EventsGridSkeleton } from "@/features/landing/events-grid-skeleton";
 
+function LocationHeroSkeleton() {
+  return (
+    <section className="border-b border-line bg-gradient-to-b from-brand/5 to-white">
+      <div className="mx-auto max-w-7xl px-4 py-12">
+        <div className="mb-8 text-center">
+          <div className="mx-auto h-12 w-96 animate-pulse rounded bg-line" />
+          <div className="mx-auto mt-3 h-6 w-[500px] animate-pulse rounded bg-line" />
+        </div>
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <div className="h-10 w-48 animate-pulse rounded-lg bg-line" />
+          <div className="h-10 w-32 animate-pulse rounded-lg bg-line" />
+          <div className="h-10 w-32 animate-pulse rounded-lg bg-line" />
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export const metadata = {
   title: "Discover Events Near You | Aitbaar",
   description:
@@ -72,7 +90,9 @@ export default async function LandingPage({ searchParams }: PageProps) {
 
       <main id="main-content" className="flex-1">
         {/* Location-aware hero */}
-        <LocationHero user={user} />
+        <Suspense fallback={<LocationHeroSkeleton />}>
+          <LocationHero user={user} />
+        </Suspense>
 
         {/* Events feed with SSR, suspense for streaming */}
         <section className="border-t border-line bg-surface py-12">
