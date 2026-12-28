@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { SessionWithSpeakers } from "@/lib/services/session.service";
 import { Button } from "@/components/ui";
 import { Edit2, Trash2, Clock, MapPin } from "lucide-react";
+import { toast } from "sonner";
 
 interface SessionCardProps {
   session: SessionWithSpeakers;
@@ -54,7 +55,7 @@ export function SessionCard({ session, onEdit, onDelete }: SessionCardProps) {
 
       onDelete(session.id, session.dayId);
     } catch (error) {
-      alert(error instanceof Error ? error.message : "Failed to delete session");
+      toast.error(error instanceof Error ? error.message : "Failed to delete session");
       setIsDeleting(false);
     }
   };

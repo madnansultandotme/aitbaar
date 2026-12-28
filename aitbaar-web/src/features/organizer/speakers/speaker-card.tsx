@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { Speaker } from "@/generated/prisma/client";
 import { Button } from "@/components/ui";
 import { Edit2, Trash2, Link as LinkIcon, Globe } from "lucide-react";
+import { toast } from "sonner";
 
 interface SpeakerCardProps {
   speaker: Speaker;
@@ -32,7 +33,7 @@ export function SpeakerCard({ speaker, onEdit, onDelete }: SpeakerCardProps) {
 
       onDelete(speaker.id);
     } catch (error) {
-      alert(error instanceof Error ? error.message : "Failed to delete speaker");
+      toast.error(error instanceof Error ? error.message : "Failed to delete speaker");
       setIsDeleting(false);
     }
   };

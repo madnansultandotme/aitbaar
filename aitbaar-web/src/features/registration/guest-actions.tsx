@@ -84,13 +84,13 @@ export function GuestDetailButton({ eventId, guest }: { eventId: string; guest: 
             <X className="size-4" aria-hidden />
           </Button>
         </div>
-        <div className="max-h-[75vh] space-y-5 overflow-y-auto px-5 py-5 text-sm">
+        <div className="max-h-[75vh] space-y-5 overflow-y-auto px-5 py-5 text-sm text-left">
           <div className="flex flex-wrap gap-2">
             <Badge tone={STATUS_TONE[guest.status]} dot>{statusText(guest.status, guest.notGoingReason)}</Badge>
             {guest.ticketName && <Badge>{guest.ticketName}</Badge>}
             <Badge>{guest.source === "FORM" ? "Registration form" : "CSV import"}</Badge>
           </div>
-          <dl className="space-y-3">
+          <dl className="space-y-3 text-left">
             <div>
               <dt className="text-xs font-medium text-muted uppercase tracking-wider">Email</dt>
               <dd className="mt-1 break-all text-ink">{guest.email}</dd>
@@ -134,7 +134,7 @@ export function GuestDetailButton({ eventId, guest }: { eventId: string; guest: 
             {answers.length === 0 ? (
               <p className="text-sm text-muted">No answers.</p>
             ) : (
-              <dl className="space-y-3">
+              <dl className="space-y-3 text-left">
                 {answers.map((a) => (
                   <div key={a.questionId}>
                     <dt className="text-xs font-medium text-muted uppercase tracking-wider">

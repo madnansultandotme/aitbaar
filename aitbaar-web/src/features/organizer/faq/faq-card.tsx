@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { EventFAQ } from "@/generated/prisma/client";
 import { Button } from "@/components/ui";
 import { Edit2, Trash2, ChevronDown } from "lucide-react";
+import { toast } from "sonner";
 
 interface FAQCardProps {
   faq: EventFAQ;
@@ -34,7 +35,7 @@ export function FAQCard({ faq, index, onEdit, onDelete }: FAQCardProps) {
 
       onDelete(faq.id);
     } catch (error) {
-      alert(error instanceof Error ? error.message : "Failed to delete FAQ");
+      toast.error(error instanceof Error ? error.message : "Failed to delete FAQ");
       setIsDeleting(false);
     }
   };

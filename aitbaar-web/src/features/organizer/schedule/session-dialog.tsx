@@ -5,6 +5,7 @@ import type { Speaker } from "@/generated/prisma/client";
 import type { SessionWithSpeakers } from "@/lib/services/session.service";
 import { Button, Input, Textarea } from "@/components/ui";
 import { X } from "lucide-react";
+import { toast } from "sonner";
 
 interface SessionDialogProps {
   eventId: string;
@@ -154,7 +155,7 @@ export function SessionDialog({
 
       onSaved(savedSession);
     } catch (error) {
-      alert(error instanceof Error ? error.message : "An error occurred");
+      toast.error(error instanceof Error ? error.message : "An error occurred");
       setIsSubmitting(false);
     }
   };

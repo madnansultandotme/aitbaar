@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import type { EventFAQ } from "@/generated/prisma/client";
 import { Button, Input, Textarea } from "@/components/ui";
 import { X } from "lucide-react";
+import { toast } from "sonner";
 
 interface FAQDialogProps {
   eventId: string;
@@ -102,7 +103,7 @@ export function FAQDialog({
 
       onSaved(savedFaq);
     } catch (error) {
-      alert(error instanceof Error ? error.message : "An error occurred");
+      toast.error(error instanceof Error ? error.message : "An error occurred");
       setIsSubmitting(false);
     }
   };

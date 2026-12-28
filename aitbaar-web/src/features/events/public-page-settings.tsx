@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { Event } from "@/generated/prisma/client";
 import { Button, Input } from "@/components/ui";
 import { X, Eye, EyeOff } from "lucide-react";
+import { toast } from "sonner";
 
 interface PublicPageSettingsProps {
   event: Event;
@@ -61,9 +62,9 @@ export function PublicPageSettings({ event, onUpdate }: PublicPageSettingsProps)
       });
       if (!res.ok) throw new Error("Failed to remove hero image");
       await onUpdate({ heroImage: null, heroImageKey: null });
-      alert("Hero image removed");
+      toast.success("Hero image removed");
     } catch (error) {
-      alert(error instanceof Error ? error.message : "Failed to remove hero image");
+      toast.error(error instanceof Error ? error.message : "Failed to remove hero image");
     }
     setIsSubmitting(false);
   };
@@ -77,9 +78,9 @@ export function PublicPageSettings({ event, onUpdate }: PublicPageSettingsProps)
       });
       if (!res.ok) throw new Error("Failed to remove logo");
       await onUpdate({ eventLogoUrl: null, eventLogoKey: null });
-      alert("Logo removed");
+      toast.success("Logo removed");
     } catch (error) {
-      alert(error instanceof Error ? error.message : "Failed to remove logo");
+      toast.error(error instanceof Error ? error.message : "Failed to remove logo");
     }
     setIsSubmitting(false);
   };
@@ -130,9 +131,9 @@ export function PublicPageSettings({ event, onUpdate }: PublicPageSettingsProps)
         expectedAttendees: formData.expectedAttendees ? parseInt(formData.expectedAttendees.toString()) : null,
       });
 
-      alert("Public page settings saved");
+      toast.success("Public page settings saved");
     } catch (error) {
-      alert(error instanceof Error ? error.message : "Failed to save settings");
+      toast.error(error instanceof Error ? error.message : "Failed to save settings");
     }
 
     setIsSubmitting(false);

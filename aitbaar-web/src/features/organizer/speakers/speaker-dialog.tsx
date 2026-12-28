@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import type { Speaker } from "@/generated/prisma/client";
 import { Button, Input, Textarea } from "@/components/ui";
 import { Upload, X } from "lucide-react";
+import { toast } from "sonner";
 
 interface SpeakerDialogProps {
   eventId: string;
@@ -169,7 +170,7 @@ export function SpeakerDialog({
 
       onSaved(savedSpeaker);
     } catch (error) {
-      alert(error instanceof Error ? error.message : "An error occurred");
+      toast.error(error instanceof Error ? error.message : "An error occurred");
       setIsSubmitting(false);
     }
   };
