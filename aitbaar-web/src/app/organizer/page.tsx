@@ -10,10 +10,10 @@ import {
   FileBadge2,
   Globe,
   ImageIcon,
+  ListChecks,
   Plus,
   QrCode,
   Radio,
-  Sparkles,
   Trophy,
   Upload,
 } from "lucide-react";
@@ -460,7 +460,7 @@ export default async function OrganizerDashboard() {
           <details open={completedSteps < 2} className="group rounded-xl border border-line bg-white">
             <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-4 px-5 py-3.5 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand">
               <div className="flex min-w-0 items-center gap-3">
-                <Sparkles className="size-4 shrink-0 text-brand" aria-hidden />
+                <ListChecks className="size-4 shrink-0 text-brand" aria-hidden />
                 <span id="start-heading" className="text-sm font-bold text-ink">
                   Setup guide
                 </span>
@@ -520,46 +520,47 @@ export default async function OrganizerDashboard() {
         </div>
 
         <Card className="p-5 sm:p-6">
-          <div className="flex flex-wrap items-start justify-between gap-6">
-            <div>
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
+            <div className="lg:max-w-xs">
               <p className="flex items-center gap-2 text-sm font-semibold text-ink">
                 <Trophy className="size-4 text-gold" aria-hidden /> Impact score
               </p>
-              <p className="mt-1 text-3xl font-bold tracking-tight tabular-nums text-ink">
+              <p className="mt-1 text-4xl font-bold tracking-tight tabular-nums text-ink">
                 {reputation?.metrics.score.toLocaleString() ?? "0"}
               </p>
-              <p className="mt-1 text-xs text-muted">
+              <p className="mt-1.5 text-xs leading-5 text-muted">
                 Earned from verified attendance at completed public events.
               </p>
+              <details className="group mt-3 text-xs">
+                <summary className="inline-flex cursor-pointer list-none items-center gap-1 font-semibold text-brand hover:underline">
+                  How points are calculated
+                  <ChevronDown className="size-3.5 transition-transform duration-150 group-open:rotate-180" aria-hidden />
+                </summary>
+                <p className="mt-1.5 leading-5 text-muted">
+                  2 pts per unique attendee (max 2,000), 5 pts per returning attendee (max 500), 5 pts per completed public event (max 50), plus up to 100 pts for verified attendance rate.
+                </p>
+              </details>
             </div>
 
             {scoreBreakdown && reputation && (
-              <dl className="grid grid-cols-2 gap-x-8 gap-y-2.5 text-sm sm:grid-cols-4">
-                <div>
-                  <dt className="text-xs text-muted">Unique reach</dt>
-                  <dd className="mt-0.5 font-semibold tabular-nums text-ink">
-                    {scoreBreakdown.participantsPts} <span className="text-xs font-normal text-muted">pts</span>
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-muted">Returning guests</dt>
-                  <dd className="mt-0.5 font-semibold tabular-nums text-ink">
-                    {scoreBreakdown.repeatPts} <span className="text-xs font-normal text-muted">pts</span>
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-muted">Completed events</dt>
-                  <dd className="mt-0.5 font-semibold tabular-nums text-ink">
-                    {scoreBreakdown.eventsPts} <span className="text-xs font-normal text-muted">pts</span>
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-muted">Attendance bonus</dt>
-                  <dd className="mt-0.5 font-semibold tabular-nums text-ink">
-                    {scoreBreakdown.qualityPts} <span className="text-xs font-normal text-muted">pts</span>
-                  </dd>
-                </div>
-              </dl>
+              <div className="flex-1 space-y-3">
+                {[
+                  { label: "Unique reach", pts: scoreBreakdown.participantsPts, max: 2000, detail: `${reputation.metrics.uniqueParticipants} unique attendee${reputation.metrics.uniqueParticipants === 1 ? "" : "s"}` },
+                  { label: "Returning guests", pts: scoreBreakdown.repeatPts, max: 500, detail: `${reputation.metrics.repeatParticipants} returned` },
+                  { label: "Completed events", pts: scoreBreakdown.eventsPts, max: 50, detail: `${reputation.metrics.qualifyingEvents} qualifying` },
+                  { label: "Attendance bonus", pts: scoreBreakdown.qualityPts, max: 100, detail: reputation.metrics.eligibleRegistrations > 0 ? `${Math.round(reputation.metrics.attendanceRate * 100)}% verified rate` : "Set after completion" },
+                ].map((bar) => (
+                  <div key={bar.label} className="space-y-1">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
+                      <span className="font-semibold text-ink">{bar.label}</span>
+                      <span className="tabular-nums text-muted">
+                        <strong className="font-semibold text-ink">{bar.pts}</strong> / {bar.max} pts · {bar.detail}
+                      </span>
+                    </div>
+                    <ProgressBar value={bar.pts} max={bar.max} label={`${bar.label} impact points`} />
+                  </div>
+                ))}
+              </div>
             )}
           </div>
 
@@ -570,7 +571,10 @@ export default async function OrganizerDashboard() {
                   Next milestone: <span className="text-brand">{nextMilestone.name}</span>
                 </span>
                 <span className="tabular-nums font-semibold text-muted">
-                  {nextMilestone.current} / {nextMilestone.target} {nextMilestone.unit}
+                  {nextMilestone.current} / {nextMilestone.target} ·{" "}
+                  <span className="text-ink">
+                    {Math.max(0, nextMilestone.target - nextMilestone.current)} more {nextMilestone.unit}
+                  </span>
                 </span>
               </div>
               <ProgressBar value={nextMilestone.current} max={nextMilestone.target} label={`Progress to ${nextMilestone.name}`} />

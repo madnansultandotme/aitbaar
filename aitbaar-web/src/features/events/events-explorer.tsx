@@ -294,21 +294,17 @@ export function EventsExplorer({
                       )}
                     </div>
 
-                    {/* Real metrics strip */}
-                    <div className="mt-4 space-y-2 rounded-lg border border-line/70 bg-surface/50 p-3">
-                      <div className="flex items-center justify-between text-xs">
+                    {/* Compact at-a-glance attendance strip */}
+                    <div className="mt-4 space-y-1.5">
+                      <div className="flex items-center justify-between text-xs tabular-nums">
                         <span className="inline-flex items-center gap-1 text-muted">
-                          <Users className="size-3.5" aria-hidden /> Going
+                          <Users className="size-3.5" aria-hidden />
+                          <strong className="font-semibold text-ink">{capText}</strong> going
                         </span>
-                        <span className="font-semibold tabular-nums text-ink">{capText}</span>
-                      </div>
-                      <div className="flex items-center justify-between text-xs">
                         <span className="inline-flex items-center gap-1 text-muted">
-                          <UserCheck className="size-3.5" aria-hidden /> Checked in
-                        </span>
-                        <span className="font-semibold tabular-nums text-ink">
-                          {e.present}
-                          {e.registered > 0 && <span className="ml-1 font-normal text-muted">({turnoutPct}%)</span>}
+                          <UserCheck className="size-3.5" aria-hidden />
+                          <strong className="font-semibold text-ink">{e.present}</strong>
+                          {e.registered > 0 && ` (${turnoutPct}%)`}
                         </span>
                       </div>
                       {e.registered > 0 && (
@@ -332,7 +328,7 @@ export function EventsExplorer({
                         variant="secondary"
                         href={`/organizer/events/${e.id}/checkin`}
                         aria-label={`Check-in QR for ${e.name}`}
-                        className="min-h-9 px-2.5 text-xs"
+                        className="min-h-9 px-2.5 text-xs transition-opacity duration-150 sm:opacity-75 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
                       >
                         <QrCode className="size-3.5" aria-hidden />
                         QR
@@ -344,7 +340,7 @@ export function EventsExplorer({
                           target="_blank"
                           rel="noreferrer"
                           aria-label={`Open public page for ${e.name}`}
-                          className="min-h-9 px-2.5 text-xs"
+                          className="min-h-9 px-2.5 text-xs transition-opacity duration-150 sm:opacity-75 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
                         >
                           <ExternalLink className="size-3.5" aria-hidden />
                         </ButtonLink>

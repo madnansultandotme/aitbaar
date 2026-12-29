@@ -1,21 +1,54 @@
 import Link from "next/link";
-import { ArrowRight, ChevronDown, Share2, Settings2 } from "lucide-react";
+import { ArrowRight, ChevronDown, History, Info, Settings2, Share2 } from "lucide-react";
 import { requirePageEventAccess } from "@/lib/auth/authorization";
+import { db } from "@/lib/db/client";
 import { getEventWithStats } from "@/server/services/event.service";
 import { ensureOrganizerProfile } from "@/server/services/organizer-profile.service";
-import { Badge, ButtonLink, Card, formatDate, ProgressBar } from "@/components/ui";
+import { Badge, ButtonLink, Card, formatDate, formatDateTime, ProgressBar } from "@/components/ui";
 import { scheduleRangeText } from "@/lib/events/schedule";
 import { EventStatusBadge } from "@/features/events/status-badge";
 import { EventStatusControls } from "@/features/events/status-controls";
 import { ShareLinks } from "@/features/events/share-links";
 import { EventJourney } from "@/features/events/event-journey";
+import type { AuditAction } from "@/generated/prisma/client";
+
+const ACTIVITY_LABELS: Partial<Record<AuditAction, string>> = {
+  EVENT_CREATED: "Event created",
+  EVENT_UPDATED: "Event updated",
+  CSV_IMPORTED: "Participants imported from CSV",
+  ATTENDANCE_OPENED: "Check-in opened",
+  ATTENDANCE_CLOSED: "Check-in closed",
+  ATTENDANCE_MANUALLY_UPDATED: "Attendance updated manually",
+  ATTENDANCE_SELF_CHECKED_IN: "Attendee checked in",
+  CERTIFICATE_GENERATED: "Certificate generated",
+  CERTIFICATE_REVOKED: "Certificate revoked",
+  REGISTRATION_SUBMITTED: "New registration submitted",
+  REGISTRATION_STATUS_CHANGED: "Registration status updated",
+  REGISTRATION_CANCELLED: "Registration cancelled",
+  REGISTRATION_SETTINGS_UPDATED: "Registration settings updated",
+  TICKET_TYPE_UPDATED: "Ticket types updated",
+  REGISTRATION_GUEST_UPDATED: "Guest details updated",
+  REGISTRATION_REMOVED: "Participant removed",
+};
+
+function healthLabel(pct: number): { label: string; tone: "ok" | "brand" | "warn" } {
+  if (pct >= 75) return { label: "Strong", tone: "ok" };
+  if (pct >= 40) return { label: "Moderate", tone: "brand" };
+  return { label: "Low", tone: "warn" };
+}
 
 export default async function EventOverviewPage({ params }: { params: Promise<{ eventId: string }> }) {
   const { eventId } = await params;
   const user = await requirePageEventAccess(eventId);
-  const [{ event, stats }, profile] = await Promise.all([
+  const [{ event, stats }, profile, activity] = await Promise.all([
     getEventWithStats(user, eventId),
     ensureOrganizerProfile(user),
+    db.auditLog.findMany({
+      where: { entityType: "Event", entityId: eventId },
+      orderBy: { createdAt: "desc" },
+      take: 8,
+      select: { id: true, action: true, createdAt: true },
+    }),
   ]);
   const multi = event.days.length > 1;
   const basePath = `/organizer/events/${eventId}`;
@@ -65,10 +98,57 @@ export default async function EventOverviewPage({ params }: { params: Promise<{ 
       ? Math.min(100, Math.round((stats.registered / event.registrationCapacity) * 100))
       : null;
   const certRate = stats.eligible > 0 ? Math.min(100, Math.round((stats.certificates / stats.eligible) * 100)) : null;
+  const eligiblePctOfPresent = stats.present > 0 ? Math.min(100, Math.round((stats.eligible / stats.present) * 100)) : null;
+  const funnelMax = Math.max(stats.registered, stats.present, stats.eligible, stats.certificates, 1);
+
+  // Real data-derived micro-insight (zero fabricated interpretation)
+  const insight =
+    stats.registered > 0 && stats.present > 0
+      ? `${stats.attendanceRate}% of confirmed guests checked in${
+          eligiblePctOfPresent !== null && stats.eligible > 0
+            ? `, and ${eligiblePctOfPresent}% of attendees are eligible for certificates.`
+            : "."
+        }`
+      : stats.registered > 0
+        ? `${stats.registered} confirmed guest${stats.registered === 1 ? " is" : "s are"} registered and ready for check-in.`
+        : null;
+
+  const healthRows = [
+    capacityPct !== null
+      ? {
+          key: "registration",
+          title: "Registration capacity",
+          value: capacityPct,
+          ...healthLabel(capacityPct),
+          detail: `${stats.registered} of ${event.registrationCapacity} spots confirmed.`,
+          why: "Capacity limits new Going confirmations once filled.",
+        }
+      : null,
+    stats.registered > 0
+      ? {
+          key: "attendance",
+          title: "Attendance rate",
+          value: stats.attendanceRate,
+          ...healthLabel(stats.attendanceRate),
+          detail: `${stats.present} of ${stats.registered} confirmed guest${stats.registered === 1 ? "" : "s"} checked in.`,
+          why: "Calculated strictly from confirmed registrations marked Present.",
+        }
+      : null,
+    certRate !== null
+      ? {
+          key: "certificates",
+          title: "Certificates claimed",
+          value: certRate,
+          ...healthLabel(certRate),
+          detail: `${stats.certificates} of ${stats.eligible} eligible attendee${stats.eligible === 1 ? "" : "s"} generated a certificate.`,
+          why: "Attendees claim their own certificate at /certificates after confirmed attendance.",
+        }
+      : null,
+  ].filter((r): r is NonNullable<typeof r> => r !== null);
 
   return (
     <div className="space-y-6">
-      {/* 1. Interactive Event Journey */}
+      {/* 1. Interactive Event Journey with contextual "why" */}
       <EventJourney
         eventId={event.id}
         status={event.status}
@@ -101,96 +181,81 @@ export default async function EventOverviewPage({ params }: { params: Promise<{ 
         </section>
       )}
 
-      {/* 3. Narrative Event Snapshot & Health */}
-      <section aria-labelledby="snapshot-heading" className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="snapshot-heading" className="text-xs font-semibold tracking-[0.14em] text-muted uppercase">
-            Event snapshot
-          </h2>
-          {isCompleted && stats.registered > 0 && (
-            <p className="text-xs text-muted">
-              Reached {stats.registered} registered and engaged {stats.present} attendees.
+      {/* 3. Visual Event Funnel + Micro-insight */}
+      <section aria-labelledby="funnel-heading" className="grid gap-5 lg:grid-cols-5">
+        <Card className="p-5 lg:col-span-3">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <h2 id="funnel-heading" className="text-sm font-bold text-ink">
+              Event funnel
+            </h2>
+            {isCompleted && <Badge tone="neutral">Finalized</Badge>}
+          </div>
+
+          {stats.registered === 0 && stats.present === 0 ? (
+            <p className="py-6 text-sm text-muted">
+              Your event funnel will fill in once participants register and check in.
+            </p>
+          ) : (
+            <div className="space-y-3.5">
+              {[
+                { label: "Registered", value: stats.registered, href: `${basePath}/participants`, note: event.registrationCapacity ? `of ${event.registrationCapacity}` : "Going" },
+                { label: "Attended", value: stats.present, href: `${basePath}/attendance`, note: stats.registered > 0 ? `${stats.attendanceRate}% turnout` : "Present" },
+                { label: "Eligible", value: stats.eligible, href: `${basePath}/certificate`, note: "For certificates" },
+                { label: "Issued", value: stats.certificates, href: `${basePath}/certificate`, note: "Generated" },
+              ].map((step) => (
+                <Link
+                  key={step.label}
+                  href={step.href}
+                  className="group block space-y-1.5 rounded-lg p-1.5 -mx-1.5 transition-colors hover:bg-surface/70"
+                >
+                  <div className="flex items-baseline justify-between gap-2 text-xs">
+                    <span className="font-semibold text-ink group-hover:text-brand">{step.label}</span>
+                    <span className="tabular-nums text-muted">
+                      <strong className="text-sm font-bold text-ink">{step.value}</strong> · {step.note}
+                    </span>
+                  </div>
+                  <ProgressBar value={step.value} max={funnelMax} label={`${step.label}: ${step.value}`} />
+                </Link>
+              ))}
+            </div>
+          )}
+
+          {insight && (
+            <p className="mt-4 flex items-start gap-2 border-t border-line/70 pt-3.5 text-xs text-muted">
+              <Info className="mt-0.5 size-3.5 shrink-0 text-brand" aria-hidden />
+              <span>{insight}</span>
             </p>
           )}
-        </div>
+        </Card>
 
-        {/* Connected inline narrative flow */}
-        <div className="grid grid-cols-2 divide-y divide-line overflow-hidden rounded-xl border border-line bg-white sm:grid-cols-4 sm:divide-x sm:divide-y-0">
-          <Link href={`${basePath}/participants`} className="group px-5 py-4 transition-colors hover:bg-brand-soft/20">
-            <p className="text-xs font-medium text-muted">Registered</p>
-            <p className="mt-1 text-2xl font-bold tracking-tight tabular-nums text-ink group-hover:text-brand">
-              {stats.registered}
+        {/* Interactive Event Health */}
+        <Card className="p-5 lg:col-span-2">
+          <h2 className="mb-3 text-sm font-bold text-ink">Event health</h2>
+          {healthRows.length === 0 ? (
+            <p className="py-6 text-sm text-muted">
+              Health indicators appear once registrations or attendance are recorded.
             </p>
-            <p className="mt-0.5 text-xs text-muted">
-              {event.registrationCapacity ? `of ${event.registrationCapacity} capacity` : "Confirmed going"}
-            </p>
-          </Link>
-          <Link href={`${basePath}/attendance`} className="group px-5 py-4 transition-colors hover:bg-brand-soft/20">
-            <p className="text-xs font-medium text-muted">Attended</p>
-            <p className="mt-1 text-2xl font-bold tracking-tight tabular-nums text-ink group-hover:text-brand">
-              {stats.present}
-            </p>
-            <p className="mt-0.5 text-xs text-muted">
-              {multi ? `${stats.attendedAllDays} attended all days` : `${stats.absent} not checked in`}
-            </p>
-          </Link>
-          <Link href={`${basePath}/attendance`} className="group px-5 py-4 transition-colors hover:bg-brand-soft/20">
-            <p className="text-xs font-medium text-muted">Attendance</p>
-            <p className="mt-1 text-2xl font-bold tracking-tight tabular-nums text-ink group-hover:text-brand">
-              {stats.registered > 0 ? `${stats.attendanceRate}%` : "—"}
-            </p>
-            <p className="mt-0.5 text-xs text-muted">Verified turnout</p>
-          </Link>
-          <Link href={`${basePath}/certificate`} className="group px-5 py-4 transition-colors hover:bg-brand-soft/20">
-            <p className="text-xs font-medium text-muted">Certificates</p>
-            <p className="mt-1 text-2xl font-bold tracking-tight tabular-nums text-ink group-hover:text-brand">
-              {stats.certificates}
-            </p>
-            <p className="mt-0.5 text-xs text-muted">
-              {stats.eligible > 0 ? `of ${stats.eligible} eligible` : "Issued"}
-            </p>
-          </Link>
-        </div>
-
-        {/* Event Health visual bars — strictly from real metrics */}
-        {(capacityPct !== null || stats.registered > 0 || certRate !== null) && (
-          <Card className="p-5">
-            <h3 className="mb-3 text-sm font-semibold text-ink">Event health</h3>
-            <div className="space-y-3">
-              {capacityPct !== null && (
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium text-muted">Registration capacity</span>
-                    <span className="font-semibold tabular-nums text-ink">
-                      {stats.registered} / {event.registrationCapacity} ({capacityPct}%)
+          ) : (
+            <div className="divide-y divide-line/80">
+              {healthRows.map((row) => (
+                <details key={row.key} className="group py-2.5 first:pt-0 last:pb-0">
+                  <summary className="flex min-h-9 cursor-pointer list-none items-center justify-between gap-2 focus-visible:outline-2 focus-visible:outline-brand">
+                    <span className="text-sm font-medium text-ink">{row.title}</span>
+                    <span className="flex items-center gap-2">
+                      <Badge tone={row.tone} dot>{row.label}</Badge>
+                      <span className="w-9 text-right text-xs font-bold tabular-nums text-ink">{row.value}%</span>
+                      <ChevronDown className="size-3.5 text-muted transition-transform duration-150 group-open:rotate-180" aria-hidden />
                     </span>
+                  </summary>
+                  <div className="pt-2 pb-1 text-xs leading-5 text-muted">
+                    <p className="font-medium text-ink/90">{row.detail}</p>
+                    <p className="mt-0.5">{row.why}</p>
                   </div>
-                  <ProgressBar value={stats.registered} max={event.registrationCapacity ?? 1} label="Registration capacity" />
-                </div>
-              )}
-              {stats.registered > 0 && (
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium text-muted">Attendance rate</span>
-                    <span className="font-semibold tabular-nums text-ink">{stats.attendanceRate}%</span>
-                  </div>
-                  <ProgressBar value={stats.present} max={stats.registered} label="Attendance rate" />
-                </div>
-              )}
-              {certRate !== null && (
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium text-muted">Certificates claimed</span>
-                    <span className="font-semibold tabular-nums text-ink">
-                      {stats.certificates} / {stats.eligible} ({certRate}%)
-                    </span>
-                  </div>
-                  <ProgressBar value={stats.certificates} max={stats.eligible} label="Certificates claimed" />
-                </div>
-              )}
+                </details>
+              ))}
             </div>
-          </Card>
-        )}
+          )}
+        </Card>
       </section>
 
       {/* 4. Multi-day visual schedule */}
@@ -245,7 +310,7 @@ export default async function EventOverviewPage({ params }: { params: Promise<{ 
           </span>
           <ChevronDown className="size-4 text-muted transition-transform duration-200 group-open:rotate-180" aria-hidden />
         </summary>
-        <div className="border-t border-line p-4 sm:p-5">
+        <div className="border-t border-line bg-surface/35 p-4">
           <ShareLinks
             eventId={event.id}
             eventSlug={event.slug}
@@ -325,6 +390,35 @@ export default async function EventOverviewPage({ params }: { params: Promise<{ 
           </div>
         </div>
       </details>
+
+      {/* 7. Real Event Activity Timeline (from existing AuditLog only) */}
+      {activity.length > 0 && (
+        <details className="group rounded-xl border border-line bg-white">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-5 py-3.5 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand">
+            <span className="inline-flex items-center gap-2 text-sm font-semibold text-ink">
+              <History className="size-4 text-brand" aria-hidden />
+              Recent activity
+              <span className="rounded-full bg-surface px-2 py-0.5 text-[11px] font-semibold tabular-nums text-muted">
+                {activity.length}
+              </span>
+            </span>
+            <ChevronDown className="size-4 text-muted transition-transform duration-200 group-open:rotate-180" aria-hidden />
+          </summary>
+          <ol className="divide-y divide-line/70 border-t border-line px-5 py-2">
+            {activity.map((entry) => (
+              <li key={entry.id} className="flex items-center justify-between gap-4 py-2.5 text-xs">
+                <span className="flex items-center gap-2.5 font-medium text-ink">
+                  <span className="size-1.5 shrink-0 rounded-full bg-brand" aria-hidden />
+                  {ACTIVITY_LABELS[entry.action] ?? entry.action.replace(/_/g, " ").toLowerCase()}
+                </span>
+                <span className="shrink-0 tabular-nums text-muted">
+                  {formatDateTime(entry.createdAt)}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
     </div>
   );
 }

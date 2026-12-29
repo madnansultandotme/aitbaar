@@ -3,7 +3,7 @@ import { requirePageEventAccess } from "@/lib/auth/authorization";
 import { getEventWithStats } from "@/server/services/event.service";
 import { listTemplates } from "@/server/services/template.service";
 import { completionOffered } from "@/lib/certificates/completion";
-import { Badge, ButtonLink, Card, StatCard } from "@/components/ui";
+import { Badge, ButtonLink, Card, ProgressBar } from "@/components/ui";
 import { EmptyStateIllustration } from "@/components/visual";
 import { CertificateSettingsForm } from "@/features/events/certificate-settings-form";
 
@@ -25,22 +25,45 @@ export default async function EventCertificatePage({ params }: { params: Promise
     templateId: d.certificateTemplate?.templateId ?? null,
   }));
 
+  const funnelMax = Math.max(stats.present, stats.eligible, stats.certificates, 1);
+
   return (
-    <div className="space-y-8">
-      {multi ? (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <StatCard label="Day certificates" value={stats.dayCertificates} hint={`${stats.eligible} people can get one`} />
-          <StatCard label="Completion eligible" value={stats.completionEligible} hint="Can generate it now" />
-          <StatCard label="Completion issued" value={stats.completionCertificates} />
-          <StatCard label="Attended every day" value={stats.attendedAllDays} hint={`of ${totalDays} days`} />
+    <div className="space-y-6">
+      <Card className="p-5">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-bold text-ink">Certificate progress</h2>
+          <p className="text-xs text-muted">
+            {stats.eligible > 0
+              ? `${Math.round((stats.certificates / stats.eligible) * 100)}% of eligible attendees claimed`
+              : "Eligibility begins after confirmed attendance"}
+          </p>
         </div>
-      ) : (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-          <StatCard label="Eligible" value={stats.eligible} hint="Registered and present" />
-          <StatCard label="Generated" value={stats.certificates} />
-          <StatCard label="Not yet generated" value={Math.max(0, stats.eligible - stats.certificates)} />
+
+        <div className="space-y-3">
+          {(multi
+            ? [
+                { label: "Attended every day", value: stats.attendedAllDays, note: `of ${totalDays} days` },
+                { label: "Day certificate eligible", value: stats.eligible, note: `${stats.dayCertificates} issued` },
+                { label: "Completion eligible", value: stats.completionEligible, note: `${stats.completionCertificates} issued` },
+              ]
+            : [
+                { label: "Present", value: stats.present, note: "Verified attendance" },
+                { label: "Eligible", value: stats.eligible, note: "Registered and present" },
+                { label: "Generated", value: stats.certificates, note: `${Math.max(0, stats.eligible - stats.certificates)} remaining` },
+              ]
+          ).map((row) => (
+            <div key={row.label} className="space-y-1">
+              <div className="flex items-baseline justify-between gap-2 text-xs">
+                <span className="font-semibold text-ink">{row.label}</span>
+                <span className="tabular-nums text-muted">
+                  <strong className="text-sm font-bold text-ink">{row.value}</strong> · {row.note}
+                </span>
+              </div>
+              <ProgressBar value={row.value} max={Math.max(funnelMax, row.value, 1)} label={`${row.label}: ${row.value}`} />
+            </div>
+          ))}
         </div>
-      )}
+      </Card>
 
       <Card className="p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">

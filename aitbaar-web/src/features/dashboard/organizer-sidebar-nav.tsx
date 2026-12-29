@@ -88,19 +88,24 @@ export function OrganizerSidebarNav({ events = [] }: { events?: OrganizerSidebar
     const basePath = `/organizer/events/${activeEventId}`;
     return (
       <div className="space-y-4 px-3 pb-3 md:pb-0">
-        {/* Mobile fallback keeps top-level Organizer links reachable */}
-        <nav aria-label="Main" className="flex gap-1.5 overflow-x-auto md:hidden">
+        {/* Mobile fallback keeps top-level Organizer links and current event context reachable */}
+        <nav aria-label="Main" className="flex items-center justify-between gap-2 md:hidden">
           <Link
             href="/organizer/events"
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-ink whitespace-nowrap"
+            className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-ink whitespace-nowrap"
           >
             <ArrowLeft className="size-4" aria-hidden /> All events
           </Link>
+          {activeEvent?.name && (
+            <span className="min-w-0 truncate text-xs font-semibold text-muted">
+              {activeEvent.name}
+            </span>
+          )}
           <Link
             href="/organizer"
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-muted whitespace-nowrap hover:bg-surface hover:text-ink"
+            className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-muted whitespace-nowrap hover:bg-surface hover:text-ink"
           >
-            Workspace
+            Home
           </Link>
         </nav>
 

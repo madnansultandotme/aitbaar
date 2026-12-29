@@ -4,7 +4,7 @@ import { getAttendance, type AttendanceFilter } from "@/server/services/attendan
 import { getEvent } from "@/server/services/event.service";
 import { formatShortDate } from "@/lib/events/schedule";
 import {
-  Button, ButtonLink, Input, Notice, Pagination, Select, StatCard,
+  Button, ButtonLink, Input, Notice, Pagination, Select,
 } from "@/components/ui";
 import { EmptyStateIllustration } from "@/components/visual";
 import { AutoRefresh, LiveCodeSwitch } from "@/features/attendance/controls";
@@ -78,23 +78,41 @@ export default async function AttendancePage({
       />
 
       <LiveCodeSwitch eventId={eventId} on={event.checkInLiveCode} />
-      <div className={`grid grid-cols-2 gap-3 ${multi ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
-        <StatCard label="Going" value={att.stats.registered} />
-        <StatCard
-          label={chosen && multi ? `Present on day ${chosen.dayNumber}` : "Present"}
-          value={chosen && multi ? att.stats.perDay.find((d) => d.dayId === chosen.id)?.present ?? 0 : att.stats.present}
-          hint={multi && !chosen ? "At least one day" : undefined}
-        />
-        <StatCard label="Absent" value={chosen && multi ? Math.max(0, att.stats.registered - (att.stats.perDay.find((d) => d.dayId === chosen.id)?.present ?? 0)) : att.stats.absent} />
-        <StatCard
-          label="Attendance rate"
-          value={`${
-            chosen && multi && att.stats.registered
-              ? Math.round(((att.stats.perDay.find((d) => d.dayId === chosen.id)?.present ?? 0) / att.stats.registered) * 1000) / 10
-              : att.stats.attendanceRate
-          }%`}
-        />
-        {multi && <StatCard label="Attended every day" value={att.stats.attendedAllDays} hint={`of ${att.stats.totalDays} days`} />}
+      <div className="overflow-hidden rounded-xl border border-line bg-white">
+        <div className={`grid grid-cols-2 divide-y divide-line sm:divide-x sm:divide-y-0 ${multi ? "lg:grid-cols-5" : "sm:grid-cols-4"}`}>
+          <div className="px-4 py-3.5">
+            <p className="text-xs font-medium text-muted">Going</p>
+            <p className="mt-0.5 text-2xl font-bold tabular-nums text-ink">{att.stats.registered}</p>
+          </div>
+          <div className="px-4 py-3.5">
+            <p className="text-xs font-medium text-muted">{chosen && multi ? `Present day ${chosen.dayNumber}` : "Present"}</p>
+            <p className="mt-0.5 text-2xl font-bold tabular-nums text-ink">
+              {chosen && multi ? att.stats.perDay.find((d) => d.dayId === chosen.id)?.present ?? 0 : att.stats.present}
+            </p>
+            {multi && !chosen && <p className="text-[11px] text-muted">At least one day</p>}
+          </div>
+          <div className="px-4 py-3.5">
+            <p className="text-xs font-medium text-muted">Absent</p>
+            <p className="mt-0.5 text-2xl font-bold tabular-nums text-ink">
+              {chosen && multi ? Math.max(0, att.stats.registered - (att.stats.perDay.find((d) => d.dayId === chosen.id)?.present ?? 0)) : att.stats.absent}
+            </p>
+          </div>
+          <div className="px-4 py-3.5">
+            <p className="text-xs font-medium text-muted">Attendance rate</p>
+            <p className="mt-0.5 text-2xl font-bold tabular-nums text-brand">
+              {chosen && multi && att.stats.registered
+                ? Math.round(((att.stats.perDay.find((d) => d.dayId === chosen.id)?.present ?? 0) / att.stats.registered) * 1000) / 10
+                : att.stats.attendanceRate}%
+            </p>
+          </div>
+          {multi && (
+            <div className="px-4 py-3.5">
+              <p className="text-xs font-medium text-muted">All days</p>
+              <p className="mt-0.5 text-2xl font-bold tabular-nums text-ink">{att.stats.attendedAllDays}</p>
+              <p className="text-[11px] text-muted">of {att.stats.totalDays} days</p>
+            </div>
+          )}
+        </div>
       </div>
 
       <div>
