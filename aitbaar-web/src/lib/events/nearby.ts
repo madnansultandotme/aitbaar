@@ -44,7 +44,6 @@ export async function findNearbyEvents(params: NearbyEventsParams): Promise<Near
     longitude,
     radiusKm,
     sort = "nearest",
-    interests = [],
     limit = 20,
     includeRegistrationCount = false,
   } = params;
@@ -52,21 +51,18 @@ export async function findNearbyEvents(params: NearbyEventsParams): Promise<Near
   const now = new Date();
   const radiusMeters = radiusKm * 1000;
 
-  // Build the ORDER BY clause based on sort mode
-  let orderByClause: string;
-  switch (sort) {
-    case "soonest":
-      orderByClause = `"e"."date" ASC, distance_meters ASC`;
-      break;
-    case "best_match":
-      // Proximity-weighted relevance: closer events rank higher
-      // Note: interest matching would require a separate interests column on Event
-      orderByClause = `distance_meters ASC, "e"."date" ASC`;
-      break;
-    case "nearest":
-    default:
-      orderByClause = `distance_meters ASC, "e"."date" ASC`;
+  if (
+    !Number.isFinite(latitude) || latitude < -90 || latitude > 90 ||
+    !Number.isFinite(longitude) || longitude < -180 || longitude > 180 ||
+    !Number.isFinite(radiusKm) || radiusKm <= 0
+  ) {
+    return [];
   }
+
+  // These fragments are fixed, whitelisted SQL; request values stay parameterized below.
+  const orderByClause = sort === "soonest"
+    ? Prisma.raw('"e"."date" ASC, distance_meters ASC')
+    : Prisma.raw('distance_meters ASC, "e"."date" ASC');
 
   // Base query for nearby public events using ST_DWithin for efficient spatial filtering
   const baseQuery = Prisma.sql`
@@ -107,7 +103,12 @@ export async function findNearbyEvents(params: NearbyEventsParams): Promise<Near
   `;
 
   // Execute the query with dynamic ORDER BY
-  const results = await db.$queryRawUnsafe<
+  const query = Prisma.sql`
+    ${baseQuery}
+    ORDER BY ${orderByClause}
+    LIMIT ${limit}
+  `;
+  const results = await db.$queryRaw<
     Array<{
       id: string;
       name: string;
@@ -119,30 +120,21 @@ export async function findNearbyEvents(params: NearbyEventsParams): Promise<Near
       location: string | null;
       city: string | null;
       neighborhood: string | null;
-      latitude: string | null;
-      longitude: string | null;
+      latitude: number | null;
+      longitude: number | null;
       status: string;
       visibility: string;
       heroImage: string | null;
       expectedAttendees: number | null;
-      distance_meters: string;
-      registration_count?: string;
+      distance_meters: number;
+      registration_count?: number;
     }>
-  >(
-    `
-    ${baseQuery.strings.join("?")}
-    ORDER BY ${orderByClause}
-    LIMIT ${limit}
-    `,
-    ...baseQuery.values
-  );
+  >(query);
 
   return results.map((row) => ({
     ...row,
-    latitude: row.latitude ? parseFloat(row.latitude) : null,
-    longitude: row.longitude ? parseFloat(row.longitude) : null,
-    distanceKm: Math.round((parseFloat(row.distance_meters) / 1000) * 10) / 10,
-    ...(includeRegistrationCount && { registrationCount: parseInt(row.registration_count || "0", 10) }),
+    distanceKm: Math.round((row.distance_meters / 1000) * 10) / 10,
+    ...(includeRegistrationCount && { registrationCount: row.registration_count ?? 0 }),
   }));
 }
 

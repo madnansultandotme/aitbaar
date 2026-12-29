@@ -10,31 +10,52 @@ interface Props {
   location: LocationPreferences;
   currentRadius: number;
   currentSort: "nearest" | "soonest" | "best_match";
+  unavailable?: boolean;
 }
 
-export function EventsGrid({ events, location, currentRadius }: Props) {
+export function EventsGrid({ events, location, currentRadius, unavailable = false }: Props) {
+  if (unavailable) {
+    return (
+      <div role="status" className="rounded-2xl border border-line bg-white p-8 text-center sm:p-12">
+        <MapPin aria-hidden="true" className="mx-auto size-12 text-muted" />
+        <h2 className="mt-4 text-xl font-bold text-ink">Events are temporarily unavailable</h2>
+        <p className="mx-auto mt-2 max-w-lg text-muted">
+          We couldn’t load nearby events right now. Please try again, or browse all events instead.
+        </p>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <Link href="/" className="inline-flex min-h-11 items-center justify-center rounded-lg bg-brand px-5 font-medium text-white hover:bg-brand/90">
+            Try again
+          </Link>
+          <Link href="/events" className="inline-flex min-h-11 items-center justify-center rounded-lg border border-line px-5 font-medium text-ink hover:bg-surface">
+            Browse all events
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   if (events.length === 0) {
     return (
       <div className="rounded-2xl border border-line bg-white p-12 text-center">
         <MapPin className="mx-auto size-16 text-muted" />
         <h3 className="mt-4 text-xl font-bold text-ink">No events found nearby</h3>
         <p className="mt-2 text-muted">
-          We couldn't find any upcoming events within {currentRadius} km of{" "}
+          We couldn&apos;t find any upcoming events within {currentRadius} km of{" "}
           {location.city || location.neighborhood || "your location"}.
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <a
+          <Link
             href={`/?radius=50&lat=${location.latitude}&lng=${location.longitude}`}
             className="inline-flex items-center gap-2 rounded-lg border border-brand bg-brand/5 px-5 py-2.5 font-medium text-brand transition-colors hover:bg-brand/10"
           >
             Expand to 50 km
-          </a>
-          <a
+          </Link>
+          <Link
             href="/"
             className="inline-flex items-center gap-2 rounded-lg border border-line bg-white px-5 py-2.5 font-medium text-ink transition-colors hover:bg-surface"
           >
             Browse all events
-          </a>
+          </Link>
         </div>
       </div>
     );

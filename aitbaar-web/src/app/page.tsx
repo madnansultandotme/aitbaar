@@ -1,8 +1,9 @@
+import Link from "next/link";
 import { headers } from "next/headers";
 import { Suspense } from "react";
 import { getCurrentUser } from "@/lib/auth/authorization";
 import { resolveLocationPreferences } from "@/lib/geolocation";
-import { findNearbyEvents } from "@/lib/events/nearby";
+import { findNearbyEvents, type NearbyEvent } from "@/lib/events/nearby";
 import { SiteHeader } from "@/components/site/site-header";
 import { SiteFooter } from "@/components/site/site-footer";
 import { LocationHero } from "@/features/landing/location-hero";
@@ -33,56 +34,99 @@ export const metadata = {
     "Find meetups, workshops, and activities happening near you. Join events, track attendance, and earn verifiable certificates.",
 };
 
+type SearchParams = Record<string, string | string[] | undefined>;
+
 interface PageProps {
-  searchParams: { [key: string]: string | undefined };
+  searchParams: Promise<SearchParams>;
 }
 
-async function EventsFeed({ searchParams }: { searchParams: PageProps["searchParams"] }) {
-  const user = await getCurrentUser();
+function firstParam(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+function parseRadius(value: string | undefined): number {
+  const radius = Number(value);
+  return [5, 15, 30, 50].includes(radius) ? radius : 15;
+}
+
+function parseSort(value: string | undefined): "nearest" | "soonest" | "best_match" {
+  return value === "soonest" || value === "best_match" ? value : "nearest";
+}
+
+async function EventsFeed({
+  searchParams,
+  user,
+}: {
+  searchParams: SearchParams;
+  user: Awaited<ReturnType<typeof getCurrentUser>>;
+}) {
   const headersList = await headers();
 
   // Resolve location from URL params, user prefs, cookie, or IP geo
+  const normalizedSearchParams = Object.fromEntries(
+    Object.entries(searchParams).map(([key, value]) => [key, firstParam(value)])
+  );
   const locationPrefs = await resolveLocationPreferences(
-    searchParams,
+    {
+      ...normalizedSearchParams,
+      radius: String(parseRadius(firstParam(searchParams.radius))),
+      sort: parseSort(firstParam(searchParams.sort)),
+    },
     user
       ? {
-          latitude: (user as any).latitude ?? undefined,
-          longitude: (user as any).longitude ?? undefined,
-          city: (user as any).city ?? undefined,
-          neighborhood: (user as any).neighborhood ?? undefined,
-          locationPrecision: ((user as any).locationPrecision as "exact" | "approximate" | "manual") ?? "approximate",
-          radiusKm: (user as any).radiusKm ?? 15,
-          interests: (user as any).interests ?? [],
-          preferredDays: (user as any).preferredDays ?? [],
+          latitude: user.latitude ?? undefined,
+          longitude: user.longitude ?? undefined,
+          city: user.city ?? undefined,
+          neighborhood: user.neighborhood ?? undefined,
+          locationPrecision:
+            user.locationPrecision === "exact" || user.locationPrecision === "manual"
+              ? user.locationPrecision
+              : "approximate",
+          radiusKm: user.radiusKm,
+          interests: user.interests,
+          preferredDays: user.preferredDays,
         }
       : null,
     headersList
   );
 
-  const events = locationPrefs.latitude && locationPrefs.longitude
-    ? await findNearbyEvents({
+  let events: NearbyEvent[] = [];
+  let eventsUnavailable = false;
+  if (
+    Number.isFinite(locationPrefs.latitude) &&
+    Number.isFinite(locationPrefs.longitude) &&
+    locationPrefs.latitude !== undefined &&
+    locationPrefs.longitude !== undefined
+  ) {
+    try {
+      events = await findNearbyEvents({
         latitude: locationPrefs.latitude,
         longitude: locationPrefs.longitude,
-        radiusKm: locationPrefs.radiusKm || 15,
-        sort: (searchParams.sort as "nearest" | "soonest" | "best_match") || "nearest",
+        radiusKm: parseRadius(String(locationPrefs.radiusKm ?? 15)),
+        sort: parseSort(firstParam(searchParams.sort)),
         interests: locationPrefs.interests,
         limit: 24,
         includeRegistrationCount: true,
-      })
-    : [];
+      });
+    } catch (error) {
+      console.error("Homepage nearby-event lookup failed", error);
+      eventsUnavailable = true;
+    }
+  }
 
   return (
     <EventsGrid
       events={events}
       location={locationPrefs}
-      currentRadius={locationPrefs.radiusKm || 15}
-      currentSort={(searchParams.sort as "nearest" | "soonest" | "best_match") || "nearest"}
+      currentRadius={parseRadius(String(locationPrefs.radiusKm ?? 15))}
+      currentSort={parseSort(firstParam(searchParams.sort))}
+      unavailable={eventsUnavailable}
     />
   );
 }
 
 export default async function LandingPage({ searchParams }: PageProps) {
-  const user = await getCurrentUser();
+  const [user, resolvedSearchParams] = await Promise.all([getCurrentUser(), searchParams]);
 
   return (
     <div className="flex min-h-screen flex-col bg-white">
@@ -98,7 +142,7 @@ export default async function LandingPage({ searchParams }: PageProps) {
         <section className="border-t border-line bg-surface py-12">
           <div className="mx-auto max-w-7xl px-4">
             <Suspense fallback={<EventsGridSkeleton />}>
-              <EventsFeed searchParams={searchParams} />
+              <EventsFeed searchParams={resolvedSearchParams} user={user} />
             </Suspense>
           </div>
         </section>
@@ -108,16 +152,16 @@ export default async function LandingPage({ searchParams }: PageProps) {
           <div className="mx-auto max-w-4xl px-4 text-center">
             <h2 className="text-3xl font-bold text-ink">Ready to discover your next event?</h2>
             <p className="mt-3 text-lg text-muted">
-              Join our community and never miss out on what's happening near you.
+              Join our community and never miss out on what&apos;s happening near you.
             </p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
               {user ? (
-                <a
+                <Link
                   href="/events"
                   className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-brand px-6 text-base font-semibold text-white shadow-sm transition-colors hover:bg-brand/90"
                 >
                   Browse all events
-                </a>
+                </Link>
               ) : (
                 <>
                   <a
