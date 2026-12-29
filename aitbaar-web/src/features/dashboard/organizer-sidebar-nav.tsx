@@ -113,9 +113,9 @@ export function OrganizerSidebarNav({ events = [] }: { events?: OrganizerSidebar
         <div className="hidden space-y-4 md:block">
           <Link
             href="/organizer/events"
-            className="inline-flex min-h-9 w-full items-center gap-2 rounded-lg px-2.5 text-xs font-semibold text-muted transition-colors hover:bg-surface hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+            className="inline-flex min-h-9 w-full items-center gap-2 rounded-lg px-2.5 text-xs font-semibold text-ink/80 underline decoration-line underline-offset-4 transition-colors hover:bg-surface hover:text-brand hover:decoration-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
           >
-            <ArrowLeft className="size-3.5 shrink-0" aria-hidden />
+            <ArrowLeft className="size-3.5 shrink-0 text-brand" aria-hidden />
             All events
           </Link>
 

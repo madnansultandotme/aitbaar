@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { Button, Field, Input, Select } from "@/components/ui";
+import { Button, Field, Input, Select, Switch } from "@/components/ui";
 import { FormMessage, submitKeepingValues } from "@/components/client";
 import { FIELD_LABEL, FIXED_FIELDS, type FieldSettings } from "@/lib/registration/settings";
 import { registrationSettingsAction } from "./actions";
@@ -13,15 +13,7 @@ interface Props {
 }
 
 function Toggle({ name, label, hint, checked, onChange }: { name: string; label: string; hint: string; checked: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <label className="flex items-start gap-3 text-sm">
-      <input type="checkbox" name={name} checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 size-4 accent-brand" />
-      <span>
-        <span className="font-medium">{label}</span>
-        <span className="block text-muted">{hint}</span>
-      </span>
-    </label>
-  );
+  return <Switch name={name} label={label} hint={hint} checked={checked} onCheckedChange={onChange} />;
 }
 
 export function RegistrationSettingsForm({ eventId, going, settings }: Props) {

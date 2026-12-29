@@ -6,6 +6,7 @@ import {
   CalendarDays,
   Check,
   ChevronDown,
+  ChevronRight,
   Clock,
   ExternalLink,
   FileBadge2,
@@ -24,7 +25,7 @@ import { ensureOrganizerProfile } from "@/server/services/organizer-profile.serv
 import { getOrganizerReputation } from "@/server/services/reputation.service";
 import { AchievementJourney, AchievementList } from "@/features/reputation/achievement-badge";
 import { organizerUrl } from "@/lib/qr";
-import { Badge, ButtonLink, Card, Input, ProgressBar } from "@/components/ui";
+import { Badge, ButtonLink, Card, cx, Input, ProgressBar, textLinkClass } from "@/components/ui";
 import { EmptyStateIllustration } from "@/components/visual";
 import { CopyButton } from "@/components/client";
 import { EventStatusBadge } from "@/features/events/status-badge";
@@ -251,7 +252,7 @@ export default async function OrganizerDashboard() {
                           </span>
                           <span className="tabular-nums text-xs font-semibold text-ok">{pct}%</span>
                         </div>
-                        <Link href={`/organizer/events/${e.id}`} className="mt-1.5 block truncate text-sm font-bold text-ink hover:text-brand">
+                        <Link href={`/organizer/events/${e.id}`} className="mt-1.5 block truncate text-sm font-bold text-ink underline decoration-line underline-offset-4 transition-colors hover:text-brand hover:decoration-brand">
                           {e.name}
                         </Link>
                         <p className="mt-0.5 text-xs text-muted">
@@ -265,11 +266,11 @@ export default async function OrganizerDashboard() {
                         )}
                       </div>
                       <div className="flex items-center gap-2 pt-1 text-xs font-semibold">
-                        <Link href={`/organizer/events/${e.id}/attendance`} className="text-brand hover:underline">
+                        <Link href={`/organizer/events/${e.id}/attendance`} className={textLinkClass}>
                           Manage attendance
                         </Link>
                         <span className="text-line">·</span>
-                        <Link href={`/organizer/events/${e.id}/checkin`} className="text-muted hover:text-brand">
+                        <Link href={`/organizer/events/${e.id}/checkin`} className="font-semibold text-ink/80 underline decoration-line underline-offset-4 transition-colors hover:text-brand hover:decoration-brand">
                           Show QR
                         </Link>
                       </div>
@@ -292,7 +293,7 @@ export default async function OrganizerDashboard() {
                     </div>
                     <Link
                       href={`/organizer/events/${topPending.eventId}/participants?tab=pending`}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-warn hover:underline"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-warn underline decoration-warn/35 underline-offset-4 transition-colors hover:decoration-warn"
                     >
                       Review queue <ArrowRight className="size-3.5" aria-hidden />
                     </Link>
@@ -303,7 +304,7 @@ export default async function OrganizerDashboard() {
                   <div className="flex flex-col justify-between gap-3 rounded-xl border border-line bg-white p-4">
                     <div>
                       <span className="text-xs font-semibold text-brand">Active / Upcoming</span>
-                      <Link href={`/organizer/events/${nextUpcoming.id}`} className="mt-1.5 block truncate text-sm font-bold text-ink hover:text-brand">
+                      <Link href={`/organizer/events/${nextUpcoming.id}`} className="mt-1.5 block truncate text-sm font-bold text-ink underline decoration-line underline-offset-4 transition-colors hover:text-brand hover:decoration-brand">
                         {nextUpcoming.name}
                       </Link>
                       <p className="mt-0.5 text-xs text-muted">
@@ -314,7 +315,7 @@ export default async function OrganizerDashboard() {
                     </div>
                     <Link
                       href={`/organizer/events/${nextUpcoming.id}/participants`}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline"
+                      className={cx("inline-flex items-center gap-1 text-xs", textLinkClass)}
                     >
                       View attendees <ArrowRight className="size-3.5" aria-hidden />
                     </Link>
@@ -325,7 +326,7 @@ export default async function OrganizerDashboard() {
                   <div className="flex flex-col justify-between gap-3 rounded-xl border border-line bg-white p-4">
                     <div>
                       <span className="text-xs font-semibold text-muted">Recently completed</span>
-                      <Link href={`/organizer/events/${recentlyCompleted.id}`} className="mt-1.5 block truncate text-sm font-bold text-ink hover:text-brand">
+                      <Link href={`/organizer/events/${recentlyCompleted.id}`} className="mt-1.5 block truncate text-sm font-bold text-ink underline decoration-line underline-offset-4 transition-colors hover:text-brand hover:decoration-brand">
                         {recentlyCompleted.name}
                       </Link>
                       <p className="mt-0.5 text-xs text-muted tabular-nums">
@@ -334,7 +335,7 @@ export default async function OrganizerDashboard() {
                     </div>
                     <Link
                       href={`/organizer/events/${recentlyCompleted.id}/certificate`}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline"
+                      className={cx("inline-flex items-center gap-1 text-xs", textLinkClass)}
                     >
                       Review certificates <ArrowRight className="size-3.5" aria-hidden />
                     </Link>
@@ -353,27 +354,36 @@ export default async function OrganizerDashboard() {
           <h2 id="overview-heading" className="text-xs font-semibold tracking-[0.14em] text-muted uppercase">
             Overview
           </h2>
-          <Link href="/organizer/events" className="text-xs font-semibold text-brand hover:underline">
+          <Link href="/organizer/events" className={cx("text-xs", textLinkClass)}>
             Explore all events
           </Link>
         </div>
         <div className="grid grid-cols-2 divide-y divide-line overflow-hidden rounded-xl border border-line bg-white sm:grid-cols-4 sm:divide-x sm:divide-y-0">
-          <Link href="/organizer/events" className="group px-5 py-4 transition-colors hover:bg-brand-soft/25">
-            <p className="text-xs font-medium text-muted">Events</p>
+          <Link href="/organizer/events" className="group block px-5 py-4 transition-colors hover:bg-brand-soft/30 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-medium text-muted">Events</p>
+              <ChevronRight className="size-3.5 text-brand/60 transition-colors group-hover:text-brand" aria-hidden />
+            </div>
             <p className="mt-1 text-2xl font-bold tracking-tight tabular-nums text-ink group-hover:text-brand">
               {s.events.toLocaleString()}
             </p>
             <p className="mt-0.5 text-xs text-muted">{s.live.length > 0 ? `${s.live.length} live now` : "Total created"}</p>
           </Link>
-          <Link href="/organizer/events" className="group px-5 py-4 transition-colors hover:bg-brand-soft/25">
-            <p className="text-xs font-medium text-muted">Registered</p>
+          <Link href="/organizer/events" className="group block px-5 py-4 transition-colors hover:bg-brand-soft/30 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-medium text-muted">Registered</p>
+              <ChevronRight className="size-3.5 text-brand/60 transition-colors group-hover:text-brand" aria-hidden />
+            </div>
             <p className="mt-1 text-2xl font-bold tracking-tight tabular-nums text-ink group-hover:text-brand">
               {s.participants.toLocaleString()}
             </p>
             <p className="mt-0.5 text-xs text-muted">Confirmed going</p>
           </Link>
-          <Link href="/organizer/events" className="group px-5 py-4 transition-colors hover:bg-brand-soft/25">
-            <p className="text-xs font-medium text-muted">Attended</p>
+          <Link href="/organizer/events" className="group block px-5 py-4 transition-colors hover:bg-brand-soft/30 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-medium text-muted">Attended</p>
+              <ChevronRight className="size-3.5 text-brand/60 transition-colors group-hover:text-brand" aria-hidden />
+            </div>
             <p className="mt-1 text-2xl font-bold tracking-tight tabular-nums text-ink group-hover:text-brand">
               {s.attendance.toLocaleString()}
             </p>
@@ -381,8 +391,11 @@ export default async function OrganizerDashboard() {
               {overallRate !== null ? `${overallRate}% overall turnout` : "Checked in"}
             </p>
           </Link>
-          <Link href="/organizer/certificates" className="group px-5 py-4 transition-colors hover:bg-brand-soft/25">
-            <p className="text-xs font-medium text-muted">Certificates</p>
+          <Link href="/organizer/certificates" className="group block px-5 py-4 transition-colors hover:bg-brand-soft/30 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-medium text-muted">Certificates</p>
+              <ChevronRight className="size-3.5 text-brand/60 transition-colors group-hover:text-brand" aria-hidden />
+            </div>
             <p className="mt-1 text-2xl font-bold tracking-tight tabular-nums text-ink group-hover:text-brand">
               {s.certificates.toLocaleString()}
             </p>
@@ -400,7 +413,7 @@ export default async function OrganizerDashboard() {
           {s.recent.length > 0 && (
             <Link
               href="/organizer/events"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-brand underline decoration-brand/35 underline-offset-4 transition-colors hover:decoration-brand"
             >
               See all <ArrowRight className="size-3.5" aria-hidden />
             </Link>
@@ -432,7 +445,7 @@ export default async function OrganizerDashboard() {
                     <div className="flex flex-wrap items-center gap-2">
                       <Link
                         href={`/organizer/events/${e.id}`}
-                        className="truncate text-sm font-bold text-ink transition-colors group-hover:text-brand sm:text-base"
+                        className="truncate text-sm font-bold text-ink underline decoration-line underline-offset-4 transition-colors group-hover:text-brand hover:decoration-brand sm:text-base"
                       >
                         {e.name}
                       </Link>
@@ -503,7 +516,7 @@ export default async function OrganizerDashboard() {
                       </div>
                     </div>
                     {!step.done && (
-                      <Link href={step.href} className="inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline">
+                      <Link href={step.href} className="inline-flex items-center gap-1 text-xs font-semibold text-brand underline decoration-brand/35 underline-offset-4 transition-colors hover:decoration-brand">
                         {step.cta} <ArrowUpRight className="size-3.5" aria-hidden />
                       </Link>
                     )}
@@ -522,10 +535,10 @@ export default async function OrganizerDashboard() {
             Community impact
           </h2>
           <div className="flex items-center gap-4 text-xs font-semibold">
-            <Link href="/leaderboard?tab=organizers" className="text-brand hover:underline">
+            <Link href="/leaderboard?tab=organizers" className={textLinkClass}>
               Organizer leaderboard
             </Link>
-            <Link href={`/o/${profile.slug}`} className="inline-flex items-center gap-1 text-muted hover:text-brand">
+            <Link href={`/o/${profile.slug}`} className="inline-flex items-center gap-1 font-semibold text-ink/80 underline decoration-line underline-offset-4 transition-colors hover:text-brand hover:decoration-brand">
               Public profile <ExternalLink className="size-3" aria-hidden />
             </Link>
           </div>
@@ -544,7 +557,7 @@ export default async function OrganizerDashboard() {
                 Earned from verified attendance at completed public events.
               </p>
               <details className="group mt-3 text-xs">
-                <summary className="inline-flex cursor-pointer list-none items-center gap-1 font-semibold text-brand hover:underline">
+                <summary className="inline-flex cursor-pointer list-none items-center gap-1 font-semibold text-brand underline decoration-brand/35 underline-offset-4 transition-colors hover:decoration-brand">
                   How points are calculated
                   <ChevronDown className="size-3.5 transition-transform duration-150 group-open:rotate-180" aria-hidden />
                 </summary>

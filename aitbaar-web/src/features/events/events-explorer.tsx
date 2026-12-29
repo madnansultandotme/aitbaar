@@ -13,7 +13,7 @@ import {
   UserCheck,
   Users,
 } from "lucide-react";
-import { Badge, ButtonLink, Card, ProgressBar, TableWrap, td, th } from "@/components/ui";
+import { Badge, ButtonLink, Card, ProgressBar, Select, TableWrap, td, th } from "@/components/ui";
 import { EmptyStateIllustration, EventCover } from "@/components/visual";
 import { EventStatusBadge } from "@/features/events/status-badge";
 import type { EventCategory, EventStatus } from "@/generated/prisma/client";
@@ -176,16 +176,17 @@ export function EventsExplorer({
         <div className="flex items-center justify-between gap-2 sm:justify-end">
           <label className="flex items-center gap-2 text-xs font-medium text-muted">
             <span className="sr-only">Sort events</span>
-            <select
+            <Select
               value={sort}
               onChange={(e) => setSort(e.target.value as SortKey)}
-              className="min-h-9 rounded-lg border border-line bg-white px-2.5 text-xs font-semibold text-ink transition-colors hover:border-brand/40 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15"
+              wrapperClassName="w-40"
+              className="min-h-9 py-1 text-xs font-semibold"
             >
               <option value="date">Newest date</option>
               <option value="registered">Most registered</option>
               <option value="present">Most present</option>
               <option value="name">Name (A–Z)</option>
-            </select>
+            </Select>
           </label>
 
           <div
@@ -270,12 +271,12 @@ export function EventsExplorer({
                     <div className="flex items-start justify-between gap-2">
                       <Link
                         href={`/organizer/events/${e.id}`}
-                        className="line-clamp-2 text-base font-bold leading-snug text-ink transition-colors group-hover:text-brand"
+                        className="line-clamp-2 text-base font-bold leading-snug text-ink underline decoration-line underline-offset-4 transition-colors group-hover:text-brand group-hover:decoration-brand"
                       >
                         {e.name}
                       </Link>
                       <ArrowUpRight
-                        className="mt-0.5 size-4 shrink-0 text-muted/70 transition-colors duration-150 group-hover:text-brand"
+                        className="mt-0.5 size-4 shrink-0 text-brand/70 transition-colors duration-150 group-hover:text-brand"
                         aria-hidden
                       />
                     </div>
@@ -375,7 +376,7 @@ export function EventsExplorer({
                   <td className={td}>
                     <Link
                       href={`/organizer/events/${e.id}`}
-                      className="font-semibold text-ink transition-colors group-hover:text-brand"
+                      className="font-semibold text-ink underline decoration-line underline-offset-4 transition-colors group-hover:text-brand group-hover:decoration-brand"
                     >
                       {e.name}
                     </Link>
@@ -418,11 +419,11 @@ export function EventsExplorer({
                           </Link>
                         );
                       })()}
-                      <Link href={`/organizer/events/${e.id}/checkin`} className="text-xs font-semibold text-muted transition-colors hover:text-brand">
+                      <Link href={`/organizer/events/${e.id}/checkin`} className="text-xs font-semibold text-ink/80 underline decoration-line underline-offset-4 transition-colors hover:text-brand hover:decoration-brand">
                         QR
                       </Link>
                       {e.isPublic && (
-                        <Link href={e.publicPath} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-xs font-semibold text-brand transition-colors hover:text-brand-hover" aria-label={`Open public page for ${e.name}`}>
+                        <Link href={e.publicPath} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-xs font-semibold text-brand underline decoration-brand/35 underline-offset-4 transition-colors hover:text-brand-hover hover:decoration-brand" aria-label={`Open public page for ${e.name}`}>
                           <ExternalLink className="size-3.5" aria-hidden />
                         </Link>
                       )}

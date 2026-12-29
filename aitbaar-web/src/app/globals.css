@@ -101,6 +101,38 @@ table tbody tr:hover {
   outline-offset: 2px;
 }
 
+button:not(:disabled),
+select:not(:disabled),
+summary,
+input[type="checkbox"]:not(:disabled),
+input[type="radio"]:not(:disabled),
+[role="switch"]:not(:disabled) {
+  cursor: pointer;
+}
+
+input[type="date"],
+input[type="time"],
+input[type="datetime-local"] {
+  font-variant-numeric: tabular-nums;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="time"]::-webkit-calendar-picker-indicator,
+input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  border-radius: 0.375rem;
+  padding: 0.2rem;
+  opacity: 0.65;
+  transition: opacity var(--motion-fast) var(--ease-aitbaar), background-color var(--motion-fast) var(--ease-aitbaar);
+}
+
+input[type="date"]:hover::-webkit-calendar-picker-indicator,
+input[type="time"]:hover::-webkit-calendar-picker-indicator,
+input[type="datetime-local"]:hover::-webkit-calendar-picker-indicator {
+  opacity: 1;
+  background-color: var(--color-brand-soft);
+}
+
 /* Calm live indicator pulse — reserved strictly for active check-in sessions */
 @keyframes aitbaar-pulse {
   0%, 100% {

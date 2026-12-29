@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { Button, Field, Select } from "@/components/ui";
+import { Button, Checkbox, Field, Radio, Select } from "@/components/ui";
 import { FormMessage, submitKeepingValues } from "@/components/client";
 import { completionOffered, completionRuleText, MIN_COMPLETION_DAYS } from "@/lib/certificates/completion";
 import { certificateSettingsAction } from "./actions";
@@ -66,18 +66,17 @@ export function CertificateSettingsForm({ eventId, totalDays, day, completion, t
               ? "One certificate for every day the participant attends. Available right after that day's attendance is recorded."
               : "Participants who are registered and marked present can generate this certificate."}
           </p>
-          <label className="flex items-start gap-3 text-sm">
-            <input type="checkbox" name="dayEnabled" checked={dayOn} onChange={(e) => setDayOn(e.target.checked)} className="mt-0.5 size-4 accent-brand" />
+          <label className="flex cursor-pointer items-start gap-3 text-sm">
+            <Checkbox name="dayEnabled" checked={dayOn} onChange={(e) => setDayOn(e.target.checked)} className="mt-0.5" />
             <span className="font-medium">{multi ? "Offer a certificate for each day" : "Allow participants to generate certificates"}</span>
           </label>
 
           {hasMultipleDays && (
-            <label className="flex items-start gap-3 text-sm">
-              <input
-                type="checkbox"
+            <label className="flex cursor-pointer items-start gap-3 text-sm">
+              <Checkbox
                 checked={usePerDayTemplates}
                 onChange={(e) => setUsePerDayTemplates(e.target.checked)}
-                className="mt-0.5 size-4 accent-brand"
+                className="mt-0.5"
               />
               <span className="font-medium">Use different certificate template for each day</span>
             </label>
@@ -113,8 +112,8 @@ export function CertificateSettingsForm({ eventId, totalDays, day, completion, t
           <fieldset className="space-y-4 rounded-lg border border-line p-4">
             <legend className="px-1 text-sm font-semibold">Completion certificate</legend>
             <p className="text-sm text-muted">One certificate for the whole event, for participants who attended enough days.</p>
-            <label className="flex items-start gap-3 text-sm">
-              <input type="checkbox" name="completionEnabled" checked={completionOn} onChange={(e) => setCompletionOn(e.target.checked)} className="mt-0.5 size-4 accent-brand" />
+            <label className="flex cursor-pointer items-start gap-3 text-sm">
+              <Checkbox name="completionEnabled" checked={completionOn} onChange={(e) => setCompletionOn(e.target.checked)} className="mt-0.5" />
               <span className="font-medium">Offer a completion certificate</span>
             </label>
             <Field label="Template" htmlFor="completionTemplateId" hint='Add the "Days attended" field to the template to print how many days were attended.'>
@@ -124,29 +123,30 @@ export function CertificateSettingsForm({ eventId, totalDays, day, completion, t
             </Field>
 
             <div role="radiogroup" aria-label="Days required" className="space-y-3 text-sm">
-              <label className="flex items-start gap-3">
-                <input type="radio" name="completionRule" value="all" checked={rule === "all"} onChange={() => setRule("all")} className="mt-1 size-4 accent-brand" />
+              <label className="flex cursor-pointer items-start gap-3">
+                <Radio name="completionRule" value="all" checked={rule === "all"} onChange={() => setRule("all")} className="mt-1" />
                 <span>
                   <span className="font-medium">Attend all {totalDays} days</span>
                   <span className="block text-muted">Available right after the participant&apos;s last day.</span>
                 </span>
               </label>
-              <label className="flex items-start gap-3">
-                <input type="radio" name="completionRule" value="minimum" checked={rule === "minimum"} onChange={() => setRule("minimum")} className="mt-1 size-4 accent-brand" />
+              <label className="flex cursor-pointer items-start gap-3">
+                <Radio name="completionRule" value="minimum" checked={rule === "minimum"} onChange={() => setRule("minimum")} className="mt-1" />
                 <span className="flex-1">
                   <span className="font-medium">Attend at least</span>{" "}
-                  <select
+                  <Select
                     name="completionMinDays"
                     value={minDays}
                     disabled={rule !== "minimum"}
                     onChange={(e) => setMinDays(e.target.value)}
                     aria-label="Minimum days"
-                    className="mx-1 min-h-9 rounded-md border border-line bg-white px-2 disabled:bg-surface"
+                    wrapperClassName="mx-1 inline-block w-20 align-middle"
+                    className="min-h-9 py-1 text-sm"
                   >
                     {Array.from({ length: totalDays - MIN_COMPLETION_DAYS + 1 }, (_, i) => MIN_COMPLETION_DAYS + i).map((n) => (
                       <option key={n} value={n}>{n}</option>
                     ))}
-                  </select>{" "}
+                  </Select>{" "}
                   <span className="font-medium">of {totalDays} days</span>
                   <span className="block text-muted">Available after you mark the event completed, so nobody gets a certificate for fewer days than they end up attending.</span>
                 </span>

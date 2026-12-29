@@ -1,12 +1,24 @@
 import Link from "next/link";
 import Image from "next/image";
-import { AlertCircle, AlertTriangle, ArrowLeft, CheckCircle2, ChevronDown, Info } from "lucide-react";
+import { AlertCircle, AlertTriangle, ArrowLeft, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Info } from "lucide-react";
 import { cloneElement, isValidElement, type ComponentProps, type ReactElement, type ReactNode } from "react";
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
+export const textLinkClass =
+  "cursor-pointer font-semibold text-brand underline decoration-brand/35 underline-offset-4 transition-colors duration-150 hover:text-brand-hover hover:decoration-brand focus-visible:rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
+
+export function TextLink({ className, children, ...props }: ComponentProps<typeof Link>) {
+  return (
+    <Link className={cx(textLinkClass, className)} {...props}>
+      {children}
+      {props.target === "_blank" && <NewTabHint />}
+    </Link>
+  );
+}
+
 const buttonBase =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold whitespace-nowrap transition-[color,background-color,border-color,transform,box-shadow] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100";
+  "inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold whitespace-nowrap transition-[color,background-color,border-color,transform,box-shadow] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100";
 const buttonVariants = {
   primary:
     "bg-brand text-white hover:bg-brand-hover",
@@ -42,8 +54,8 @@ export function ButtonLink({
   );
 }
 
-const inputClass =
-  "block w-full min-h-11 rounded-lg border border-line bg-white px-3.5 text-base text-ink shadow-xs transition-colors placeholder:text-slate-500 hover:border-slate-300 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15 disabled:bg-surface disabled:text-muted aria-[invalid=true]:border-bad aria-[invalid=true]:focus:ring-bad/15 sm:text-sm";
+export const inputClass =
+  "block w-full min-h-11 rounded-lg border border-line bg-white px-3.5 text-base text-ink shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-slate-500 hover:border-brand/45 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15 disabled:cursor-not-allowed disabled:bg-surface disabled:text-muted aria-[invalid=true]:border-bad aria-[invalid=true]:focus:ring-bad/15 sm:text-sm";
 
 export function Input({ className, ...props }: ComponentProps<"input">) {
   return <input className={cx(inputClass, className)} {...props} />;
@@ -53,22 +65,105 @@ export function Textarea({ className, ...props }: ComponentProps<"textarea">) {
   return <textarea className={cx(inputClass, "py-2.5", className)} {...props} />;
 }
 
-export function Select({ className, ...props }: ComponentProps<"select">) {
+export function Select({
+  className,
+  wrapperClassName,
+  ...props
+}: ComponentProps<"select"> & { wrapperClassName?: string }) {
   return (
-    <div className="group relative">
-      <select 
+    <div className={cx("group relative", wrapperClassName)}>
+      <select
         className={cx(
           inputClass,
-          "appearance-none pr-10",
-          className
+          "cursor-pointer appearance-none pr-10",
+          className,
         )}
-        {...props} 
+        {...props}
       />
       <ChevronDown
-        className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted"
+        className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted transition-colors duration-150 group-hover:text-ink group-focus-within:text-brand"
         aria-hidden
       />
     </div>
+  );
+}
+
+export const checkboxClass =
+  "size-4 shrink-0 cursor-pointer rounded border border-slate-300 bg-white accent-brand transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50";
+
+export function Checkbox({ className, ...props }: Omit<ComponentProps<"input">, "type">) {
+  return <input type="checkbox" className={cx(checkboxClass, className)} {...props} />;
+}
+
+export const radioClass =
+  "size-4 shrink-0 cursor-pointer border border-slate-300 bg-white accent-brand transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50";
+
+export function Radio({ className, ...props }: Omit<ComponentProps<"input">, "type">) {
+  return <input type="radio" className={cx(radioClass, className)} {...props} />;
+}
+
+export function Switch({
+  checked,
+  onCheckedChange,
+  disabled,
+  name,
+  id,
+  label,
+  hint,
+  className,
+}: {
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+  disabled?: boolean;
+  name?: string;
+  id?: string;
+  label: string;
+  hint?: string;
+  className?: string;
+}) {
+  return (
+    <label
+      htmlFor={id}
+      className={cx(
+        "group flex items-start justify-between gap-4 rounded-lg border border-transparent py-1 text-sm transition-colors",
+        disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer",
+        className,
+      )}
+    >
+      <span className="min-w-0 flex-1">
+        <span className="block font-medium text-ink transition-colors group-hover:text-brand">{label}</span>
+        {hint && <span className="mt-0.5 block text-xs leading-5 text-muted">{hint}</span>}
+      </span>
+      <span className="relative mt-0.5 inline-flex shrink-0 items-center">
+        <input
+          id={id}
+          type="checkbox"
+          name={name}
+          checked={checked}
+          disabled={disabled}
+          onChange={(e) => onCheckedChange(e.target.checked)}
+          className="peer sr-only"
+          role="switch"
+          aria-checked={checked}
+        />
+        <span
+          aria-hidden
+          className={cx(
+            "relative inline-flex h-6 w-11 items-center rounded-full border transition-colors duration-150 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand",
+            checked
+              ? "border-brand bg-brand"
+              : "border-slate-300 bg-slate-200 group-hover:border-slate-400",
+          )}
+        >
+          <span
+            className={cx(
+              "inline-block size-4 rounded-full bg-white shadow-xs transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]",
+              checked ? "translate-x-5.5" : "translate-x-0.5",
+            )}
+          />
+        </span>
+      </span>
+    </label>
   );
 }
 
@@ -179,9 +274,9 @@ export function BackLink({ href, children }: { href: string; children: ReactNode
   return (
     <Link
       href={href}
-      className="mb-3 inline-flex min-h-8 items-center gap-1.5 rounded-md text-sm font-medium text-muted transition-colors hover:text-brand"
+      className="mb-3 inline-flex min-h-8 items-center gap-1.5 rounded-md text-sm font-medium text-ink/80 underline decoration-line underline-offset-4 transition-colors hover:text-brand hover:decoration-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
     >
-      <ArrowLeft className="size-4" aria-hidden />
+      <ArrowLeft className="size-4 text-brand" aria-hidden />
       {children}
     </Link>
   );
@@ -314,6 +409,18 @@ export function TableWrap({ children }: { children: ReactNode }) {
 export const th = "border-b border-line bg-surface px-4 py-3 text-xs font-semibold tracking-wider text-muted uppercase";
 export const td = "border-t border-line/80 px-4 py-3.5 align-middle";
 
+function buildPageRange(current: number, total: number): (number | "ellipsis")[] {
+  if (total <= 5) return Array.from({ length: total }, (_, i) => i + 1);
+  const pages: (number | "ellipsis")[] = [1];
+  const start = Math.max(2, current - 1);
+  const end = Math.min(total - 1, current + 1);
+  if (start > 2) pages.push("ellipsis");
+  for (let p = start; p <= end; p++) pages.push(p);
+  if (end < total - 1) pages.push("ellipsis");
+  pages.push(total);
+  return pages;
+}
+
 export function Pagination({
   page,
   pageSize,
@@ -327,21 +434,79 @@ export function Pagination({
 }) {
   const pages = Math.max(1, Math.ceil(total / pageSize));
   if (pages <= 1) return null;
+  const range = buildPageRange(page, pages);
+  const from = (page - 1) * pageSize + 1;
+  const to = Math.min(total, page * pageSize);
+
   return (
-    <nav aria-label="Pagination" className="mt-4 flex items-center justify-between text-sm">
-      <span className="text-muted">
-        Page {page} of {pages} · {total} total
+    <nav
+      aria-label="Pagination"
+      className="mt-5 flex flex-col gap-3 border-t border-line pt-4 text-sm sm:flex-row sm:items-center sm:justify-between"
+    >
+      <span className="tabular-nums text-xs text-muted">
+        Showing <strong className="font-semibold text-ink">{from}–{to}</strong> of{" "}
+        <strong className="font-semibold text-ink">{total}</strong>
       </span>
-      <div className="flex gap-2">
-        {page > 1 && (
-          <ButtonLink variant="secondary" href={hrefFor(page - 1)}>
+      <div className="flex flex-wrap items-center gap-1.5">
+        {page > 1 ? (
+          <ButtonLink variant="secondary" href={hrefFor(page - 1)} className="min-h-9 px-3 text-xs">
+            <ChevronLeft className="size-3.5" aria-hidden />
             Previous
           </ButtonLink>
+        ) : (
+          <span
+            aria-disabled="true"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-line bg-surface/60 px-3 text-xs font-semibold text-muted/60"
+          >
+            <ChevronLeft className="size-3.5" aria-hidden />
+            Previous
+          </span>
         )}
-        {page < pages && (
-          <ButtonLink variant="secondary" href={hrefFor(page + 1)}>
+
+        <div className="hidden items-center gap-1 sm:flex">
+          {range.map((entry, i) =>
+            entry === "ellipsis" ? (
+              <span key={`e-${i}`} className="px-1.5 text-xs text-muted" aria-hidden>
+                …
+              </span>
+            ) : entry === page ? (
+              <span
+                key={entry}
+                aria-current="page"
+                className="grid min-h-9 min-w-9 place-items-center rounded-lg bg-brand px-2.5 text-xs font-semibold tabular-nums text-white"
+              >
+                {entry}
+              </span>
+            ) : (
+              <Link
+                key={entry}
+                href={hrefFor(entry)}
+                aria-label={`Go to page ${entry}`}
+                className="grid min-h-9 min-w-9 place-items-center rounded-lg border border-line bg-white px-2.5 text-xs font-semibold tabular-nums text-ink transition-colors hover:border-brand/45 hover:bg-brand-soft/40 hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+              >
+                {entry}
+              </Link>
+            ),
+          )}
+        </div>
+
+        <span className="px-2 text-xs font-medium tabular-nums text-muted sm:hidden">
+          {page} / {pages}
+        </span>
+
+        {page < pages ? (
+          <ButtonLink variant="secondary" href={hrefFor(page + 1)} className="min-h-9 px-3 text-xs">
             Next
+            <ChevronRight className="size-3.5" aria-hidden />
           </ButtonLink>
+        ) : (
+          <span
+            aria-disabled="true"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-line bg-surface/60 px-3 text-xs font-semibold text-muted/60"
+          >
+            Next
+            <ChevronRight className="size-3.5" aria-hidden />
+          </span>
         )}
       </div>
     </nav>

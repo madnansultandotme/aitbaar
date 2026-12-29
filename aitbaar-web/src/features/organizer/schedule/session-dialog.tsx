@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import type { SessionType, Speaker } from "@/generated/prisma/client";
 import type { SessionWithSpeakers } from "@/lib/services/session.service";
 import { ModalDialog } from "@/components/modal-dialog";
-import { Button, Input, Textarea } from "@/components/ui";
+import { Button, Checkbox, Input, Select, Textarea } from "@/components/ui";
 import { X } from "lucide-react";
 import { toast } from "sonner";
 
@@ -191,21 +191,20 @@ export function SessionDialog({
             <label htmlFor="type" className="mb-1 block text-sm font-medium">
               Session Type <span className="text-destructive">*</span>
             </label>
-            <select
+            <Select
               id="type"
               value={formData.type}
               onChange={(e) =>
                 setFormData((prev) => ({ ...prev, type: e.target.value as SessionType }))
               }
               required
-              className="block w-full min-h-11 rounded-lg border border-line bg-white px-3.5 text-base text-ink shadow-xs transition-colors hover:border-slate-300 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15 sm:text-sm"
             >
               {SESSION_TYPES.map((type) => (
                 <option key={type.value} value={type.value}>
                   {type.label}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
 
           {/* Title */}
@@ -317,11 +316,9 @@ export function SessionDialog({
                     key={speaker.id}
                     className="flex cursor-pointer items-center gap-3 rounded p-2 hover:bg-surface"
                   >
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={selectedSpeakerIds.includes(speaker.id)}
                       onChange={() => toggleSpeaker(speaker.id)}
-                      className="h-4 w-4 rounded border-line"
                     />
                     <div className="flex flex-1 items-center gap-2">
                       {speaker.photoUrl && (

@@ -53,9 +53,9 @@ export default async function TemplatesPage() {
                 </div>
                 <div className="flex flex-1 flex-col justify-between gap-3 p-4">
                   <div className="flex items-start justify-between gap-2">
-                    <p className="font-semibold text-ink transition-colors group-hover:text-brand">{t.name}</p>
+                    <p className="font-semibold text-ink underline decoration-line underline-offset-4 transition-colors group-hover:text-brand group-hover:decoration-brand">{t.name}</p>
                     <ArrowUpRight
-                      className="mt-0.5 size-4 shrink-0 text-muted/60 transition-colors duration-150 group-hover:text-brand"
+                      className="mt-0.5 size-4 shrink-0 text-brand/70 transition-colors duration-150 group-hover:text-brand"
                       aria-hidden
                     />
                   </div>

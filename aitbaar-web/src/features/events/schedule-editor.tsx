@@ -2,7 +2,7 @@
 
 import { Plus, Trash2 } from "lucide-react";
 import { useId, useMemo, useState } from "react";
-import { Button, Field, Input, Notice } from "@/components/ui";
+import { Button, Field, Input, Notice, Radio } from "@/components/ui";
 import { formatDateOnly, generateDateRange, MAX_EVENT_DAYS, parseDateOnly } from "@/lib/events/schedule";
 
 export interface ScheduleRow {
@@ -209,12 +209,11 @@ export function ScheduleEditor({
               },
             ].map((o) => (
               <label key={o.value} className="flex cursor-pointer items-start gap-3 text-sm">
-                <input
-                  type="radio"
+                <Radio
                   name={`${uid}-mode`}
                   checked={checkInMode === o.value}
                   onChange={() => setCheckInMode(o.value)}
-                  className="mt-1 size-4 accent-brand"
+                  className="mt-1"
                 />
                 <span>
                   <span className="font-medium">{o.title}</span>

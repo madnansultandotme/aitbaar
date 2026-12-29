@@ -77,9 +77,9 @@ export default async function EventLayout({ children, params }: EventLayoutProps
     <div>
       {/* Purposeful breadcrumb showing exact organizer context */}
       <nav aria-label="Breadcrumb" className="mb-4 flex items-center gap-1.5 text-xs font-medium text-muted">
-        <Link href="/organizer" className="hover:text-brand">Organizer</Link>
+        <Link href="/organizer" className="text-brand underline decoration-brand/30 underline-offset-4 transition-colors hover:decoration-brand">Organizer</Link>
         <ChevronRight className="size-3.5 shrink-0 text-muted/60" aria-hidden />
-        <Link href="/organizer/events" className="hover:text-brand">Events</Link>
+        <Link href="/organizer/events" className="text-brand underline decoration-brand/30 underline-offset-4 transition-colors hover:decoration-brand">Events</Link>
         <ChevronRight className="size-3.5 shrink-0 text-muted/60" aria-hidden />
         <span className="truncate font-semibold text-ink">{event.name}</span>
       </nav>

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, ChevronDown, History, Info, Settings2, Share2 } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronRight, History, Info, Settings2, Share2 } from "lucide-react";
 import { requirePageEventAccess } from "@/lib/auth/authorization";
 import { db } from "@/lib/db/client";
 import { getEventWithStats } from "@/server/services/event.service";
@@ -205,10 +205,13 @@ export default async function EventOverviewPage({ params }: { params: Promise<{ 
                 <Link
                   key={step.label}
                   href={step.href}
-                  className="group block space-y-1.5 rounded-lg p-1.5 -mx-1.5 transition-colors hover:bg-surface/70"
+                  className="group block space-y-1.5 rounded-lg border border-transparent p-2 -mx-2 transition-colors hover:border-line hover:bg-surface/70 focus-visible:outline-2 focus-visible:outline-brand"
                 >
-                  <div className="flex items-baseline justify-between gap-2 text-xs">
-                    <span className="font-semibold text-ink group-hover:text-brand">{step.label}</span>
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="inline-flex items-center gap-1 font-semibold text-ink underline decoration-line underline-offset-4 transition-colors group-hover:text-brand group-hover:decoration-brand">
+                      {step.label}
+                      <ChevronRight className="size-3.5 text-brand/60 transition-colors group-hover:text-brand" aria-hidden />
+                    </span>
                     <span className="tabular-nums text-muted">
                       <strong className="text-sm font-bold text-ink">{step.value}</strong> · {step.note}
                     </span>
@@ -264,7 +267,7 @@ export default async function EventOverviewPage({ params }: { params: Promise<{ 
             <h2 id="schedule-heading" className="text-xs font-semibold tracking-[0.14em] text-muted uppercase">
               Multi-day progress
             </h2>
-            <Link href={`${basePath}/attendance`} className="text-xs font-semibold text-brand hover:underline">
+            <Link href={`${basePath}/attendance`} className="text-xs font-semibold text-brand underline decoration-brand/35 underline-offset-4 transition-colors hover:decoration-brand">
               Manage check-in
             </Link>
           </div>
@@ -342,7 +345,7 @@ export default async function EventOverviewPage({ params }: { params: Promise<{ 
           <div>
             <div className="mb-3 flex items-center justify-between gap-2">
               <h3 className="text-sm font-semibold text-ink">Information</h3>
-              <Link href={`${basePath}/settings`} className="text-xs font-semibold text-brand hover:underline">
+              <Link href={`${basePath}/settings`} className="text-xs font-semibold text-brand underline decoration-brand/35 underline-offset-4 transition-colors hover:decoration-brand">
                 Edit details
               </Link>
             </div>

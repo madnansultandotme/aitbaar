@@ -212,7 +212,7 @@ export function EventJourney({
         </p>
         <Link
           href={activeStage.href}
-          className="inline-flex shrink-0 items-center gap-1 self-start font-semibold text-brand transition-colors hover:text-brand-hover sm:self-center"
+          className="inline-flex shrink-0 items-center gap-1 self-start font-semibold text-brand underline decoration-brand/35 underline-offset-4 transition-colors hover:text-brand-hover hover:decoration-brand sm:self-center"
         >
           {activeStage.cta}
           <ArrowRight className="size-3.5" aria-hidden />
