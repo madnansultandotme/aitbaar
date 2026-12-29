@@ -133,6 +133,46 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
             </Suspense>
           </div>
         </section>
+
+        <section id="how-it-works" className="scroll-mt-24 border-y border-line bg-surface py-14 sm:py-16">
+          <div className="mx-auto max-w-7xl px-4 lg:px-8">
+            <div className="max-w-2xl">
+              <p className="text-sm font-semibold uppercase tracking-[0.14em] text-brand">From joining to proof</p>
+              <h2 className="mt-2 text-2xl font-bold tracking-tight text-ink sm:text-3xl">A clear path through every event</h2>
+              <p className="mt-3 text-sm leading-6 text-muted">Aitbaar connects event registration, verified attendance, and certificates in one place.</p>
+            </div>
+            <ol className="mt-8 grid gap-7 sm:grid-cols-3 sm:gap-8">
+              <li>
+                <p className="text-xs font-semibold uppercase tracking-wide text-brand">01 · Discover</p>
+                <h3 className="mt-2 font-semibold text-ink">Choose an event</h3>
+                <p className="mt-1.5 text-sm leading-6 text-muted">Find a public event and follow its registration details.</p>
+              </li>
+              <li>
+                <p className="text-xs font-semibold uppercase tracking-wide text-brand">02 · Attend</p>
+                <h3 className="mt-2 font-semibold text-ink">Check in when you arrive</h3>
+                <p className="mt-1.5 text-sm leading-6 text-muted">Your attendance is recorded for the event and the day you attend.</p>
+              </li>
+              <li>
+                <p className="text-xs font-semibold uppercase tracking-wide text-brand">03 · Keep your record</p>
+                <h3 className="mt-2 font-semibold text-ink">Access eligible certificates</h3>
+                <p className="mt-1.5 text-sm leading-6 text-muted">If the organizer offers certificates, find yours in the participant portal.</p>
+              </li>
+            </ol>
+          </div>
+        </section>
+
+        <section id="verification" className="scroll-mt-24 py-14 sm:py-16">
+          <div className="mx-auto flex max-w-7xl flex-col gap-5 px-4 sm:flex-row sm:items-center sm:justify-between lg:px-8">
+            <div className="max-w-2xl">
+              <p className="text-sm font-semibold uppercase tracking-[0.14em] text-brand">Trust, made checkable</p>
+              <h2 className="mt-2 text-2xl font-bold tracking-tight text-ink sm:text-3xl">Certificates others can verify</h2>
+              <p className="mt-3 text-sm leading-6 text-muted">Enter a certificate ID or scan its QR code to check its authenticity against Aitbaar’s certificate records.</p>
+            </div>
+            <Link href="/verify" className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg border border-line bg-white px-4 font-semibold text-ink transition-colors hover:bg-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+              Verify a certificate
+            </Link>
+          </div>
+        </section>
       </main>
 
       <SiteFooter variant="full" />
