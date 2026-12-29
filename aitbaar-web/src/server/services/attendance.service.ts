@@ -10,6 +10,7 @@ import { getEventStats } from "@/server/repositories/event.repository";
 import { writeAudit } from "./audit.service";
 import { syncAttendanceState } from "./event-days";
 import { isLiveCodeValid } from "@/lib/security/checkin-code";
+import { refreshReputationAfterAttendance } from "@/server/services/reputation.service";
 import { Prisma, type CheckInMode } from "@/generated/prisma/client";
 
 const TOKEN_PATTERN = /^[A-Za-z0-9]{8,32}$/;
@@ -38,6 +39,7 @@ export async function openAttendance(actor: Actor, eventId: string, dayId?: stri
   await assertEventAccess(actor, eventId);
   const { day } = await pickDay(eventId, dayId);
   return db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "Event" WHERE "id" = ${eventId} FOR UPDATE`;
     const event = await tx.event.findUniqueOrThrow({ where: { id: eventId } });
     const current = await tx.eventDay.findUniqueOrThrow({ where: { id: day.id } });
     if (current.attendanceStatus === "OPEN") throw new AppError("INVALID_TRANSITION", `${dayName(current)} is already open.`);
@@ -73,6 +75,7 @@ export async function openAttendance(actor: Actor, eventId: string, dayId?: stri
 export async function closeAttendance(actor: Actor, eventId: string, dayId?: string) {
   await assertEventAccess(actor, eventId);
   return db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "Event" WHERE "id" = ${eventId} FOR UPDATE`;
     const open = await tx.eventDay.findMany({
       where: { eventId, attendanceStatus: "OPEN", ...(dayId ? { id: dayId } : {}) },
       orderBy: { dayNumber: "asc" },
@@ -108,6 +111,7 @@ export async function closeAttendance(actor: Actor, eventId: string, dayId?: str
 export async function setCheckInMode(actor: Actor, eventId: string, mode: CheckInMode) {
   await assertEventAccess(actor, eventId);
   return db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "Event" WHERE "id" = ${eventId} FOR UPDATE`;
     const event = await tx.event.findUniqueOrThrow({ where: { id: eventId }, include: { days: true } });
     if (event.checkInMode === mode) return event;
     if (event.days.some((d) => d.attendanceStatus === "OPEN")) {
@@ -249,6 +253,19 @@ export async function markAttendance(token: string, emailInput: string, ctx: { i
 
   try {
     await db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Event" WHERE "id" = ${event.id} FOR UPDATE`;
+      const currentEvent = await tx.event.findUniqueOrThrow({ where: { id: event.id }, select: { status: true } });
+      const currentDay = await tx.eventDay.findFirst({ where: { id: day.id, eventId: event.id, attendanceStatus: "OPEN" }, select: { id: true } });
+      if (!currentDay || currentEvent.status === "CANCELLED" || currentEvent.status === "COMPLETED" || currentEvent.status === "DRAFT") {
+        throw new AppError("ATTENDANCE_CLOSED", "Attendance is currently closed.");
+      }
+      const eligible = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+        SELECT r."id" FROM "Registration" r
+        WHERE r."eventId" = ${event.id} AND r."participantId" = ${registration.participantId} AND r."status" = 'GOING'
+          AND EXISTS (SELECT 1 FROM "RegistrationDay" rd WHERE rd."registrationId" = r."id" AND rd."dayId" = ${day.id})
+        FOR UPDATE OF r
+      `);
+      if (!eligible.length) throw new AppError("NOT_REGISTERED", "This email is not registered for this event.");
       const record = await tx.attendance.create({
         data: { eventId: event.id, dayId: day.id, participantId: registration.participantId, status: "PRESENT" },
       });
@@ -269,6 +286,7 @@ export async function markAttendance(token: string, emailInput: string, ctx: { i
     }
     throw e;
   }
+  await refreshReputationAfterAttendance(event.id, [registration.participantId]);
   return { eventName: event.name, dayNumber: day.dayNumber, totalDays: event.days.length, dayLabel: day.label };
 }
 
@@ -455,6 +473,18 @@ export async function setAttendanceManually(
   }
 
   await db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "Event" WHERE "id" = ${eventId} FOR UPDATE`;
+    const event = await tx.event.findUniqueOrThrow({ where: { id: eventId }, select: { status: true } });
+    if (event.status === "COMPLETED" || event.status === "CANCELLED") {
+      throw new AppError("INVALID_TRANSITION", "Attendance can no longer be changed for a completed or cancelled event.");
+    }
+    const eligible = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+      SELECT r."id" FROM "Registration" r
+      WHERE r."eventId" = ${eventId} AND r."participantId" = ${participantId} AND r."status" = 'GOING'
+        AND EXISTS (SELECT 1 FROM "RegistrationDay" rd WHERE rd."registrationId" = r."id" AND rd."dayId" = ${day.id})
+      FOR UPDATE OF r
+    `);
+    if (!eligible.length) throw new AppError("NOT_REGISTERED", "Only guests who are Going can be marked present.");
     const before = await tx.attendance.findUnique({ where: { dayId_participantId: { dayId: day.id, participantId } } });
     if (present && !before) {
       await tx.attendance.create({ data: { eventId, dayId: day.id, participantId, status: "PRESENT" } });
@@ -481,6 +511,7 @@ export async function setAttendanceManually(
       tx,
     );
   });
+  await refreshReputationAfterAttendance(eventId, [participantId]);
 }
 
 /** Bulk manual attendance marking for multiple participants on one day. Maximum 500 participants per operation. */
@@ -498,10 +529,22 @@ export async function setBulkAttendance(
   if (participantIds.length > 500) {
     throw new AppError("INVALID_INPUT", "At most 500 participants are allowed per bulk operation.");
   }
+  participantIds = [...new Set(participantIds)];
 
   const { day } = await pickDay(eventId, dayId);
 
-  return db.$transaction(async (tx) => {
+  const result = await db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "Event" WHERE "id" = ${eventId} FOR UPDATE`;
+    const event = await tx.event.findUniqueOrThrow({ where: { id: eventId }, select: { status: true } });
+    if (event.status === "COMPLETED" || event.status === "CANCELLED") {
+      throw new AppError("INVALID_TRANSITION", "Attendance can no longer be changed for a completed or cancelled event.");
+    }
+    await tx.$queryRaw(Prisma.sql`
+      SELECT r."id" FROM "Registration" r
+      JOIN "RegistrationDay" rd ON rd."registrationId" = r."id" AND rd."dayId" = ${day.id}
+      WHERE r."eventId" = ${eventId} AND r."participantId" IN (${Prisma.join(participantIds)}) AND r."status" = 'GOING'
+      FOR UPDATE OF r
+    `);
     // NEW: Verify all participants are registered for this specific day
     const registeredForDay = await tx.registrationDay.findMany({
       where: {
@@ -582,6 +625,8 @@ export async function setBulkAttendance(
 
     return { affected, total: participantIds.length };
   });
+  await refreshReputationAfterAttendance(eventId, participantIds);
+  return result;
 }
 
 export interface OfflineAttendanceMutationInput {
@@ -734,13 +779,17 @@ export async function batchOfflineAttendance(
     throw new AppError("INVALID_INPUT", "At most 200 attendance mutations are allowed per request.");
   }
 
-  return db.$transaction(async (tx) => {
+  const result = await db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "Event" WHERE "id" = ${eventId} FOR UPDATE`;
     const event = await tx.event.findUnique({
       where: { id: eventId },
-      select: { id: true, createdBy: { select: OWNER_STATE_SELECT } },
+      select: { id: true, status: true, createdBy: { select: OWNER_STATE_SELECT } },
     });
     if (!event) throw new AppError("NOT_FOUND", "Event not found.");
     if (isOwnerInactive(event.createdBy)) throw new AppError("FORBIDDEN", "This organizer account is suspended.");
+    if (event.status === "COMPLETED" || event.status === "CANCELLED" || event.status === "DRAFT") {
+      throw new AppError("ATTENDANCE_CLOSED", "Attendance can no longer be changed for this event.");
+    }
 
     const results: OfflineMutationResult[] = [];
     for (const raw of mutations) {
@@ -800,13 +849,19 @@ export async function batchOfflineAttendance(
         results.push({ ...base, outcome: "rejected", reason: "Day does not belong to this event." });
         continue;
       }
-      const registration = await tx.registration.findUnique({
+      const eligible = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+        SELECT r."id" FROM "Registration" r
+        JOIN "RegistrationDay" rd ON rd."registrationId" = r."id" AND rd."dayId" = ${dayId}
+        WHERE r."eventId" = ${eventId} AND r."participantId" = ${participantId} AND r."status" = 'GOING'
+        FOR UPDATE OF r
+      `);
+      const registration = eligible.length ? await tx.registration.findUnique({
         where: { eventId_participantId: { eventId, participantId } },
         select: {
           status: true,
           registeredDays: { where: { dayId }, select: { dayId: true } },
         },
-      });
+      }) : null;
       if (!registration || registration.status !== "GOING" || registration.registeredDays.length === 0) {
         results.push({ ...base, outcome: "rejected", reason: "Participant is not confirmed for this event day." });
         continue;
@@ -904,4 +959,9 @@ export async function batchOfflineAttendance(
     }
     return { results, serverTime: new Date() };
   });
+  const changedParticipantIds = result.results
+    .filter((item) => item.outcome === "applied")
+    .map((item) => item.participantId);
+  await refreshReputationAfterAttendance(eventId, changedParticipantIds);
+  return result;
 }

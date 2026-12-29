@@ -6,6 +6,9 @@ import { SiteHeader } from "@/components/site/site-header";
 import { SiteFooter } from "@/components/site/site-footer";
 import { EventsGrid, type LandingEvent } from "@/features/landing/events-grid";
 import { EventsGridSkeleton } from "@/features/landing/events-grid-skeleton";
+import { Button, Field, Select } from "@/components/ui";
+import { EVENT_CATEGORY_LABEL, EVENT_CATEGORY_OPTIONS, EVENT_CATEGORY_VALUES } from "@/lib/events/categories";
+import type { EventCategory } from "@/generated/prisma/client";
 
 export const metadata = {
   title: "Discover Events | Aitbaar",
@@ -13,7 +16,7 @@ export const metadata = {
     "Discover meetups, workshops, and experiences. Find your community, attend events, and earn verifiable certificates.",
 };
 
-async function EventsFeed({ isSignedIn }: { isSignedIn: boolean }) {
+async function EventsFeed({ isSignedIn, category }: { isSignedIn: boolean; category: EventCategory | null }) {
   let events: LandingEvent[] = [];
   let unavailable = false;
 
@@ -22,6 +25,7 @@ async function EventsFeed({ isSignedIn }: { isSignedIn: boolean }) {
       where: {
         visibility: "public",
         status: { in: ["PUBLISHED", "ATTENDANCE_OPEN", "ONGOING"] },
+        ...(category ? { category } : {}),
         OR: [
           { date: { gte: new Date() } },
           { status: { in: ["ATTENDANCE_OPEN", "ONGOING"] } },
@@ -38,6 +42,7 @@ async function EventsFeed({ isSignedIn }: { isSignedIn: boolean }) {
         city: true,
         neighborhood: true,
         status: true,
+        category: true,
         heroImage: true,
       },
       orderBy: [{ date: "asc" }, { createdAt: "desc" }],
@@ -48,11 +53,12 @@ async function EventsFeed({ isSignedIn }: { isSignedIn: boolean }) {
     unavailable = true;
   }
 
-  return <EventsGrid events={events} unavailable={unavailable} isSignedIn={isSignedIn} />;
+  return <EventsGrid events={events} unavailable={unavailable} isSignedIn={isSignedIn} selectedCategory={category} />;
 }
 
-export default async function LandingPage() {
-  const user = await getCurrentUser();
+export default async function LandingPage({ searchParams }: { searchParams: Promise<{ category?: string }> }) {
+  const [{ category: rawCategory }, user] = await Promise.all([searchParams, getCurrentUser()]);
+  const category = EVENT_CATEGORY_VALUES.includes(rawCategory as EventCategory) ? rawCategory as EventCategory : null;
 
   return (
     <div className="flex min-h-screen flex-col bg-white">
@@ -109,8 +115,19 @@ export default async function LandingPage() {
                 Explore public events wherever they’re happening. Event listings don’t require location coordinates.
               </p>
             </div>
+            <form action="/" method="get" className="mb-6 flex flex-wrap items-end gap-3" aria-label="Filter events by category">
+              <Field label="Category" htmlFor="event-category-filter">
+                <Select id="event-category-filter" name="category" defaultValue={category ?? "ALL"}>
+                  <option value="ALL">All categories</option>
+                  {EVENT_CATEGORY_OPTIONS.map(([value]) => (
+                    <option key={value} value={value}>{EVENT_CATEGORY_LABEL[value]}</option>
+                  ))}
+                </Select>
+              </Field>
+              <Button type="submit" variant="secondary">Apply filter</Button>
+            </form>
             <Suspense fallback={<EventsGridSkeleton />}>
-              <EventsFeed isSignedIn={Boolean(user)} />
+              <EventsFeed isSignedIn={Boolean(user)} category={category} />
             </Suspense>
           </div>
         </section>

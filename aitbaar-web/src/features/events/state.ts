@@ -4,11 +4,12 @@ import type { EventStatus } from "@/generated/prisma/client";
 /** Controlled event workflow. Anything not listed here is rejected. */
 export const EVENT_TRANSITIONS: Record<EventStatus, readonly EventStatus[]> = {
   DRAFT: ["PUBLISHED"],
-  PUBLISHED: ["DRAFT", "ONGOING", "ATTENDANCE_OPEN"],
-  ONGOING: ["ATTENDANCE_OPEN", "COMPLETED"],
-  ATTENDANCE_OPEN: ["ATTENDANCE_CLOSED"],
-  ATTENDANCE_CLOSED: ["ATTENDANCE_OPEN", "COMPLETED"],
+  PUBLISHED: ["DRAFT", "ONGOING", "ATTENDANCE_OPEN", "CANCELLED"],
+  ONGOING: ["ATTENDANCE_OPEN", "COMPLETED", "CANCELLED"],
+  ATTENDANCE_OPEN: ["ATTENDANCE_CLOSED", "CANCELLED"],
+  ATTENDANCE_CLOSED: ["ATTENDANCE_OPEN", "COMPLETED", "CANCELLED"],
   COMPLETED: [],
+  CANCELLED: [],
 };
 
 export function canTransition(from: EventStatus, to: EventStatus): boolean {
@@ -28,4 +29,5 @@ export const EVENT_STATUS_LABEL: Record<EventStatus, string> = {
   ATTENDANCE_OPEN: "Attendance open",
   ATTENDANCE_CLOSED: "Attendance closed",
   COMPLETED: "Completed",
+  CANCELLED: "Cancelled",
 };

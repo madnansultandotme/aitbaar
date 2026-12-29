@@ -14,6 +14,7 @@ import {
 } from "@/server/services/participant-access.service";
 import { generateCertificate } from "@/server/services/certificate.service";
 import { markAttendance } from "@/server/services/attendance.service";
+import { setParticipantLeaderboardPreference } from "@/server/services/reputation.service";
 
 const ip = async () => ipFromHeaders(await headers());
 
@@ -45,6 +46,17 @@ export async function verifyOtpAction(_prev: FormState | null, fd: FormData): Pr
       maxAge: maxAgeSeconds,
     });
     return { ok: true };
+  });
+}
+
+export async function updateLeaderboardPreferenceAction(_prev: FormState | null, fd: FormData): Promise<FormState> {
+  return formAction(async () => {
+    const participant = await requireParticipant();
+    await setParticipantLeaderboardPreference(participant.id, {
+      enabled: fd.get("enabled") === "on",
+      displayName: str(fd, "displayName"),
+    });
+    return { ok: true, message: fd.get("enabled") === "on" ? "Your public leaderboard profile is saved." : "Your leaderboard profile is now private." };
   });
 }
 

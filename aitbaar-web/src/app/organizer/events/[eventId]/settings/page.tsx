@@ -29,6 +29,7 @@ export default async function EventSettingsPage({ params }: { params: Promise<{ 
             name: event.name,
             description: event.description ?? "",
             location: event.location ?? "",
+            category: event.category,
             certificateCode: event.certificateCode,
             days: event.days.map((d) => ({
               id: d.id,

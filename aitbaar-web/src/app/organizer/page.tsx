@@ -16,6 +16,8 @@ import {
 import { requirePageOrganizer } from "@/lib/auth/authorization";
 import { getDashboardSummary } from "@/server/services/event.service";
 import { ensureOrganizerProfile } from "@/server/services/organizer-profile.service";
+import { getOrganizerReputation } from "@/server/services/reputation.service";
+import { AchievementList } from "@/features/reputation/achievement-badge";
 import { organizerUrl } from "@/lib/qr";
 import { Badge, ButtonLink, Card, EmptyState, Input, PageHeader, ProgressBar, StatCard, TableWrap, td, th } from "@/components/ui";
 import { CopyButton } from "@/components/client";
@@ -25,7 +27,11 @@ export const metadata = { title: "Dashboard" };
 
 export default async function OrganizerDashboard() {
   const user = await requirePageOrganizer();
-  const [s, profile] = await Promise.all([getDashboardSummary(user), ensureOrganizerProfile(user)]);
+  const profile = await ensureOrganizerProfile(user);
+  const [s, reputation] = await Promise.all([
+    getDashboardSummary(user),
+    getOrganizerReputation(user.id),
+  ]);
   const publicUrl = organizerUrl(profile.slug);
 
   const steps = [
@@ -80,6 +86,38 @@ export default async function OrganizerDashboard() {
           <StatCard label="Present" value={s.attendance} icon={<UserCheck />} hint="Checked in" />
           <StatCard label="Certificates" value={s.certificates} icon={<FileBadge2 />} hint="Issued & verifiable" />
         </div>
+      </section>
+
+      <section aria-labelledby="reputation-heading" className="mt-8">
+        <Card className="p-5 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <h2 id="reputation-heading" className="text-lg font-semibold text-ink">Community impact</h2>
+              <p className="mt-1 text-sm text-muted">Recognition is earned from verified attendance at completed public events.</p>
+            </div>
+            <div className="text-right">
+              <p className="text-2xl font-semibold tabular-nums text-ink">{reputation?.metrics.score.toLocaleString() ?? "0"}</p>
+              <p className="text-xs text-muted">impact points</p>
+            </div>
+          </div>
+          {reputation ? (
+            <>
+              <p className="mt-3 text-sm text-muted">
+                {reputation.metrics.qualifyingEvents} qualifying events · {reputation.metrics.uniqueParticipants} unique attendees
+                {reputation.metrics.eligibleRegistrations > 0
+                  ? ` · ${Math.round(reputation.metrics.attendanceRate * 100)}% verified attendance across ${reputation.metrics.eligibleRegistrations} finalized places`
+                  : " · attendance reliability appears after a completed event has a saved roster"}
+              </p>
+              <div className="mt-4"><AchievementList achievements={reputation.achievements} /></div>
+            </>
+          ) : (
+            <p className="mt-3 text-sm text-muted">Your impact metrics will appear after a public event is completed and attendance is verified.</p>
+          )}
+          <div className="mt-4 flex flex-wrap gap-4 text-sm font-semibold">
+            <Link href="/leaderboard?tab=organizers" className="text-brand underline">Organizer leaderboard</Link>
+            <Link href={`/o/${profile.slug}`} className="text-brand underline">View public profile</Link>
+          </div>
+        </Card>
       </section>
 
       {s.live.length > 0 && (

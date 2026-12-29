@@ -8,6 +8,7 @@ import { assertEventAccess, assertTemplateAccess, type Actor } from "@/lib/auth/
 import { assertTransition } from "@/features/events/state";
 import { countPresentPeople, findEvents, getEventStats, GOING_ONLY, withPresentCounts } from "@/server/repositories/event.repository";
 import { writeAudit } from "./audit.service";
+import { refreshOrganizerAchievementsForEvent, refreshParticipantAchievementsForEvent } from "./reputation.service";
 import { ensureOrganizerProfile } from "./organizer-profile.service";
 import { reconcileCompletionSettings, syncAttendanceState } from "./event-days";
 import { DEFAULT_TICKET_NAME } from "@/lib/registration/tickets";
@@ -47,6 +48,7 @@ export async function createEvent(actor: Actor, raw: unknown) {
             description: input.description,
             ...firstDayFields(days),
             location: input.location,
+            category: input.category,
             certificateCode,
             checkInMode,
             attendanceToken: generateToken(10),
@@ -99,6 +101,7 @@ export async function updateEvent(actor: Actor, eventId: string, raw: unknown) {
 
   return db.$transaction(
     async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Event" WHERE "id" = ${eventId} FOR UPDATE`;
       const event = await tx.event.findUniqueOrThrow({
         where: { id: eventId },
         include: {
@@ -109,6 +112,12 @@ export async function updateEvent(actor: Actor, eventId: string, raw: unknown) {
         },
       });
       const existing = event.days;
+      if (input.category !== event.category) {
+        const hasAttendance = await tx.attendance.count({ where: { eventId } });
+        if (hasAttendance || event.status === "COMPLETED" || event.status === "CANCELLED") {
+          throw new AppError("CONFLICT", "An event category cannot change after attendance has been recorded or the event has ended.");
+        }
+      }
 
       const desired = resolveDesiredDays(input, existing.map((d) => d.id));
       const keptIds = new Set(desired.filter((d) => d.id).map((d) => d.id as string));
@@ -167,6 +176,7 @@ export async function updateEvent(actor: Actor, eventId: string, raw: unknown) {
           name: input.name,
           description: input.description,
           location: input.location,
+          category: input.category,
           ...firstDayFields(ordered),
           ...(input.certificateCode ? { certificateCode: input.certificateCode } : {}),
           ...reconcileCompletionSettings(event, ordered.length),
@@ -254,15 +264,35 @@ export async function transitionEvent(actor: Actor, eventId: string, to: EventSt
   if (to === "ATTENDANCE_OPEN" || to === "ATTENDANCE_CLOSED") {
     throw new AppError("INVALID_TRANSITION", "Use the attendance controls to open or close attendance.");
   }
-  return db.$transaction(async (tx) => {
+  const updated = await db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "Event" WHERE "id" = ${eventId} FOR UPDATE`;
     const event = await tx.event.findUniqueOrThrow({ where: { id: eventId } });
     assertTransition(event.status, to);
-    // Completing an event, or sending it back to draft, closes check-in on every day.
-    const closesAttendance = to === "COMPLETED" || to === "DRAFT";
+    // Completion, cancellation, and returning to draft close every check-in day.
+    const closesAttendance = to === "COMPLETED" || to === "CANCELLED" || to === "DRAFT";
     if (closesAttendance) await tx.eventDay.updateMany({ where: { eventId }, data: { attendanceStatus: "CLOSED" } });
+    const transitionedAt = new Date();
+    if (to === "COMPLETED") {
+      // This immutable per-registration snapshot is the denominator for future attendance-quality metrics.
+      // It deliberately is not backfilled for old completed events whose historical confirmed roster is unknown.
+      await tx.$executeRaw(Prisma.sql`
+        UPDATE "Registration" r
+        SET "attendanceEligibleAt" = ${transitionedAt}
+        WHERE r."eventId" = ${eventId} AND r."status" = 'GOING' AND r."attendanceEligibleAt" IS NULL
+          AND EXISTS (
+            SELECT 1 FROM "registration_day" rd
+            WHERE rd."registrationId" = r."id"
+          )
+      `);
+    }
     const updated = await tx.event.update({
       where: { id: eventId },
-      data: { status: to, ...(closesAttendance ? { attendanceStatus: "CLOSED" } : {}) },
+      data: {
+        status: to,
+        ...(closesAttendance ? { attendanceStatus: "CLOSED" } : {}),
+        ...(to === "COMPLETED" ? { completedAt: transitionedAt } : {}),
+        ...(to === "CANCELLED" ? { cancelledAt: transitionedAt } : {}),
+      },
     });
     await writeAudit(
       {
@@ -276,6 +306,9 @@ export async function transitionEvent(actor: Actor, eventId: string, to: EventSt
     );
     return updated;
   });
+  if (to === "COMPLETED" || to === "CANCELLED") await refreshParticipantAchievementsForEvent(eventId);
+  if (to === "COMPLETED" || to === "CANCELLED" || to === "DRAFT") await refreshOrganizerAchievementsForEvent(eventId);
+  return updated;
 }
 
 export interface DayCertificateSettings {

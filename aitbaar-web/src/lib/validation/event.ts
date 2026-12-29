@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { scheduleSchema } from "@/lib/events/schedule";
+import { EVENT_CATEGORY_VALUES } from "@/lib/events/categories";
 
 export const CHECK_IN_MODES = ["EVENT_LINK", "DAY_LINKS"] as const;
 export type CheckInModeValue = (typeof CHECK_IN_MODES)[number];
@@ -22,6 +23,7 @@ export const eventInputSchema = z
     name: z.string().trim().min(2, "Event name is required").max(150),
     description: optionalText(2000),
     location: optionalText(200),
+    category: z.enum(EVENT_CATEGORY_VALUES).default("OTHER"),
     certificateCode: z
       .string()
       .trim()
@@ -52,6 +54,7 @@ export const eventInputSchema = z
       name: v.name,
       description: v.description,
       location: v.location,
+      category: v.category,
       certificateCode: v.certificateCode,
       checkInMode: v.checkInMode,
       days: parsed.data,

@@ -30,11 +30,16 @@ export function ActionButton({
           if (confirm && !window.confirm(confirm)) return;
           setError(null);
           start(async () => {
-            const result = await action();
-            if (!result.ok) setError(result.error ?? "Something went wrong. Please try again.");
-            else {
-              router.refresh();
-              onDone?.(result);
+            try {
+              const result = await action();
+              if (!result.ok) setError(result.error ?? "Something went wrong. Please try again.");
+              else {
+                router.refresh();
+                onDone?.(result);
+              }
+            } catch (error) {
+              console.error("Server action request failed", error);
+              setError("This page may be out of date. Reload it and try again.");
             }
           });
         }}

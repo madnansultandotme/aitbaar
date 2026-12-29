@@ -9,6 +9,7 @@ const TONE: Record<EventStatus, "neutral" | "ok" | "warn" | "bad" | "brand"> = {
   ATTENDANCE_OPEN: "ok",
   ATTENDANCE_CLOSED: "warn",
   COMPLETED: "neutral",
+  CANCELLED: "bad",
 };
 
 export function EventStatusBadge({ status }: { status: EventStatus }) {

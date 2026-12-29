@@ -7,9 +7,10 @@ export const PUBLIC_EVENT_STATUSES: EventStatus[] = [
   "ATTENDANCE_OPEN",
   "ATTENDANCE_CLOSED",
   "COMPLETED",
+  "CANCELLED",
 ];
 
-export type PublicEventPhase = "CHECKIN_OPEN" | "TODAY" | "UPCOMING" | "COMPLETED" | "PAST";
+export type PublicEventPhase = "CHECKIN_OPEN" | "TODAY" | "UPCOMING" | "COMPLETED" | "PAST" | "CANCELLED";
 
 export const PUBLIC_PHASE_LABEL: Record<PublicEventPhase, string> = {
   CHECKIN_OPEN: "Check-in open",
@@ -17,6 +18,7 @@ export const PUBLIC_PHASE_LABEL: Record<PublicEventPhase, string> = {
   UPCOMING: "Upcoming",
   COMPLETED: "Completed",
   PAST: "Past",
+  CANCELLED: "Cancelled",
 };
 
 const dayStartUtc = (d: Date) => Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
@@ -30,6 +32,7 @@ export function publicEventPhase(
   event: { startDate: Date; endDate: Date; status: EventStatus; attendanceStatus: AttendanceState },
   now: Date = new Date(),
 ): PublicEventPhase {
+  if (event.status === "CANCELLED") return "CANCELLED";
   if (event.attendanceStatus === "OPEN") return "CHECKIN_OPEN";
   if (event.status === "COMPLETED") return "COMPLETED";
   const today = dayStartUtc(now);

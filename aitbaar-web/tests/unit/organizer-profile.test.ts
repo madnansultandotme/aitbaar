@@ -79,7 +79,7 @@ describe("profile validation", () => {
 describe("what is public", () => {
   it("never includes drafts", () => {
     expect(PUBLIC_EVENT_STATUSES).not.toContain("DRAFT");
-    expect(PUBLIC_EVENT_STATUSES).toEqual(["PUBLISHED", "ONGOING", "ATTENDANCE_OPEN", "ATTENDANCE_CLOSED", "COMPLETED"]);
+    expect(PUBLIC_EVENT_STATUSES).toEqual(["PUBLISHED", "ONGOING", "ATTENDANCE_OPEN", "ATTENDANCE_CLOSED", "COMPLETED", "CANCELLED"]);
   });
 
   it("describes an event's phase for visitors", () => {

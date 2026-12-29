@@ -104,7 +104,7 @@ describe("new registration status", () => {
 });
 
 describe("organizer status changes and guest cancelling", () => {
-  const base = { eventGoing: 0, eventCapacity: null as number | null, ticketGoing: 0, ticketCapacity: null as number | null, hasCertificates: false };
+  const base = { eventGoing: 0, eventCapacity: null as number | null, ticketGoing: 0, ticketCapacity: null as number | null, hasCertificates: false, hasAttendance: false };
 
   it("never approves past event or ticket capacity", () => {
     expect(canChangeStatus({ ...base, from: "PENDING", to: "GOING" })).toEqual({ ok: true });
@@ -114,8 +114,9 @@ describe("organizer status changes and guest cancelling", () => {
     expect(canChangeStatus({ ...base, from: "GOING", to: "WAITLIST", eventGoing: 9, eventCapacity: 5 })).toEqual({ ok: true });
   });
 
-  it("keeps a guest with certificates on GOING", () => {
+  it("keeps a guest with certificates or verified attendance on GOING", () => {
     expect(canChangeStatus({ ...base, from: "GOING", to: "NOT_GOING", hasCertificates: true })).toEqual({ ok: false, reason: "HAS_CERTIFICATES" });
+    expect(canChangeStatus({ ...base, from: "GOING", to: "WAITLIST", hasAttendance: true })).toEqual({ ok: false, reason: "HAS_ATTENDANCE" });
     expect(canChangeStatus({ ...base, from: "GOING", to: "GOING" })).toEqual({ ok: false, reason: "NO_CHANGE" });
   });
 

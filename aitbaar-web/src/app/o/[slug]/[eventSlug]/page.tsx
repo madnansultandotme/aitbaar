@@ -83,6 +83,8 @@ export default async function EventPublicPage({ params }: Props) {
             <Notice tone="ok">
               Check-in is open. Scan the QR code or use the check-in link shared at the event, then enter the email you registered with.
             </Notice>
+          ) : phase === "CANCELLED" ? (
+            <Notice tone="bad">This event has been cancelled. Check-in is closed.</Notice>
           ) : phase === "COMPLETED" || phase === "PAST" ? (
             <Notice>Check-in for this event has ended.</Notice>
           ) : (

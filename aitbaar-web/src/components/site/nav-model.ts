@@ -29,9 +29,10 @@ export function getSiteNav(input: SiteNavInput): { links: NavLink[]; actions: Na
         { href: "#how-it-works", label: "How it works" },
         { href: "#features", label: "Features" },
         { href: "#verification", label: "Verification" },
+        { href: "/leaderboard", label: "Community" },
         portal,
       ]
-    : [portal, { href: "/verify", label: "Verify a certificate" }];
+    : [{ href: "/leaderboard", label: "Community" }, portal, { href: "/verify", label: "Verify a certificate" }];
 
   // An attendee who has verified their email is not an organizer: do not push organizer sign-up at them.
   const actions: NavAction[] = input.dashboardHref

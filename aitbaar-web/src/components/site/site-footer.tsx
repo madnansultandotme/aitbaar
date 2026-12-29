@@ -70,6 +70,7 @@ export async function SiteFooter({ variant = "compact" }: Props) {
           <p className="font-semibold">Participants</p>
           <ul className="mt-3 space-y-2">
             <li><Link href="/certificates" className={link}>{portalLabel}</Link></li>
+            <li><Link href="/leaderboard" className={link}>Community leaderboard</Link></li>
             <li><Link href="/verify" className={link}>Verify a certificate</Link></li>
           </ul>
         </nav>

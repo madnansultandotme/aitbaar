@@ -43,6 +43,7 @@ function eventFields(fd: FormData) {
     name: str(fd, "name"),
     description: str(fd, "description"),
     location: str(fd, "location"),
+    category: str(fd, "category"),
     certificateCode: str(fd, "certificateCode") || undefined,
     checkInMode: str(fd, "checkInMode") || undefined,
     days: parseDays(fd),
@@ -72,8 +73,12 @@ export async function updateEventAction(eventId: string, _prev: FormState | null
 
 export async function transitionEventAction(eventId: string, to: EventStatus): Promise<FormState> {
   return formAction(async () => {
-    await transitionEvent(await requireHost(), eventId, to);
+    const event = await transitionEvent(await requireHost(), eventId, to);
     revalidatePath(`/organizer/events/${eventId}`, "layout");
+    revalidatePath("/");
+    revalidatePath(`/e/${event.slug}`);
+    revalidatePath("/o/[slug]", "page");
+    revalidatePath("/o/[slug]/[eventSlug]", "page");
   });
 }
 

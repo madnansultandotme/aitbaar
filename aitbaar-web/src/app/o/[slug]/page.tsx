@@ -8,6 +8,7 @@ import { OrganizerHeader } from "@/features/public-organizer/organizer-header";
 import { OrganizerStats } from "@/features/public-organizer/organizer-stats";
 import { EventsList } from "@/features/public-organizer/events-list";
 import { ShareProfileButton } from "@/features/public-organizer/share-profile-button";
+import { AchievementList } from "@/features/reputation/achievement-badge";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -23,7 +24,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function OrganizerPublicPage({ params }: Props) {
   const data = await getPublicOrganizer((await params).slug);
   if (!data) notFound();
-  const { profile, events } = data;
+  const { profile, events, reputation } = data;
 
   // Serialize dates for client component to avoid hydration issues
   const serializedEvents = events.map((event) => ({
@@ -55,6 +56,12 @@ export default async function OrganizerPublicPage({ params }: Props) {
       <div className="mt-6">
         <OrganizerStats stats={profile.stats} />
       </div>
+      {reputation?.achievements.length ? (
+        <section aria-labelledby="organizer-achievements-heading" className="mt-6">
+          <h2 id="organizer-achievements-heading" className="mb-3 text-sm font-semibold text-ink">Community achievements</h2>
+          <AchievementList achievements={reputation.achievements} />
+        </section>
+      ) : null}
 
       {/* Events Section */}
       <div className="mt-10">

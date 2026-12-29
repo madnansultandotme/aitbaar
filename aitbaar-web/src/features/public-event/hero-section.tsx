@@ -2,8 +2,9 @@ import type { Event } from "@/generated/prisma/client";
 import { Calendar, Clock, MapPin } from "lucide-react";
 import { formatDate } from "@/components/ui";
 import { scheduleRangeText } from "@/lib/events/schedule";
+import { EVENT_CATEGORY_LABEL } from "@/lib/events/categories";
 
-type HeroEvent = Pick<Event, "name" | "date" | "startTime" | "endTime" | "location" | "description" | "heroImage" | "eventLogoUrl" | "introVideoUrl"> & {
+type HeroEvent = Pick<Event, "name" | "date" | "startTime" | "endTime" | "location" | "description" | "heroImage" | "eventLogoUrl" | "introVideoUrl" | "category"> & {
   startDate?: Date;
   endDate?: Date;
   totalDays?: number;
@@ -44,6 +45,10 @@ export function HeroSection({ event }: HeroSectionProps) {
             />
           </div>
         )}
+
+        <p className={`mb-3 text-sm font-semibold ${event.heroImage ? "text-white" : "text-brand"}`}>
+          {EVENT_CATEGORY_LABEL[event.category]}
+        </p>
 
         {/* Event Name */}
         <h1 className="mb-4 text-4xl font-bold md:text-5xl lg:text-6xl">

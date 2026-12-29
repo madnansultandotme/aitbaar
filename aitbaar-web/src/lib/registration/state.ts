@@ -2,7 +2,7 @@ import type { EventStatus } from "@/generated/prisma/client";
 import type { TicketAvailability } from "./tickets";
 
 export type RegistrationState = "OPEN" | "WAITLIST" | "FULL" | "CLOSED";
-export type ClosedReason = "DISABLED" | "NOT_PUBLIC" | "EVENT_COMPLETED" | "EVENT_ENDED" | "NOT_YET_ON_SALE" | "SALES_ENDED";
+export type ClosedReason = "DISABLED" | "NOT_PUBLIC" | "EVENT_COMPLETED" | "EVENT_CANCELLED" | "EVENT_ENDED" | "NOT_YET_ON_SALE" | "SALES_ENDED";
 export type GuestStatus = "GOING" | "PENDING" | "WAITLIST" | "NOT_GOING";
 
 /** Statuses that hold a place on the guest list (and can sign in to the certificate portal). */
@@ -30,6 +30,7 @@ export function registrationState(input: {
 }): { state: RegistrationState; reason: ClosedReason | null } {
   if (!input.enabled) return { state: "CLOSED", reason: "DISABLED" };
   if (input.eventStatus === "DRAFT") return { state: "CLOSED", reason: "NOT_PUBLIC" };
+  if (input.eventStatus === "CANCELLED") return { state: "CLOSED", reason: "EVENT_CANCELLED" };
   if (input.eventStatus === "COMPLETED") return { state: "CLOSED", reason: "EVENT_COMPLETED" };
   if (dayStartUtc(input.lastDay) < dayStartUtc(input.now)) return { state: "CLOSED", reason: "EVENT_ENDED" };
 
@@ -63,7 +64,7 @@ export function statusForNewRegistration(input: {
   return { ok: true, status: input.requireApproval ? "PENDING" : "GOING" };
 }
 
-export type StatusChangeBlock = "EVENT_FULL" | "TICKET_FULL" | "HAS_CERTIFICATES" | "NO_CHANGE";
+export type StatusChangeBlock = "EVENT_FULL" | "TICKET_FULL" | "HAS_CERTIFICATES" | "HAS_ATTENDANCE" | "NO_CHANGE";
 
 /** Organizer status changes. Nobody is moved to GOING past either capacity. */
 export function canChangeStatus(input: {
@@ -74,9 +75,11 @@ export function canChangeStatus(input: {
   ticketGoing: number;
   ticketCapacity: number | null;
   hasCertificates: boolean;
+  hasAttendance: boolean;
 }): { ok: true } | { ok: false; reason: StatusChangeBlock } {
   if (input.from === input.to) return { ok: false, reason: "NO_CHANGE" };
   if (input.from === "GOING" && input.hasCertificates) return { ok: false, reason: "HAS_CERTIFICATES" };
+  if (input.from === "GOING" && input.hasAttendance) return { ok: false, reason: "HAS_ATTENDANCE" };
   if (input.to === "GOING") {
     if (input.eventCapacity !== null && input.eventGoing >= input.eventCapacity) return { ok: false, reason: "EVENT_FULL" };
     if (input.ticketCapacity !== null && input.ticketGoing >= input.ticketCapacity) return { ok: false, reason: "TICKET_FULL" };

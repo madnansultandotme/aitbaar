@@ -21,6 +21,8 @@ const nextConfig: NextConfig = {
   cacheComponents: false,
   partialPrefetching: false,
   serverExternalPackages: ["pg", "pdf-lib", "@pdf-lib/fontkit"],
+  // Keep client-side Server Action references aligned with the active deployment during rollouts.
+  deploymentId: process.env.NEXT_DEPLOYMENT_ID || process.env.VERCEL_DEPLOYMENT_ID,
   outputFileTracingIncludes: {
     "/api/**": ["./src/assets/fonts/**"],
     "/certificates": ["./src/assets/fonts/**"],

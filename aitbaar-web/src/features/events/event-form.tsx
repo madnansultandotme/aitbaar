@@ -1,7 +1,9 @@
 "use client";
 
 import { useActionState } from "react";
-import { Button, Field, Input, Textarea } from "@/components/ui";
+import { Button, Field, Input, Select, Textarea } from "@/components/ui";
+import { EVENT_CATEGORY_LABEL, EVENT_CATEGORY_OPTIONS } from "@/lib/events/categories";
+import type { EventCategory } from "@/generated/prisma/client";
 import { FormMessage, submitKeepingValues } from "@/components/client";
 import type { FormState } from "@/features/form-state";
 import { ScheduleEditor, type ScheduleRow } from "./schedule-editor";
@@ -10,6 +12,7 @@ export interface EventFormValues {
   name: string;
   description: string;
   location: string;
+  category: EventCategory;
   certificateCode: string;
   days: ScheduleRow[];
 }
@@ -42,6 +45,13 @@ export function EventForm({
       <ScheduleEditor initial={initial?.days} lockedIds={lockedDayIds} showCheckInMode={showCheckInMode} />
       <Field label="Location" htmlFor="location">
         <Input id="location" name="location" defaultValue={initial?.location} maxLength={200} />
+      </Field>
+      <Field label="Category" htmlFor="category" hint="Choose the closest fit. This helps people discover events and builds reliable community participation history.">
+        <Select id="category" name="category" defaultValue={initial?.category ?? "OTHER"} required>
+          {EVENT_CATEGORY_OPTIONS.map(([value]) => (
+            <option key={value} value={value}>{EVENT_CATEGORY_LABEL[value]}</option>
+          ))}
+        </Select>
       </Field>
       <Field
         label="Certificate code"

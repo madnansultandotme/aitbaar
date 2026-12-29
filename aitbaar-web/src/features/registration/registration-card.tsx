@@ -71,7 +71,12 @@ export function RegistrationCard({
         )}
       </div>
 
-      {active ? (
+      {registration.reason === "EVENT_CANCELLED" ? (
+        <div className="space-y-3">
+          <Notice tone="bad">This event has been cancelled by the organizer. Registration and check-in are closed.</Notice>
+          {active && <p className="text-sm text-muted">Your registration ID is <span className="font-mono font-semibold">{guest.registrationId}</span>.</p>}
+        </div>
+      ) : active ? (
         <GuestStatus guest={guest} />
       ) : (
         <div className="space-y-4">

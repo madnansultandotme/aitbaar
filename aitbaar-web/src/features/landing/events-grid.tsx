@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertCircle, ArrowUpRight, CalendarDays, MapPin } from "lucide-react";
+import { EVENT_CATEGORY_LABEL } from "@/lib/events/categories";
+import type { EventCategory } from "@/generated/prisma/client";
 
 export interface LandingEvent {
   id: string;
@@ -16,12 +18,14 @@ export interface LandingEvent {
   neighborhood: string | null;
   status: string;
   heroImage: string | null;
+  category: EventCategory;
 }
 
 interface Props {
   events: LandingEvent[];
   unavailable?: boolean;
   isSignedIn: boolean;
+  selectedCategory: EventCategory | null;
 }
 
 function formatEventDate(date: Date) {
@@ -34,7 +38,7 @@ function formatEventDate(date: Date) {
   }).format(new Date(date));
 }
 
-export function EventsGrid({ events, unavailable = false, isSignedIn }: Props) {
+export function EventsGrid({ events, unavailable = false, isSignedIn, selectedCategory }: Props) {
   const router = useRouter();
   const hostHref = isSignedIn ? "/organizer/events/new" : "/auth/register";
 
@@ -61,10 +65,13 @@ export function EventsGrid({ events, unavailable = false, isSignedIn }: Props) {
     return (
       <div className="rounded-xl border border-line bg-surface px-6 py-10 text-center sm:px-10">
         <CalendarDays aria-hidden="true" className="mx-auto size-8 text-muted" />
-        <h3 className="mt-4 text-lg font-semibold text-ink">No upcoming public events yet</h3>
+        <h3 className="mt-4 text-lg font-semibold text-ink">
+          {selectedCategory ? `No upcoming ${EVENT_CATEGORY_LABEL[selectedCategory].toLowerCase()} events` : "No upcoming public events yet"}
+        </h3>
         <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted">
-          There aren’t any published events to show right now. Check back soon, or create an event for your community.
+          {selectedCategory ? "Try another category or clear the filter to see all upcoming public events." : "There aren’t any published events to show right now. Check back soon, or create an event for your community."}
         </p>
+        {selectedCategory && <Link href="/#upcoming-events" className="mt-3 inline-flex min-h-11 items-center font-semibold text-brand underline">Clear category filter</Link>}
         <Link
           href={hostHref}
           className="mt-5 inline-flex min-h-11 items-center justify-center rounded-lg bg-brand px-5 text-sm font-semibold text-white transition-colors hover:bg-brand/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
@@ -109,6 +116,9 @@ export function EventsGrid({ events, unavailable = false, isSignedIn }: Props) {
             </div>
 
             <div className="flex flex-1 flex-col p-5">
+              <span className="mb-2 w-fit rounded-full bg-brand/5 px-2.5 py-1 text-xs font-semibold text-brand">
+                {EVENT_CATEGORY_LABEL[event.category]}
+              </span>
               <h3 className="line-clamp-2 text-lg font-semibold leading-snug text-ink transition-colors group-hover:text-brand">
                 {event.name}
               </h3>

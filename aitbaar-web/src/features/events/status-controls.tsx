@@ -16,9 +16,13 @@ export function EventStatusControls({ eventId, status }: { eventId: string; stat
       {next.map((to) => (
         <ActionButton
           key={to}
-          variant="secondary"
+          variant={to === "CANCELLED" ? "danger" : "secondary"}
           action={() => transitionEventAction(eventId, to)}
-          confirm={to === "COMPLETED" ? "Mark this event as completed? Attendance will be closed." : undefined}
+          confirm={to === "COMPLETED"
+            ? "Mark this event as completed? Attendance will close and confirmed registrations will be snapshotted for reliability metrics."
+            : to === "CANCELLED"
+              ? "Cancel this event? Registration and check-in will close, and the event will no longer contribute to reputation rankings."
+              : undefined}
         >
           Mark as {EVENT_STATUS_LABEL[to].toLowerCase()}
         </ActionButton>

@@ -6,15 +6,15 @@ export const ACCOUNT_RESTORE_MS = ACCOUNT_RESTORE_DAYS * 24 * 60 * 60 * 1000;
 
 /**
  * An account whose public pages, registration, check-in and new certificates are on.
- * Suspended (by the admin) and deleted (by the member) accounts are both inactive.
+ * Suspended, deleted, and anonymized accounts are inactive.
  */
-export const activeOwnerWhere = { suspendedAt: null, deletedAt: null } satisfies Prisma.UserWhereInput;
+export const activeOwnerWhere = { suspendedAt: null, deletedAt: null, anonymizedAt: null } satisfies Prisma.UserWhereInput;
 
 /** Select these on an event's owner, then pass the result to `isOwnerInactive`. */
-export const OWNER_STATE_SELECT = { suspendedAt: true, deletedAt: true } as const satisfies Prisma.UserSelect;
+export const OWNER_STATE_SELECT = { suspendedAt: true, deletedAt: true, anonymizedAt: true } as const satisfies Prisma.UserSelect;
 
-export function isOwnerInactive(owner: { suspendedAt: Date | null; deletedAt: Date | null }): boolean {
-  return Boolean(owner.suspendedAt || owner.deletedAt);
+export function isOwnerInactive(owner: { suspendedAt: Date | null; deletedAt: Date | null; anonymizedAt: Date | null }): boolean {
+  return Boolean(owner.suspendedAt || owner.deletedAt || owner.anonymizedAt);
 }
 
 /** The last moment a deleted account can still be restored. */

@@ -46,9 +46,10 @@ describe("public header navigation", () => {
       "#how-it-works",
       "#features",
       "#verification",
+      "/leaderboard",
       "/certificates",
     ]);
-    expect(getSiteNav(base).links.map((l) => l.href)).toEqual(["/certificates", "/verify"]);
+    expect(getSiteNav(base).links.map((l) => l.href)).toEqual(["/leaderboard", "/certificates", "/verify"]);
   });
 });
 

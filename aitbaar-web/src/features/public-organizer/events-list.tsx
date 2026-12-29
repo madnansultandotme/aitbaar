@@ -4,11 +4,12 @@ import { useState } from "react";
 import { PublicEventCard } from "@/components/public-event-card";
 import { EmptyState } from "@/components/ui";
 import { EventFilterTabs, type EventFilter } from "./event-filter-tabs";
-import type { AttendanceState, EventStatus } from "@/generated/prisma/client";
+import type { AttendanceState, EventCategory, EventStatus } from "@/generated/prisma/client";
 
 interface Event {
   id: string;
   name: string;
+  category: EventCategory;
   slug: string;
   description: string | null;
   date: string;

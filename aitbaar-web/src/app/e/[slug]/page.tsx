@@ -1,7 +1,9 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { db } from "@/lib/db/client";
+import { isOwnerInactive, OWNER_STATE_SELECT } from "@/lib/auth/account-state";
 import { PublicEventPage } from "@/features/events/public-event-page";
+import { EVENT_CATEGORY_LABEL } from "@/lib/events/categories";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -14,6 +16,8 @@ async function getEventBySlug(slug: string) {
       createdBy: {
         select: {
           name: true,
+          role: true,
+          ...OWNER_STATE_SELECT,
           organizerProfile: {
             select: {
               displayName: true,
@@ -57,7 +61,13 @@ async function getEventBySlug(slug: string) {
     },
   });
 
-  if (!event || !event.publicPageEnabled || event.status === "DRAFT") {
+  if (
+    !event ||
+    !event.publicPageEnabled ||
+    event.status === "DRAFT" ||
+    event.createdBy.role !== "HOST" ||
+    isOwnerInactive(event.createdBy)
+  ) {
     return null;
   }
 
@@ -127,7 +137,12 @@ export default async function EventDetailPage({ params }: Props) {
     endDate: event.endTime
       ? new Date(`${event.date.toISOString().split("T")[0]}T${event.endTime}`).toISOString()
       : undefined,
-    eventStatus: "https://schema.org/EventScheduled",
+    eventStatus: event.status === "CANCELLED"
+      ? "https://schema.org/EventCancelled"
+      : event.status === "COMPLETED"
+        ? "https://schema.org/EventCompleted"
+        : "https://schema.org/EventScheduled",
+    category: EVENT_CATEGORY_LABEL[event.category],
     eventAttendanceMode:
       event.location && event.location.toLowerCase().includes("online")
         ? "https://schema.org/OnlineEventAttendanceMode"

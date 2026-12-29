@@ -8,6 +8,7 @@ import { safeAvatarUrl } from "@/lib/avatar";
 import { deriveOrganizerSlug, organizerProfileSchema } from "@/lib/validation/organizer";
 import { writeAudit } from "./audit.service";
 import { getPublicRegistration } from "./registration.service";
+import { getOrganizerReputation } from "./reputation.service";
 import { Prisma } from "@/generated/prisma/client";
 
 const isUnique = (e: unknown, field?: string) =>
@@ -101,6 +102,7 @@ const PUBLIC_EVENT_FIELDS = {
   startTime: true,
   endTime: true,
   location: true,
+  category: true,
   status: true,
   attendanceStatus: true,
   certificateEnabled: true,
@@ -146,24 +148,25 @@ export async function getPublicOrganizer(slug: string) {
     select: PUBLIC_EVENT_FIELDS,
   });
 
-  // Get statistics
-  const certificatesIssued = await db.certificate.count({
-    where: { 
-      event: { createdById: profile.user.id },
-      status: "GENERATED"
-    },
-  });
+  const [certificatesIssued, recentCertificates, reputation] = await Promise.all([
+    db.certificate.count({
+      where: {
+        event: { createdById: profile.user.id },
+        status: "GENERATED",
+      },
+    }),
+    db.certificate.count({
+      where: {
+        event: { createdById: profile.user.id },
+        status: "GENERATED",
+        createdAt: { gte: new Date(Date.now() - 90 * 24 * 60 * 60 * 1000) },
+      },
+    }),
+    getOrganizerReputation(profile.user.id),
+  ]);
 
-  // Check if organizer is active (has events and issued certificates recently)
-  const recentCertificates = await db.certificate.count({
-    where: {
-      event: { createdById: profile.user.id },
-      status: "GENERATED",
-      createdAt: { gte: new Date(Date.now() - 90 * 24 * 60 * 60 * 1000) }, // Last 90 days
-    },
-  });
-
-  const isActive = events.length > 0 && (recentCertificates > 0 || events.some(e => PUBLIC_EVENT_STATUSES.includes(e.status)));
+  const activeEvents = events.filter((event) => event.status !== "CANCELLED");
+  const isActive = activeEvents.length > 0 && (recentCertificates > 0 || activeEvents.some(e => PUBLIC_EVENT_STATUSES.includes(e.status)));
 
   const { user, ...publicProfile } = profile;
   return { 
@@ -171,12 +174,18 @@ export async function getPublicOrganizer(slug: string) {
       ...publicProfile, 
       image: safeAvatarUrl(user.image),
       stats: {
-        publishedEvents: events.length,
+        publishedEvents: activeEvents.length,
         certificatesIssued,
         isActive,
         isTrusted: profile.isVerified && isActive,
+        impactScore: reputation?.metrics.score ?? 0,
+        completedImpactEvents: reputation?.metrics.qualifyingEvents ?? 0,
+        uniqueParticipantsReached: reputation?.metrics.uniqueParticipants ?? 0,
+        attendanceRate: reputation && reputation.metrics.eligibleRegistrations > 0 ? reputation.metrics.attendanceRate : null,
+        eligibleRegistrations: reputation?.metrics.eligibleRegistrations ?? 0,
       }
-    }, 
+    },
+    reputation,
     events: events.map(withSchedule) 
   };
 }

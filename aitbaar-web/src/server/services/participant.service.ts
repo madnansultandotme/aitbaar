@@ -175,6 +175,11 @@ export async function importParticipants(
 
   const imported = await db.$transaction(
     async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Event" WHERE "id" = ${eventId} FOR UPDATE`;
+      const currentEvent = await tx.event.findUniqueOrThrow({ where: { id: eventId }, select: { status: true } });
+      if (currentEvent.status === "COMPLETED" || currentEvent.status === "CANCELLED") {
+        throw new AppError("INVALID_TRANSITION", "Registrations cannot be imported after an event is completed or cancelled.");
+      }
       const emails = valid.map((r) => r.email);
       const found = await tx.participant.findMany({ where: { email: { in: emails } }, select: { email: true } });
       const known = new Set(found.map((p) => p.email));

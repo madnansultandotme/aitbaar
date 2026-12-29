@@ -29,6 +29,20 @@ enum EventStatus {
   ATTENDANCE_OPEN
   ATTENDANCE_CLOSED
   COMPLETED
+  CANCELLED
+}
+
+enum EventCategory {
+  TECHNOLOGY
+  BUSINESS
+  EDUCATION
+  ARTS_CULTURE
+  COMMUNITY
+  HEALTH_WELLNESS
+  SCIENCE
+  CAREER
+  SOCIAL_IMPACT
+  OTHER
 }
 
 enum AttendanceState {
@@ -279,7 +293,8 @@ model OrganizerProfile {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user         User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievements OrganizerAchievement[]
 
   @@map("OrganizerProfile")
 }
@@ -303,6 +318,9 @@ model Event {
   /// PostGIS geography point for spatial queries (synced with lat/lng)
   geolocation           Unsupported("geography(Point, 4326)")?
   status                EventStatus     @default(DRAFT)
+  category              EventCategory   @default(OTHER)
+  completedAt           DateTime?
+  cancelledAt           DateTime?
   /// Check-in link for the whole event. Used only when checkInMode = EVENT_LINK.
   attendanceToken       String          @unique
   /// Derived: OPEN when any day is open. Maintained in the same transaction as the day change.
@@ -366,6 +384,8 @@ model Event {
   @@index([certificateTemplateId])
   @@index([completionTemplateId])
   @@index([visibility, status, date])
+  @@index([status, visibility, publicPageEnabled, date])
+  @@index([category, visibility, status, date])
   @@index([geolocation], type: Gist)
 }
 
@@ -407,13 +427,16 @@ model Participant {
   email        String   @unique
   phone        String?
   organization String?
-  role         String?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  role                    String?
+  leaderboardOptIn        Boolean  @default(false)
+  leaderboardDisplayName  String?
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
 
-  registrations Registration[]
-  attendances   Attendance[]
-  certificates  Certificate[]
+  registrations  Registration[]
+  attendances    Attendance[]
+  certificates   Certificate[]
+  achievements   ParticipantAchievement[]
 }
 
 model Registration {
@@ -436,6 +459,8 @@ model Registration {
   decidedAt      DateTime?
   decidedById    String?
   cancelledAt    DateTime?
+  /// Immutable snapshot marker set when its event is completed while this registration is GOING.
+  attendanceEligibleAt DateTime?
   createdAt      DateTime           @default(now())
   updatedAt      DateTime           @updatedAt
 
@@ -451,6 +476,7 @@ model Registration {
   @@index([eventId])
   @@index([participantId])
   @@index([eventId, status])
+  @@index([eventId, attendanceEligibleAt])
   @@index([ticketTypeId])
 }
 
@@ -529,6 +555,7 @@ model Attendance {
   @@index([eventId])
   @@index([dayId])
   @@index([participantId])
+  @@index([eventId, status, participantId])
 }
 
 /// Durable idempotency record for organizer offline-sync attendance mutations.
@@ -730,6 +757,32 @@ model DayCertificateTemplate {
 // ───────────── Infrastructure ─────────────
 
 /// Participant identity verification for the certificate portal (OTP, then session).
+/// A participant badge is persisted once the corresponding data-backed criteria are met.
+model ParticipantAchievement {
+  id            String   @id @default(cuid())
+  participantId String
+  key           String
+  unlockedAt    DateTime @default(now())
+
+  participant Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+
+  @@unique([participantId, key])
+  @@index([key, unlockedAt])
+}
+
+/// An organizer badge is persisted once the corresponding impact criteria are met.
+model OrganizerAchievement {
+  id                 String   @id @default(cuid())
+  organizerProfileId String
+  key                String
+  unlockedAt         DateTime @default(now())
+
+  organizerProfile OrganizerProfile @relation(fields: [organizerProfileId], references: [id], onDelete: Cascade)
+
+  @@unique([organizerProfileId, key])
+  @@index([key, unlockedAt])
+}
+
 model ParticipantAccess {
   id               String    @id @default(cuid())
   email            String

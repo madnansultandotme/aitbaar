@@ -22,7 +22,7 @@ import {
   type RegistrationState,
 } from "@/lib/registration/state";
 import { writeAudit } from "./audit.service";
-import type { NotGoingReason, Prisma } from "@/generated/prisma/client";
+import { Prisma, type NotGoingReason } from "@/generated/prisma/client";
 
 // ───────── Capacity, computed inside the event lock ─────────
 
@@ -388,6 +388,7 @@ const BLOCK_MESSAGE = {
   EVENT_FULL: "The event is at capacity. Raise the capacity or free a seat first.",
   TICKET_FULL: "This ticket is at capacity. Raise its capacity or free a seat first.",
   HAS_CERTIFICATES: "This guest already has certificates, so they stay Going.",
+  HAS_ATTENDANCE: "This guest has verified attendance, so their registration must stay Going.",
   NO_CHANGE: "The guest already has this status.",
 } as const;
 
@@ -411,9 +412,16 @@ export async function changeRegistrationStatus(
   await db.$transaction(async (tx) => {
     await lockEvent(tx, eventId);
     const reg = await registrationOf(tx, eventId, registrationDbId);
+    await tx.$queryRaw`SELECT "id" FROM "Registration" WHERE "id" = ${reg.id} FOR UPDATE`;
     const c = await capacityContext(tx, eventId, new Date());
+    if (c.event.status === "COMPLETED" || c.event.status === "CANCELLED") {
+      throw new AppError("INVALID_TRANSITION", "Registration status cannot change after an event is completed or cancelled.");
+    }
     const ticket = c.tickets.find((t) => t.id === reg.ticketTypeId);
-    const hasCertificates = (await tx.certificate.count({ where: { eventId, participantId: reg.participantId } })) > 0;
+    const [hasCertificates, hasAttendance] = await Promise.all([
+      tx.certificate.count({ where: { eventId, participantId: reg.participantId } }),
+      tx.attendance.count({ where: { eventId, participantId: reg.participantId, status: "PRESENT" } }),
+    ]).then(([certificates, attendances]) => [certificates > 0, attendances > 0] as const);
     const check = canChangeStatus({
       from: reg.status,
       to,
@@ -422,6 +430,7 @@ export async function changeRegistrationStatus(
       ticketGoing: c.goingOn(reg.ticketTypeId),
       ticketCapacity: ticket?.capacity ?? null,
       hasCertificates,
+      hasAttendance,
     });
     if (!check.ok) throw new AppError("CONFLICT", BLOCK_MESSAGE[check.reason]);
     await tx.registration.update({
@@ -456,6 +465,9 @@ export async function approveAllPending(actor: Actor, eventId: string): Promise<
   return db.$transaction(async (tx) => {
     await lockEvent(tx, eventId);
     const c = await capacityContext(tx, eventId, new Date());
+    if (c.event.status === "COMPLETED" || c.event.status === "CANCELLED") {
+      throw new AppError("INVALID_TRANSITION", "Registrations cannot be approved after an event is completed or cancelled.");
+    }
     const pending = await tx.registration.findMany({ where: { eventId, status: "PENDING" }, orderBy: { createdAt: "asc" } });
     let eventGoing = c.eventGoing;
     const ticketGoing = new Map(c.tickets.map((t) => [t.id, c.goingOn(t.id)]));
@@ -470,6 +482,7 @@ export async function approveAllPending(actor: Actor, eventId: string): Promise<
         ticketGoing: ticketGoing.get(reg.ticketTypeId) ?? 0,
         ticketCapacity: ticket?.capacity ?? null,
         hasCertificates: false,
+        hasAttendance: false,
       });
       if (!check.ok) continue;
       await tx.registration.update({ where: { id: reg.id }, data: { status: "GOING", notGoingReason: null, decidedAt: new Date(), decidedById: actor.id } });
@@ -504,6 +517,15 @@ export async function removeRegistrations(actor: Actor, eventId: string, registr
 
   return db.$transaction(async (tx) => {
     await lockEvent(tx, eventId);
+    const event = await tx.event.findUniqueOrThrow({ where: { id: eventId }, select: { status: true } });
+    if (event.status === "COMPLETED") {
+      throw new AppError("CONFLICT", "Completed-event registrations are retained as the attendance-quality record.");
+    }
+    await tx.$queryRaw(Prisma.sql`
+      SELECT "id" FROM "Registration"
+      WHERE "eventId" = ${eventId} AND "id" IN (${Prisma.join(ids)})
+      FOR UPDATE
+    `);
     const registrations = await tx.registration.findMany({
       where: { eventId, id: { in: ids } },
       select: { id: true, participantId: true, registrationId: true },
@@ -545,8 +567,12 @@ export async function cancelRegistration(participantId: string, eventId: string)
     await lockEvent(tx, eventId);
     const reg = await tx.registration.findUnique({ where: { eventId_participantId: { eventId, participantId } } });
     if (!reg) throw new AppError("NOT_FOUND", "Registration not found.");
-    const event = await tx.event.findUniqueOrThrow({ where: { id: eventId }, select: { allowGuestCancel: true } });
-    const checkedIn = (await tx.attendance.count({ where: { eventId, participantId } })) > 0;
+    await tx.$queryRaw`SELECT "id" FROM "Registration" WHERE "id" = ${reg.id} FOR UPDATE`;
+    const event = await tx.event.findUniqueOrThrow({ where: { id: eventId }, select: { allowGuestCancel: true, status: true } });
+    if (event.status === "COMPLETED" || event.status === "CANCELLED") {
+      throw new AppError("CONFLICT", "Registration management is closed because this event is completed or cancelled.");
+    }
+    const checkedIn = (await tx.attendance.count({ where: { eventId, participantId, status: "PRESENT" } })) > 0;
     if (!canGuestCancel({ allowGuestCancel: event.allowGuestCancel, status: reg.status, checkedIn })) {
       throw new AppError(
         "CONFLICT",

@@ -3,9 +3,53 @@ import { Calendar, MapPin, Users, Clock, BadgeCheck } from "lucide-react";
 import { SiteHeader } from "@/components/site/site-header";
 import { SiteFooter } from "@/components/site/site-footer";
 import { ShareButton } from "./share-button";
+import { Notice } from "@/components/ui";
+import type { EventCategory, EventStatus, SessionType } from "@/generated/prisma/client";
+import { EVENT_CATEGORY_LABEL } from "@/lib/events/categories";
+
+interface PublicEventPageEvent {
+  id: string;
+  name: string;
+  description: string | null;
+  date: Date;
+  startTime: string | null;
+  endTime: string | null;
+  location: string | null;
+  city: string | null;
+  neighborhood: string | null;
+  status: EventStatus;
+  category: EventCategory;
+  showStats: boolean;
+  showSpeakers: boolean;
+  showSchedule: boolean;
+  showFAQ: boolean;
+  registrationEnabled: boolean;
+  registrationCapacity: number | null;
+  waitlistEnabled: boolean;
+  heroImage: string | null;
+  createdBy: {
+    name: string;
+    organizerProfile: { displayName: string; slug: string; isVerified: boolean } | null;
+  };
+  ticketTypes: Array<{ id: string; name: string; description: string | null; capacity: number | null }>;
+  speakers: Array<{ id: string; name: string; title: string | null; organization: string | null; photoUrl: string | null }>;
+  days: Array<{ id: string; dayNumber: number; date: Date; label: string | null }>;
+  sessions: Array<{
+    id: string;
+    dayId: string;
+    type: SessionType;
+    title: string;
+    description: string | null;
+    startTime: string;
+    endTime: string;
+    location: string | null;
+    speakers: Array<{ id: string; speaker: { name: string } }>;
+  }>;
+  faqs: Array<{ id: string; question: string; answer: string }>;
+}
 
 interface PublicEventPageProps {
-  event: any; // Full event data from the page query
+  event: PublicEventPageEvent;
   registrationCount: number;
 }
 
@@ -34,9 +78,13 @@ export function PublicEventPage({ event, registrationCount }: PublicEventPagePro
                     {event.status === "ATTENDANCE_OPEN" && "Check-in Open"}
                     {event.status === "ONGOING" && "Happening Now"}
                     {event.status === "COMPLETED" && "Past Event"}
+                    {event.status === "CANCELLED" && "Cancelled"}
                   </span>
                 </div>
 
+                <span className="mb-3 inline-flex rounded-full bg-brand/5 px-3 py-1 text-xs font-semibold text-brand">
+                  {EVENT_CATEGORY_LABEL[event.category]}
+                </span>
                 <h1 className="mb-4 text-4xl font-bold text-ink lg:text-5xl">{event.name}</h1>
 
                 {event.description && <p className="mb-6 text-lg leading-relaxed text-muted">{event.description}</p>}
@@ -78,7 +126,7 @@ export function PublicEventPage({ event, registrationCount }: PublicEventPagePro
                     </div>
                   )}
 
-                  {event.showStats && registrationCount > 0 && (
+                  {event.status !== "CANCELLED" && event.showStats && registrationCount > 0 && (
                     <div className="flex items-center gap-3">
                       <Users className="size-5 shrink-0 text-brand" />
                       <p>
@@ -117,7 +165,9 @@ export function PublicEventPage({ event, registrationCount }: PublicEventPagePro
                     </div>
                   )}
 
-                  {event.registrationEnabled ? (
+                  {event.status === "CANCELLED" ? (
+                    <Notice tone="bad">This event has been cancelled by the organizer. Registration and check-in are closed.</Notice>
+                  ) : event.registrationEnabled ? (
                     <>
                       <h3 className="mb-4 text-lg font-bold text-ink">Register for this event</h3>
 
@@ -130,7 +180,7 @@ export function PublicEventPage({ event, registrationCount }: PublicEventPagePro
 
                       {event.ticketTypes.length > 0 ? (
                         <div className="mb-4 space-y-2">
-                          {event.ticketTypes.map((ticket: any) => {
+                          {event.ticketTypes.map((ticket) => {
                             const soldOut = ticket.capacity && registrationCount >= ticket.capacity;
                             return (
                               <div
@@ -181,7 +231,7 @@ export function PublicEventPage({ event, registrationCount }: PublicEventPagePro
             <div className="mx-auto max-w-6xl px-4">
               <h2 className="mb-8 text-3xl font-bold text-ink">Speakers</h2>
               <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                {event.speakers.map((speaker: any) => (
+                {event.speakers.map((speaker) => (
                   <div key={speaker.id} className="flex gap-4">
                     {speaker.photoUrl ? (
                       <img
@@ -214,8 +264,8 @@ export function PublicEventPage({ event, registrationCount }: PublicEventPagePro
               <div className="space-y-6">
                 {isMultiDay ? (
                   // Group sessions by day
-                  event.days.map((day: any) => {
-                    const daySessions = event.sessions.filter((s: any) => s.dayId === day.id);
+                  event.days.map((day) => {
+                    const daySessions = event.sessions.filter((session) => session.dayId === day.id);
                     if (daySessions.length === 0) return null;
 
                     return (
@@ -224,7 +274,7 @@ export function PublicEventPage({ event, registrationCount }: PublicEventPagePro
                           Day {day.dayNumber}: {day.label || new Date(day.date).toLocaleDateString()}
                         </h3>
                         <div className="space-y-3">
-                          {daySessions.map((session: any) => (
+                          {daySessions.map((session) => (
                             <SessionCard key={session.id} session={session} />
                           ))}
                         </div>
@@ -233,7 +283,7 @@ export function PublicEventPage({ event, registrationCount }: PublicEventPagePro
                   })
                 ) : (
                   <div className="space-y-3">
-                    {event.sessions.map((session: any) => (
+                    {event.sessions.map((session) => (
                       <SessionCard key={session.id} session={session} />
                     ))}
                   </div>
@@ -249,7 +299,7 @@ export function PublicEventPage({ event, registrationCount }: PublicEventPagePro
             <div className="mx-auto max-w-4xl px-4">
               <h2 className="mb-8 text-3xl font-bold text-ink">Frequently Asked Questions</h2>
               <div className="space-y-4">
-                {event.faqs.map((faq: any) => (
+                {event.faqs.map((faq) => (
                   <details key={faq.id} className="group rounded-lg border border-line bg-surface/50 p-5">
                     <summary className="cursor-pointer list-none font-semibold text-ink group-open:mb-3">
                       {faq.question}
@@ -263,7 +313,7 @@ export function PublicEventPage({ event, registrationCount }: PublicEventPagePro
         )}
 
         {/* CTA */}
-        {event.registrationEnabled && (
+        {event.status !== "CANCELLED" && event.registrationEnabled && (
           <section className="bg-surface py-12">
             <div className="mx-auto max-w-4xl px-4 text-center">
               <h2 className="mb-4 text-3xl font-bold text-ink">Ready to join?</h2>
@@ -286,7 +336,7 @@ export function PublicEventPage({ event, registrationCount }: PublicEventPagePro
   );
 }
 
-function SessionCard({ session }: { session: any }) {
+function SessionCard({ session }: { session: PublicEventPageEvent["sessions"][number] }) {
   return (
     <div className="rounded-lg border border-line bg-white p-5">
       <div className="flex gap-4">
@@ -313,7 +363,7 @@ function SessionCard({ session }: { session: any }) {
           )}
           {session.speakers.length > 0 && (
             <div className="mt-2 flex flex-wrap gap-2">
-              {session.speakers.map((sp: any) => (
+              {session.speakers.map((sp) => (
                 <span key={sp.id} className="text-sm text-muted">
                   {sp.speaker.name}
                 </span>
