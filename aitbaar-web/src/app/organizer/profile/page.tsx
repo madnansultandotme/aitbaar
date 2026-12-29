@@ -1,4 +1,4 @@
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Globe, Trophy } from "lucide-react";
 import { requirePageOrganizer } from "@/lib/auth/authorization";
 import { ensureOrganizerProfile } from "@/server/services/organizer-profile.service";
 import { getAppUrl, organizerPath, organizerUrl } from "@/lib/qr";
@@ -15,19 +15,28 @@ export default async function OrganizerProfilePage() {
   return (
     <>
       <PageHeader
+        eyebrow="Organizer workspace"
         title="Public page"
         description="This is your organizer page. It lists your published events and is open to anyone with the link."
         actions={
-          <ButtonLink variant="secondary" href={organizerPath(profile.slug)} target="_blank" rel="noreferrer">
-            <ExternalLink className="size-4" aria-hidden /> View page
-          </ButtonLink>
+          <>
+            <ButtonLink variant="secondary" href="/leaderboard?tab=organizers">
+              <Trophy className="size-4" aria-hidden /> Leaderboard
+            </ButtonLink>
+            <ButtonLink variant="secondary" href={organizerPath(profile.slug)} target="_blank" rel="noreferrer">
+              <ExternalLink className="size-4" aria-hidden /> View page
+            </ButtonLink>
+          </>
         }
       />
       <Card className="mb-8 p-5">
-        <p className="mb-2 text-sm font-medium">Share your page</p>
+        <div className="mb-3 flex items-center gap-2">
+          <Globe className="size-4 text-brand" aria-hidden />
+          <p className="text-sm font-semibold text-ink">Share your page</p>
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="min-w-64 flex-1">
-            <Input readOnly value={url} aria-label="Your public page URL" />
+            <Input readOnly value={url} aria-label="Your public page URL" className="font-mono text-xs" />
           </div>
           <CopyButton value={url} label="Copy link" />
         </div>

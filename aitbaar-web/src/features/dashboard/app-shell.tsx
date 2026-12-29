@@ -15,7 +15,7 @@ function AreaSwitch({ user, area, availability }: { user: AuthUser; area: Dashbo
   if (options.length === 0) return null;
   return (
     <nav aria-label="Area" className="px-3 pb-3 md:pt-4 md:pb-0">
-      <div className={`grid ${options.length === 1 ? "grid-cols-1" : "grid-cols-2"} gap-1 rounded-full border border-line bg-surface p-1 shadow-sm`}>
+      <div className={`grid ${options.length === 1 ? "grid-cols-1" : "grid-cols-2"} gap-1 rounded-full border border-line bg-surface p-1`}>
         {options.map((o) => (
           <Link
             key={o.href}
@@ -101,25 +101,19 @@ export function AppShell({
           <Link
             href={settingsHref}
             prefetch={false}
-            className="mb-1 flex min-h-10 items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-muted transition-colors hover:bg-surface hover:text-ink"
+            className="group mb-1 flex min-h-10 items-center gap-2.5 rounded-lg px-2.5 text-sm font-medium text-muted transition-[color,background-color] duration-150 hover:bg-surface hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
           >
-            <Settings className="size-4" aria-hidden />
-            <span className="relative">
-              Account settings
-              <span className="absolute bottom-0 left-0 h-[1px] w-0 bg-brand transition-all duration-300 group-hover:w-full" />
-            </span>
+            <Settings className="size-4 shrink-0 transition-transform duration-150 group-hover:rotate-45" aria-hidden />
+            <span>Account settings</span>
           </Link>
           {links.map((l) => (
             <Link
               key={l.href}
               href={l.href}
-              className="mb-1 flex min-h-10 items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-muted transition-colors hover:bg-surface hover:text-ink"
+              className="group mb-1 flex min-h-10 items-center gap-2.5 rounded-lg px-2.5 text-sm font-medium text-muted transition-[color,background-color] duration-150 hover:bg-surface hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
             >
-              <ExternalLink className="size-4" aria-hidden />
-              <span className="relative">
-                {l.label}
-                <span className="absolute bottom-0 left-0 h-[1px] w-0 bg-brand transition-all duration-300 group-hover:w-full" />
-              </span>
+              <ExternalLink className="size-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden />
+              <span>{l.label}</span>
             </Link>
           ))}
           <SignOutButton />

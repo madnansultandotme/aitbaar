@@ -3,12 +3,11 @@ import { Download } from "lucide-react";
 import { requirePageEventAccess } from "@/lib/auth/authorization";
 import { db } from "@/lib/db/client";
 import { GUEST_SORTS, GUEST_TABS, listParticipants, type GuestSort, type GuestTab } from "@/server/services/participant.service";
-import { Badge, Button, ButtonLink, Input, Notice, Pagination, Select, StatCard } from "@/components/ui";
+import { Button, ButtonLink, Input, Notice, Pagination, Select } from "@/components/ui";
 import { EmptyStateIllustration } from "@/components/visual";
 import { ImportPanel } from "@/features/participants/import-panel";
 import { ParticipantsTable } from "@/features/participants/participants-table";
-import { ApproveAllButton, DecisionButtons, GuestDetailButton } from "@/features/registration/guest-actions";
-import { STATUS_TONE, statusText } from "@/lib/registration/state";
+import { ApproveAllButton } from "@/features/registration/guest-actions";
 
 export const metadata = { title: "Participants" };
 

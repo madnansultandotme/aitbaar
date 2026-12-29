@@ -44,25 +44,26 @@ export function DashboardNav({ items }: { items: DashboardNavItem[] }) {
             href={item.href}
             aria-current={active ? "page" : undefined}
             className={cx(
-              "group relative flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium whitespace-nowrap transition-colors duration-150",
+              "group relative flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium whitespace-nowrap transition-[color,background-color,box-shadow] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
               active
-                ? "bg-brand text-white shadow-xs shadow-brand/15"
-                : "text-muted hover:bg-surface hover:text-ink",
+                ? "bg-brand text-white shadow-xs"
+                : "text-muted hover:bg-brand-soft/60 hover:text-ink",
             )}
           >
-            <Icon 
+            <Icon
               className={cx(
-                "size-4 shrink-0",
-                active ? "text-white" : "text-muted group-hover:text-brand"
+                "size-4 shrink-0 transition-transform duration-150",
+                active ? "text-white" : "text-muted group-hover:scale-105 group-hover:text-brand",
               )}
-              aria-hidden 
+              aria-hidden
             />
-            <span className="relative">
-              {item.label}
-              {!active && (
-                <span className="absolute bottom-0 left-0 h-[2px] w-0 bg-brand transition-all duration-300 ease-out group-hover:w-full" />
-              )}
-            </span>
+            <span>{item.label}</span>
+            {active && (
+              <span
+                aria-hidden
+                className="ml-auto hidden size-1.5 rounded-full bg-white/80 md:block"
+              />
+            )}
           </Link>
         );
       })}

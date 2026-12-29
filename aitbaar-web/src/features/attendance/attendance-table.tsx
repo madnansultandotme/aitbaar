@@ -94,56 +94,61 @@ export function AttendanceTable({ eventId, items, days, chosenDayId, multi }: At
             </tr>
           </thead>
           <tbody>
-            {items.map((p) => (
-              <tr key={p.participantId} className="group">
-                <td className={`${td} sticky left-0 z-10 w-16 min-w-16 px-2 bg-white group-hover:bg-surface`}>
-                  <label className="grid size-11 cursor-pointer place-items-center">
-                    <input
-                      type="checkbox"
-                      checked={selectedIds.has(p.participantId)}
-                      onChange={(e) => handleSelectOne(p.participantId, e.target.checked)}
-                      aria-label={`Select ${p.name}`}
-                      className="size-5 cursor-pointer rounded border-line"
-                    />
-                  </label>
-                </td>
-                <td className={`${td} sticky left-16 z-10 min-w-[12rem] bg-white group-hover:bg-surface font-medium`}>{p.name}</td>
-                <td className={td}>{p.email}</td>
-                <td className={td}>
-                  {p.registeredDays && p.registeredDays.length > 0 ? (
-                    <div className="flex flex-wrap gap-1">
-                      {p.registeredDays.map((dayNum) => (
-                        <Badge key={dayNum} tone="neutral">
-                          <span className="text-xs">Day {dayNum}</span>
-                        </Badge>
-                      ))}
-                    </div>
-                  ) : (
-                    <span className="text-muted">All days</span>
-                  )}
-                </td>
-                {days.map((d) => {
-                  const cell = p.perDay.find((x) => x.dayId === d.id);
-                  return (
-                    <td key={d.id} className={`${td} text-center`} title={cell?.checkedInAt ? formatDateTime(cell.checkedInAt) : undefined}>
-                      <DayCellToggle
-                        eventId={eventId}
-                        participantId={p.participantId}
-                        dayId={d.id}
-                        dayNumber={d.dayNumber}
-                        present={Boolean(cell?.present)}
-                        name={p.name}
+            {items.map((p) => {
+              const selected = selectedIds.has(p.participantId);
+              const rowBg = selected ? "bg-brand-soft/40" : "hover:bg-brand-soft/20";
+              const stickyBg = selected ? "bg-[#eef5f3]" : "bg-white group-hover:bg-[#f6faf9]";
+              return (
+                <tr key={p.participantId} className={`group transition-colors duration-150 ${rowBg}`}>
+                  <td className={`${td} sticky left-0 z-10 w-16 min-w-16 px-2 transition-colors duration-150 ${stickyBg}`}>
+                    <label className="grid size-11 cursor-pointer place-items-center">
+                      <input
+                        type="checkbox"
+                        checked={selected}
+                        onChange={(e) => handleSelectOne(p.participantId, e.target.checked)}
+                        aria-label={`Select ${p.name}`}
+                        className="size-5 cursor-pointer rounded border-line accent-brand"
                       />
-                    </td>
-                  );
-                })}
-                <td className={`${td} text-center tabular-nums`}>
-                  <Badge tone={p.daysAttended === days.length ? "ok" : p.daysAttended > 0 ? "brand" : "neutral"}>
-                    {p.daysAttended} / {days.length}
-                  </Badge>
-                </td>
-              </tr>
-            ))}
+                    </label>
+                  </td>
+                  <td className={`${td} sticky left-16 z-10 min-w-[12rem] font-medium text-ink transition-colors duration-150 ${stickyBg}`}>{p.name}</td>
+                  <td className={`${td} text-muted`}>{p.email}</td>
+                  <td className={td}>
+                    {p.registeredDays && p.registeredDays.length > 0 ? (
+                      <div className="flex flex-wrap gap-1">
+                        {p.registeredDays.map((dayNum) => (
+                          <Badge key={dayNum} tone="neutral">
+                            <span className="text-xs">Day {dayNum}</span>
+                          </Badge>
+                        ))}
+                      </div>
+                    ) : (
+                      <span className="text-muted">All days</span>
+                    )}
+                  </td>
+                  {days.map((d) => {
+                    const cell = p.perDay.find((x) => x.dayId === d.id);
+                    return (
+                      <td key={d.id} className={`${td} text-center`} title={cell?.checkedInAt ? formatDateTime(cell.checkedInAt) : undefined}>
+                        <DayCellToggle
+                          eventId={eventId}
+                          participantId={p.participantId}
+                          dayId={d.id}
+                          dayNumber={d.dayNumber}
+                          present={Boolean(cell?.present)}
+                          name={p.name}
+                        />
+                      </td>
+                    );
+                  })}
+                  <td className={`${td} text-center tabular-nums`}>
+                    <Badge tone={p.daysAttended === days.length ? "ok" : p.daysAttended > 0 ? "brand" : "neutral"} dot>
+                      {p.daysAttended} / {days.length}
+                    </Badge>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </TableWrap>
       ) : (
@@ -174,29 +179,35 @@ export function AttendanceTable({ eventId, items, days, chosenDayId, multi }: At
             </tr>
           </thead>
           <tbody>
-            {items.map((p) => (
-              <tr key={p.participantId}>
-                <td className={td}>
-                  <input
-                    type="checkbox"
-                    checked={selectedIds.has(p.participantId)}
-                    onChange={(e) => handleSelectOne(p.participantId, e.target.checked)}
-                    aria-label={`Select ${p.name}`}
-                    className="size-4 cursor-pointer rounded border-line"
-                  />
-                </td>
-                <td className={`${td} font-medium`}>{p.name}</td>
-                <td className={td}>{p.email}</td>
-                <td className={td}>{p.organization ?? "—"}</td>
-                <td className={td}>
-                  <Badge tone={p.status === "PRESENT" ? "ok" : "neutral"}>{p.status === "PRESENT" ? "Present" : "Absent"}</Badge>
-                </td>
-                <td className={td}>{p.checkedInAt ? formatDateTime(p.checkedInAt) : "—"}</td>
-                <td className={`${td} text-right`}>
-                  <ManualToggle eventId={eventId} participantId={p.participantId} present={p.status === "PRESENT"} dayId={chosenDayId ?? undefined} />
-                </td>
-              </tr>
-            ))}
+            {items.map((p) => {
+              const selected = selectedIds.has(p.participantId);
+              return (
+                <tr
+                  key={p.participantId}
+                  className={`transition-colors duration-150 ${selected ? "bg-brand-soft/40" : "hover:bg-brand-soft/20"}`}
+                >
+                  <td className={td}>
+                    <input
+                      type="checkbox"
+                      checked={selected}
+                      onChange={(e) => handleSelectOne(p.participantId, e.target.checked)}
+                      aria-label={`Select ${p.name}`}
+                      className="size-4 cursor-pointer rounded border-line accent-brand"
+                    />
+                  </td>
+                  <td className={`${td} font-medium text-ink`}>{p.name}</td>
+                  <td className={`${td} text-muted`}>{p.email}</td>
+                  <td className={`${td} text-muted`}>{p.organization ?? "—"}</td>
+                  <td className={td}>
+                    <Badge tone={p.status === "PRESENT" ? "ok" : "neutral"} dot>{p.status === "PRESENT" ? "Present" : "Absent"}</Badge>
+                  </td>
+                  <td className={`${td} tabular-nums text-muted`}>{p.checkedInAt ? formatDateTime(p.checkedInAt) : "—"}</td>
+                  <td className={`${td} text-right`}>
+                    <ManualToggle eventId={eventId} participantId={p.participantId} present={p.status === "PRESENT"} dayId={chosenDayId ?? undefined} />
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </TableWrap>
       )}

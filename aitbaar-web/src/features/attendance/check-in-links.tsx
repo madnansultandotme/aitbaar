@@ -1,4 +1,4 @@
-import { ExternalLink, Monitor } from "lucide-react";
+import { Download, ExternalLink, Monitor } from "lucide-react";
 import { Badge, ButtonLink, Card, Input } from "@/components/ui";
 import { CopyButton } from "@/components/client";
 import { attendanceUrl } from "@/lib/qr";
@@ -53,7 +53,7 @@ export function CheckInLinks({
             <p className="mt-1 text-sm text-muted">Share this link or QR code with participants. Only registered emails can check in.</p>
           </div>
           <div className="flex items-center gap-3">
-            <Badge tone={isOpen ? "ok" : "neutral"}>{isOpen ? "Open" : "Closed"}</Badge>
+            <Badge tone={isOpen ? "ok" : "neutral"} pulse={isOpen} dot={!isOpen}>{isOpen ? "Open" : "Closed"}</Badge>
             <AttendanceToggle eventId={eventId} open={isOpen} canOpen={canOpen} blockedReason={draftNotice} />
           </div>
         </div>
@@ -88,8 +88,8 @@ export function CheckInLinks({
             <li key={d.id} className="space-y-3 p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <p className="font-medium">{dayName(d)}</p>
-                  <Badge tone={isOpen ? "ok" : "neutral"}>{isOpen ? "Open" : "Closed"}</Badge>
+                  <p className="font-medium text-ink">{dayName(d)}</p>
+                  <Badge tone={isOpen ? "ok" : "neutral"} pulse={isOpen} dot={!isOpen}>{isOpen ? "Open" : "Closed"}</Badge>
                 </div>
                 <AttendanceToggle
                   eventId={eventId}
@@ -103,7 +103,7 @@ export function CheckInLinks({
               {mode === "DAY_LINKS" && url && (
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="min-w-64 flex-1">
-                    <Input readOnly value={url} aria-label={`Check-in link for day ${d.dayNumber}`} />
+                    <Input readOnly value={url} aria-label={`Check-in link for day ${d.dayNumber}`} className="font-mono text-xs" />
                   </div>
                   <CopyButton value={url} label="Copy link" />
                   <ButtonLink variant="secondary" href={url} target="_blank" rel="noreferrer">
@@ -125,26 +125,28 @@ export function CheckInLinks({
 function LinkBlock({ eventId, eventSlug, url }: { eventId: string; eventSlug: string; url: string }) {
   return (
     <div className="mt-5 flex flex-wrap items-start gap-6">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={`/api/events/${eventId}/qr`}
-        alt="QR code for the check-in link"
-        width={160}
-        height={160}
-        className="rounded border border-line"
-      />
+      <div className="shrink-0 rounded-xl border border-line bg-white p-2 shadow-xs">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={`/api/events/${eventId}/qr`}
+          alt="QR code for the check-in link"
+          width={148}
+          height={148}
+          className="rounded-lg"
+        />
+      </div>
       <div className="min-w-64 flex-1 space-y-3">
-        <Input readOnly value={url} aria-label="Check-in URL" />
+        <Input readOnly value={url} aria-label="Check-in URL" className="font-mono text-xs" />
         <div className="flex flex-wrap gap-2">
           <CopyButton value={url} label="Copy link" />
           <ButtonLink variant="secondary" href={`/api/events/${eventId}/qr`} download={`attendance-${eventSlug}.png`} prefetch={false}>
-            Download QR
+            <Download className="size-4" aria-hidden /> Download QR
           </ButtonLink>
           <ButtonLink variant="secondary" href={url} target="_blank" rel="noreferrer">
-            Open page
+            <ExternalLink className="size-4" aria-hidden /> Open page
           </ButtonLink>
-          <ButtonLink variant="secondary" href={`/organizer/events/${eventId}/checkin`}>
-            Show on screen
+          <ButtonLink href={`/organizer/events/${eventId}/checkin`}>
+            <Monitor className="size-4" aria-hidden /> Show on screen
           </ButtonLink>
         </div>
       </div>
