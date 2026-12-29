@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CalendarDays, MapPin } from "lucide-react";
 import { Badge, Card } from "@/components/ui";
+import { StatusIndicator } from "@/components/visual";
 import { eventPublicPath } from "@/lib/qr";
 import { scheduleRangeText } from "@/lib/events/schedule";
 import { PUBLIC_PHASE_LABEL, publicEventPhase, type PublicEventPhase } from "@/lib/public-pages";
@@ -22,6 +23,9 @@ export function PhaseBadge({
   event: { startDate: Date; endDate: Date; status: EventStatus; attendanceStatus: AttendanceState };
 }) {
   const phase = publicEventPhase(event);
+  if (phase === "CHECKIN_OPEN") {
+    return <StatusIndicator tone="live" label={PUBLIC_PHASE_LABEL[phase]} />;
+  }
   return <Badge tone={PHASE_TONE[phase]}>{PUBLIC_PHASE_LABEL[phase]}</Badge>;
 }
 
@@ -43,26 +47,32 @@ export function PublicEventCard({
   };
 }) {
   return (
-    // The card highlights on hover, so the whole card is the click target: the title link's ::after
-    // covers it. Screen readers still hear one link named after the event.
-    <Card className="relative p-4 transition-colors focus-within:border-brand hover:border-brand sm:p-5">
+    <Card className="group relative p-4 transition-[border-color,box-shadow] duration-200 focus-within:border-brand hover:border-brand/45 hover:shadow-[0_10px_24px_-20px_rgba(15,23,42,0.28)] sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <h3 className="text-lg font-semibold">
-          <Link href={eventPublicPath(organizerSlug, event.slug)} className="text-brand underline after:absolute after:inset-0 after:rounded-lg">
-            {event.name}
-          </Link>
-        </h3>
+        <div className="min-w-0 flex-1">
+          <span className="inline-flex w-fit rounded-full border border-brand-border/70 bg-brand-soft/60 px-2.5 py-0.5 text-[11px] font-semibold text-brand">
+            {EVENT_CATEGORY_LABEL[event.category]}
+          </span>
+          <h3 className="mt-2 text-lg font-semibold leading-snug text-ink transition-colors group-hover:text-brand">
+            <Link
+              href={eventPublicPath(organizerSlug, event.slug)}
+              className="after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none"
+            >
+              {event.name}
+            </Link>
+          </h3>
+        </div>
         <PhaseBadge event={event} />
       </div>
-      <p className="mt-2 w-fit rounded-full bg-brand/5 px-2.5 py-1 text-xs font-semibold text-brand">{EVENT_CATEGORY_LABEL[event.category]}</p>
-      <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
+      <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-muted">
         <span className="inline-flex items-center gap-1.5">
-          <CalendarDays className="size-4" aria-hidden /> {scheduleRangeText(event.startDate, event.endDate)}
+          <CalendarDays className="size-4 text-slate-400" aria-hidden />
+          {scheduleRangeText(event.startDate, event.endDate)}
           {event.totalDays > 1 ? ` · ${event.totalDays} days` : ""}
         </span>
         {event.location && (
           <span className="inline-flex items-center gap-1.5">
-            <MapPin className="size-4" aria-hidden /> {event.location}
+            <MapPin className="size-4 text-slate-400" aria-hidden /> {event.location}
           </span>
         )}
       </p>

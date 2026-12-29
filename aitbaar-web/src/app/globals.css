@@ -45,6 +45,13 @@
 
 :root {
   color-scheme: light;
+  --ease-aitbaar: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-fast: 160ms;
+  --motion-standard: 220ms;
+  --motion-slow: 320ms;
+  --shadow-subtle: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-elevated: 0 14px 34px -26px rgba(15, 23, 42, 0.28);
+  --shadow-seal: 0 18px 40px -24px rgba(20, 70, 60, 0.26);
 }
 
 html {
@@ -60,29 +67,29 @@ body {
 }
 
 .aitbaar-hero-wash {
-  background-color: #ffffff;
+  background-color: #fafcfb;
   background-image:
-    radial-gradient(65rem 36rem at 88% -10%, rgba(20, 70, 60, 0.09), transparent 60%),
-    radial-gradient(45rem 26rem at 12% 18%, rgba(181, 148, 78, 0.08), transparent 60%);
+    radial-gradient(60rem 34rem at 92% -12%, rgba(20, 70, 60, 0.065), transparent 62%),
+    radial-gradient(40rem 24rem at 6% 96%, rgba(181, 148, 78, 0.06), transparent 60%);
 }
 
 .aitbaar-auth-wash {
   background-color: #f5f7fa;
   background-image:
-    radial-gradient(48rem 28rem at 50% -10%, rgba(20, 70, 60, 0.1), transparent 65%),
-    radial-gradient(36rem 24rem at 90% 100%, rgba(181, 148, 78, 0.08), transparent 60%);
+    radial-gradient(48rem 28rem at 50% -10%, rgba(20, 70, 60, 0.085), transparent 65%),
+    radial-gradient(36rem 24rem at 90% 100%, rgba(181, 148, 78, 0.065), transparent 60%);
 }
 
 .aitbaar-card-shadow {
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.035);
+  box-shadow: var(--shadow-subtle);
 }
 
 .aitbaar-card-shadow-lg {
-  box-shadow: 0 12px 30px -24px rgba(15, 23, 42, 0.28);
+  box-shadow: var(--shadow-elevated);
 }
 
 table tbody tr {
-  transition: background-color 140ms ease;
+  transition: background-color var(--motion-fast) var(--ease-aitbaar);
 }
 
 table tbody tr:hover {
@@ -94,6 +101,7 @@ table tbody tr:hover {
   outline-offset: 2px;
 }
 
+/* Calm live indicator pulse — reserved strictly for active check-in sessions */
 @keyframes aitbaar-pulse {
   0%, 100% {
     opacity: 1;
@@ -106,17 +114,97 @@ table tbody tr:hover {
 }
 
 .aitbaar-live-dot {
-  animation: aitbaar-pulse 2s ease-in-out infinite;
+  animation: aitbaar-pulse 2.2s ease-in-out infinite;
 }
 
+/* Subtle content-aware skeleton shimmer */
+@keyframes aitbaar-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.aitbaar-shimmer {
+  position: relative;
+  overflow: hidden;
+  background-color: #eef2f6;
+}
+
+.aitbaar-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.65) 50%,
+    transparent 100%
+  );
+  animation: aitbaar-shimmer 1.8s var(--ease-aitbaar) infinite;
+}
+
+/* Purposeful enter reveal for modals, confirmations, and verified states */
+@keyframes aitbaar-reveal-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.aitbaar-reveal-up {
+  animation: aitbaar-reveal-up 300ms var(--ease-aitbaar) both;
+}
+
+@keyframes aitbaar-seal-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.aitbaar-seal-in {
+  animation: aitbaar-seal-in 320ms var(--ease-aitbaar) both;
+}
+
+@keyframes aitbaar-draw-check {
+  from {
+    stroke-dashoffset: 34;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.aitbaar-draw-check {
+  stroke-dasharray: 34;
+  stroke-dashoffset: 0;
+  animation: aitbaar-draw-check 360ms var(--ease-aitbaar) 120ms both;
+}
 
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
-  * {
-    animation: none !important;
-    transition: none !important;
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .aitbaar-shimmer::after {
+    display: none;
   }
 }
-

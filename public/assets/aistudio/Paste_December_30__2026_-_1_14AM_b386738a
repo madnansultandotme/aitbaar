@@ -1,0 +1,1361 @@
+# AITBAAR — PREMIUM VISUAL DESIGN, ILLUSTRATION, IMAGERY & MOTION SYSTEM
+
+You are a senior product designer, UX engineer, visual designer, motion designer, and frontend engineer.
+
+You are working on the EXISTING Aitbaar codebase.
+
+Aitbaar is a professional community event, attendance, certificate, and verification platform.
+
+Core lifecycle:
+
+REGISTRATION
+→ ATTENDANCE
+→ ELIGIBILITY
+→ CERTIFICATE
+→ VERIFICATION
+
+Aitbaar should feel like a trustworthy, modern community infrastructure product — not a generic SaaS dashboard and not a gamified social network.
+
+Your task is to perform a COMPLETE VISUAL DESIGN AND UX ENHANCEMENT PASS focused specifically on:
+
+- illustrations
+- contextual imagery
+- visual storytelling
+- subtle animations
+- interaction design
+- page composition
+- empty states
+- achievement visuals
+- leaderboard visuals
+- event discovery
+- certificate experience
+- public event pages
+- organizer pages
+- responsive behavior
+- accessibility
+- visual consistency
+
+Do NOT redesign the application's functionality.
+
+Do NOT remove existing working features.
+
+Do NOT replace real backend data with mock data.
+
+Do NOT create decorative visuals that have no relationship to the content.
+
+The result must look deliberately designed by a professional product/design team.
+
+==================================================
+1. FIRST — AUDIT THE EXISTING APPLICATION
+==================================================
+
+Before changing anything, inspect the complete existing application.
+
+Review:
+
+- landing page
+- public organizer pages
+- public event pages
+- event registration
+- attendance/check-in
+- certificate generation
+- certificate verification
+- participant experience
+- organizer dashboard
+- organizer analytics
+- leaderboard
+- achievements
+- admin dashboard
+- authentication
+- navigation
+- forms
+- tables
+- cards
+- modals
+- empty states
+- loading states
+- error states
+- mobile layouts
+
+Understand the existing design system before modifying it.
+
+Identify:
+
+- primary colors
+- typography
+- spacing scale
+- border radius
+- shadows
+- buttons
+- cards
+- iconography
+- component patterns
+- responsive breakpoints
+
+Do not introduce a completely unrelated visual language.
+
+==================================================
+2. CREATIVE DIRECTION
+==================================================
+
+Create a visual language that communicates:
+
+TRUST
+COMMUNITY
+PARTICIPATION
+MOMENTS
+PROGRESS
+RECOGNITION
+CREDIBILITY
+VERIFICATION
+
+The design should feel:
+
+- premium
+- editorial
+- modern
+- calm
+- human
+- trustworthy
+- sophisticated
+- slightly expressive
+- technologically polished
+
+Avoid the common generic AI-generated SaaS appearance.
+
+DO NOT use:
+
+- excessive purple gradients
+- random blue/purple blobs
+- glowing neon backgrounds
+- excessive glassmorphism
+- floating abstract 3D blobs everywhere
+- excessive rounded cards
+- childish trophy graphics
+- excessive emojis
+- random stock photography
+- decorative images inside every card
+- excessive shadows
+- excessive gradients
+- noisy backgrounds
+- animation for the sake of animation
+
+Use visual restraint.
+
+==================================================
+3. CORE VISUAL PRINCIPLE
+==================================================
+
+Every illustration, photograph, graphic, or animation must answer at least one question:
+
+"Why is this visual here?"
+
+A visual may be used to:
+
+1. Explain something.
+2. Establish emotional context.
+3. Improve navigation.
+4. Reinforce an action.
+5. Communicate a state.
+6. Highlight achievement.
+7. Make an empty state useful.
+8. Improve event discovery.
+9. Strengthen trust.
+10. Create visual rhythm.
+
+If it does none of these:
+
+DO NOT ADD IT.
+
+==================================================
+4. IMAGE PLACEMENT STRATEGY
+==================================================
+
+Do NOT place images randomly.
+
+Use images selectively in the following locations.
+
+--------------------------------
+A. LANDING PAGE HERO
+--------------------------------
+
+The hero should communicate:
+
+"People gather. Participation matters. Aitbaar makes it verifiable."
+
+Use ONE strong art-directed visual.
+
+Possible visual concept:
+
+A sophisticated editorial scene showing a real community event from a slightly elevated perspective:
+
+- people attending an event
+- speaker/stage or workshop context
+- subtle event signage
+- natural human interaction
+- clean environment
+- realistic but polished
+- diverse community
+- no obvious corporate stock-photo posing
+
+Composition:
+
+Keep intentional negative space for the headline and CTA.
+
+Do not place important subjects behind text.
+
+The image should feel like part of the composition rather than a rectangular image pasted into a card.
+
+If image generation is available, generate a custom visual.
+
+If image generation is not available:
+
+Create an elegant SVG/illustration or use an existing project asset.
+
+Do NOT invent external image URLs.
+
+--------------------------------
+B. EVENT DISCOVERY
+--------------------------------
+
+Event cards should NOT all contain images.
+
+Use event imagery only when an event actually has a meaningful image.
+
+For events without imagery:
+
+Use a tasteful event-type visual system:
+
+- category icon
+- subtle geometric composition
+- date treatment
+- location marker
+- community indicator
+
+The fallback should still look intentional.
+
+Do not use the same generic image for every event.
+
+--------------------------------
+C. PUBLIC EVENT PAGE
+--------------------------------
+
+The event header may use a large event cover image.
+
+Use:
+
+- 16:9 or approximately 3:2 composition
+- strong subject
+- clear focal point
+- readable overlay only where necessary
+- no excessive dark gradient overlay
+
+The event information should remain immediately understandable.
+
+The visual must not overpower:
+
+- event name
+- date
+- location
+- registration CTA
+- availability
+
+--------------------------------
+D. ORGANIZER PAGE
+--------------------------------
+
+Organizer pages should feel like credible public profiles.
+
+Use:
+
+- organizer logo/avatar
+- optional cover image
+- event imagery
+- achievement indicators
+- impact statistics
+
+Do not turn the organizer page into a social-media clone.
+
+--------------------------------
+E. LEADERBOARD
+--------------------------------
+
+Do NOT use giant trophy illustrations.
+
+Instead use:
+
+- refined rank indicators
+- subtle achievement icons
+- profile imagery where available
+- compact visual hierarchy
+- elegant podium treatment for top positions
+
+The leaderboard should feel like a professional reputation system.
+
+Top 3 can receive subtle visual distinction.
+
+Avoid:
+
+gold/silver/bronze clichés dominating the entire interface.
+
+--------------------------------
+F. ACHIEVEMENTS
+--------------------------------
+
+Achievements should have a cohesive illustration/icon family.
+
+Create a visual language around:
+
+- footprint
+- gathering
+- connection
+- community
+- catalyst
+- anchor
+- vanguard
+- legacy
+
+Do NOT use random icons from unrelated icon sets.
+
+All achievement icons should feel like they belong to the same family.
+
+Use:
+
+- clean vector illustrations
+- simple geometric forms
+- restrained detail
+- consistent stroke/shape language
+
+Achievement visuals should feel collectible but professional.
+
+--------------------------------
+G. CERTIFICATE EXPERIENCE
+--------------------------------
+
+The certificate flow should feel meaningful.
+
+When a participant becomes eligible:
+
+Use subtle visual confirmation.
+
+Example:
+
+Eligibility confirmed
+↓
+Certificate becomes available
+↓
+Certificate preview appears
+↓
+Verification information is clearly presented
+
+Use a subtle reveal animation.
+
+Do NOT use confetti everywhere.
+
+Certificate generation should feel like receiving a professional credential.
+
+--------------------------------
+H. VERIFICATION PAGE
+--------------------------------
+
+The verification page should visually communicate TRUST.
+
+Use a strong visual state:
+
+✓ Verified
+Certificate valid
+Participant
+Event
+Organizer
+Issued date
+
+Consider a subtle verification seal / shield / checkmark illustration.
+
+The visual should communicate:
+
+"This certificate can be trusted."
+
+Do not make it look like a gaming badge.
+
+==================================================
+5. EMPTY STATES
+==================================================
+
+Design meaningful empty states.
+
+Examples:
+
+No events yet.
+
+Do not display:
+
+"No data."
+
+Instead use a contextual illustration and message.
+
+Example concept:
+
+An empty event stage / empty gathering space.
+
+Message:
+
+"Your next gathering starts here."
+
+CTA:
+
+"Create an event"
+
+--------------------------------
+
+No achievements yet.
+
+Use a subtle visual representing an unfinished journey.
+
+Message:
+
+"Your first footprint is waiting."
+
+CTA:
+
+"Explore events"
+
+--------------------------------
+
+No leaderboard data.
+
+Use a community/network illustration.
+
+Message:
+
+"Community recognition is earned through participation."
+
+These illustrations should be simple and lightweight.
+
+==================================================
+6. LOADING STATES
+==================================================
+
+Do not use generic spinning loaders everywhere.
+
+Use:
+
+- skeletons
+- subtle shimmer where appropriate
+- content-aware placeholders
+
+For major transitions:
+
+Use small purposeful motion.
+
+Never make loading animation distracting.
+
+==================================================
+7. MOTION DESIGN SYSTEM
+==================================================
+
+Motion must be purposeful.
+
+Use animation to communicate:
+
+- entering
+- exiting
+- hierarchy
+- feedback
+- progress
+- confirmation
+- state change
+
+Do NOT animate everything.
+
+Recommended interaction timing:
+
+Fast UI interactions:
+140–180ms
+
+Standard transitions:
+180–240ms
+
+Larger page transitions:
+240–360ms
+
+Use smooth ease-out curves.
+
+Prefer animating:
+
+- opacity
+- transform
+- scale
+- clip-path
+
+Avoid expensive layout animation wherever possible.
+
+Do not use:
+
+transition: all
+
+for major UI components.
+
+==================================================
+8. HERO MOTION
+==================================================
+
+Hero visual may have subtle movement.
+
+Examples:
+
+- extremely subtle parallax
+- slow image movement
+- foreground/background depth
+- gentle appearance of community elements
+
+Motion should be almost imperceptible.
+
+The user should notice the design quality, not the animation itself.
+
+NO infinite bouncing objects.
+
+NO constantly moving background blobs.
+
+==================================================
+9. SCROLL REVEALS
+==================================================
+
+Use scroll-triggered reveals sparingly.
+
+Good candidates:
+
+- landing page sections
+- impact statistics
+- community story
+- certificate explanation
+- verification explanation
+- achievement progression
+
+Animation:
+
+opacity + translateY
+
+Keep movement small.
+
+Do not animate every card individually with large delays.
+
+==================================================
+10. INTERACTION MOTION
+==================================================
+
+Buttons:
+
+- subtle hover lift
+- slight scale feedback where appropriate
+- clear pressed state
+
+Cards:
+
+- subtle elevation/border transition
+- image zoom only where appropriate
+
+Links:
+
+- clear hover transition
+
+Tabs:
+
+- smooth active indicator
+
+Dropdowns:
+
+- short opacity/transform transition
+
+Modals:
+
+- subtle scale + opacity
+
+Toasts:
+
+- slide/fade
+
+Achievement unlock:
+
+- subtle reveal
+
+Certificate verification:
+
+- verification state transition
+
+==================================================
+11. LEADERBOARD MOTION
+==================================================
+
+Leaderboard should have subtle interaction.
+
+When filters change:
+
+- update content smoothly
+- avoid full-page visual jumps
+
+When rank information changes:
+
+- use subtle movement only if historical rank data actually exists.
+
+Do NOT fake rank movement.
+
+If historical ranking is unavailable:
+
+do not show fake arrows or percentages.
+
+==================================================
+12. ACHIEVEMENT UNLOCK ANIMATION
+==================================================
+
+When a new achievement is earned:
+
+Show a small, elegant achievement reveal.
+
+Structure:
+
+Achievement unlocked
+↓
+Icon
+↓
+Achievement name
+↓
+One-line explanation
+
+Optional:
+
+very subtle particle effect.
+
+But:
+
+NO huge confetti explosion.
+
+NO casino-like effects.
+
+NO loud visual treatment.
+
+The user should feel recognized, not entertained by a game.
+
+==================================================
+13. EVENT CAPACITY / AVAILABILITY
+==================================================
+
+Use visual indicators for:
+
+- seats available
+- almost full
+- registration closed
+- waitlist
+- event ended
+
+These must be informative.
+
+Example:
+
+"12 spots remaining"
+
+Use a small visual progress indicator only if it improves understanding.
+
+Do not create fake urgency.
+
+==================================================
+14. REGISTRATION EXPERIENCE
+==================================================
+
+The registration form should feel lightweight.
+
+Use visual grouping:
+
+Event information
+↓
+Participant information
+↓
+Custom questions
+↓
+Confirmation
+
+Do not overwhelm users with large illustrations.
+
+Use contextual visuals only where they improve orientation.
+
+==================================================
+15. ATTENDANCE / CHECK-IN
+==================================================
+
+Check-in should feel fast.
+
+Prioritize:
+
+- clear event identity
+- participant confirmation
+- attendance status
+- success state
+
+After successful attendance:
+
+show a subtle confirmation animation.
+
+Example:
+
+✓ You're checked in
+
+Then:
+
+"Your participation is now recorded."
+
+This reinforces Aitbaar's core value.
+
+==================================================
+16. CERTIFICATE ELIGIBILITY
+==================================================
+
+Create a clear visual progression.
+
+Example:
+
+Registration
+○
+
+Attendance
+✓
+
+Eligibility
+✓
+
+Certificate
+→
+
+Verification
+○
+
+Use a clean horizontal/vertical step indicator depending on screen size.
+
+This should explain the Aitbaar lifecycle without overwhelming the user.
+
+==================================================
+17. TRUST / VERIFICATION VISUAL LANGUAGE
+==================================================
+
+Create a consistent visual language for verification:
+
+- verified
+- valid
+- trusted
+- confirmed
+- eligible
+
+Use consistent:
+
+- icon
+- typography
+- spacing
+- status treatment
+
+Do not rely on color alone.
+
+Every status should have:
+
+icon + label + semantic meaning.
+
+==================================================
+18. ILLUSTRATION STYLE
+==================================================
+
+Illustrations should follow ONE coherent art direction.
+
+Preferred:
+
+- editorial vector
+- geometric human forms
+- subtle dimensionality
+- restrained color palette
+- clean lines
+- meaningful symbolism
+- generous negative space
+
+Do not mix:
+
+3D cartoon + flat illustration + stock photography + random SVG styles.
+
+All visuals must look like one product.
+
+==================================================
+19. IMAGE GENERATION RULES
+==================================================
+
+If generating images:
+
+Generate a cohesive visual family.
+
+For example:
+
+HERO:
+community gathering
+
+EVENT:
+professional workshop
+
+COMMUNITY:
+people connecting
+
+CERTIFICATE:
+credential / recognition
+
+VERIFICATION:
+trust / validation
+
+Do not generate random unrelated artwork.
+
+Maintain consistency in:
+
+- lighting
+- composition
+- palette
+- visual realism
+- subject treatment
+- background style
+
+Use the correct aspect ratio for each placement.
+
+Examples:
+
+Hero:
+16:9
+
+Event cover:
+16:9 / 3:2
+
+Small feature:
+1:1
+
+Portrait:
+4:5
+
+Never crop important subjects.
+
+==================================================
+20. IMAGE ACCESSIBILITY
+==================================================
+
+Every meaningful image needs meaningful alt text.
+
+Decorative images:
+
+alt=""
+
+Do not put important text inside images.
+
+Do not depend on images to communicate essential information.
+
+==================================================
+21. RESPONSIVE IMAGE BEHAVIOR
+==================================================
+
+Desktop:
+
+Use large compositions.
+
+Tablet:
+
+Reduce visual dominance.
+
+Mobile:
+
+Prioritize content.
+
+Do not allow:
+
+- cropped faces
+- broken aspect ratios
+- huge hero images
+- text overlap
+- horizontal scrolling
+- image-induced layout shifts
+
+Use responsive image sizing.
+
+==================================================
+22. MOBILE MOTION
+==================================================
+
+Reduce unnecessary animation on mobile.
+
+Do not use hover-dependent interactions.
+
+Every interaction must work through:
+
+tap
+touch
+keyboard
+screen reader
+
+==================================================
+23. ACCESSIBILITY
+==================================================
+
+Respect:
+
+prefers-reduced-motion
+
+When enabled:
+
+- remove decorative motion
+- reduce transitions
+- disable parallax
+- disable particle effects
+
+Maintain:
+
+- WCAG AA contrast
+- keyboard navigation
+- focus states
+- semantic HTML
+- screen-reader labels
+- visible focus indicators
+
+Do not use animation as the only way to communicate state.
+
+==================================================
+24. PERFORMANCE
+==================================================
+
+Visual quality must not destroy performance.
+
+Use:
+
+- optimized images
+- appropriate image sizes
+- lazy loading
+- responsive sources
+- lightweight SVG
+- CSS animation where possible
+- transform/opacity animation
+- limited JavaScript animation
+
+Do not load huge images for small components.
+
+Do not add large animation libraries unless genuinely necessary.
+
+Avoid unnecessary client-side rendering.
+
+==================================================
+25. NO GENERIC STOCK IMAGE PROBLEM
+==================================================
+
+Do not use:
+
+- random Unsplash URLs
+- random Pexels URLs
+- arbitrary external image URLs
+- unrelated stock photos
+
+If an image is needed and no suitable project asset exists:
+
+Create a custom visual or use an elegant generated illustration.
+
+All assets should have a clear purpose and consistent visual direction.
+
+==================================================
+26. DESIGN SYSTEM
+==================================================
+
+Create reusable components for:
+
+- HeroVisual
+- EventCover
+- EventVisualFallback
+- AchievementBadge
+- AchievementCard
+- VerificationSeal
+- ImpactMetric
+- LeaderboardRank
+- EmptyStateIllustration
+- SuccessState
+- ProgressJourney
+- SectionReveal
+- AnimatedCounter
+- StatusIndicator
+
+Do not implement one-off visual styles repeatedly.
+
+Create reusable design tokens for:
+
+- spacing
+- radius
+- shadows
+- motion timing
+- typography
+- colors
+- borders
+
+==================================================
+27. ANIMATION BUDGET
+==================================================
+
+Establish an animation budget.
+
+Per viewport:
+
+Only a small number of elements should have continuous or scroll-driven motion.
+
+Avoid:
+
+- multiple simultaneous looping animations
+- animated backgrounds behind text
+- continuously floating cards
+- excessive particle effects
+
+The interface should remain calm.
+
+==================================================
+28. VISUAL HIERARCHY
+==================================================
+
+Every page should have:
+
+PRIMARY:
+What is the user here to do?
+
+SECONDARY:
+What information helps them decide?
+
+TERTIARY:
+What supporting information can they explore?
+
+Images and animations must support this hierarchy.
+
+Never allow decoration to compete with:
+
+- registration CTA
+- attendance action
+- certificate action
+- verification result
+- organizer actions
+- leaderboard information
+
+==================================================
+29. PAGE-BY-PAGE VISUAL PASS
+==================================================
+
+Perform a visual pass on:
+
+1. Landing page
+2. Public organizer page
+3. Public event page
+4. Registration flow
+5. Attendance/check-in
+6. Certificate eligibility
+7. Certificate generation
+8. Certificate verification
+9. Participant experience
+10. Leaderboard
+11. Achievement experience
+12. Organizer dashboard
+13. Organizer analytics
+14. Admin dashboard
+15. Authentication pages
+16. Error pages
+17. Empty states
+18. Loading states
+
+For each page ask:
+
+- Does it need an image?
+- Does it need an illustration?
+- Does it need animation?
+- What is the purpose?
+- Is the visual competing with the UX?
+- Is the visual consistent with Aitbaar?
+- Does it improve comprehension?
+
+If the answer is no:
+
+DO NOT ADD A VISUAL.
+
+==================================================
+30. DO NOT OVERDESIGN THE DASHBOARD
+==================================================
+
+This is especially important.
+
+The organizer and admin dashboards are WORKSPACES.
+
+Do not fill them with illustrations.
+
+Prioritize:
+
+- information density
+- readability
+- tables
+- analytics
+- actions
+- filters
+- status
+- operational workflows
+
+Use illustrations mainly for:
+
+- empty states
+- onboarding
+- meaningful milestones
+
+==================================================
+31. LANDING PAGE SHOULD BE MORE VISUAL
+==================================================
+
+The marketing/public-facing experience can carry more visual storytelling.
+
+Recommended flow:
+
+HERO
+↓
+How Aitbaar Works
+↓
+Events / Community
+↓
+Attendance
+↓
+Certificates
+↓
+Verification
+↓
+Community Impact
+↓
+Leaderboards / Recognition
+↓
+CTA
+
+Use visual transitions between these sections.
+
+The visual story should communicate the complete lifecycle.
+
+==================================================
+32. AITBAAR LIFECYCLE VISUAL
+==================================================
+
+Create a beautiful visual representation of:
+
+REGISTRATION
+→
+ATTENDANCE
+→
+ELIGIBILITY
+→
+CERTIFICATE
+→
+VERIFICATION
+
+This can be:
+
+- animated timeline
+- illustrated journey
+- interactive step sequence
+
+On desktop:
+
+horizontal.
+
+On mobile:
+
+vertical.
+
+Each stage should have:
+
+- icon
+- title
+- short explanation
+- subtle motion
+
+This is one of the most important visual elements of the product.
+
+==================================================
+33. COMMUNITY IMPACT SECTION
+==================================================
+
+Create a visually compelling section explaining:
+
+Events
++
+Participants
++
+Attendance
++
+Certificates
++
+Verification
+
+Use real backend data if available.
+
+Do NOT fabricate statistics.
+
+Use:
+
+- animated counters
+- subtle graph/visual
+- human/community illustration
+
+Counters should animate only when entering the viewport.
+
+==================================================
+34. ACHIEVEMENT JOURNEY
+==================================================
+
+Create a visually refined progression:
+
+First Footprint
+→
+The Regular
+→
+Always Present
+→
+Community Voyager
+→
+Circle of 25
+→
+Community Pillar
+→
+Community Catalyst
+→
+Aitbaar Vanguard
+→
+Aitbaar Legacy
+
+Use the existing achievement rules.
+
+Do not imply that users have unlocked achievements they have not earned.
+
+Locked achievements should be visually differentiated.
+
+==================================================
+35. ORGANIZER IMPACT JOURNEY
+==================================================
+
+Show organizer progression:
+
+First Gathering
+→
+Community Spark
+→
+Gathering Maker
+→
+Community Builder
+→
+Impact Maker
+→
+Trusted Host
+→
+Impact Architect
+→
+Community Anchor
+→
+Community Vanguard
+→
+Legacy Builder
+
+Again:
+
+Only show actual state.
+
+==================================================
+36. VISUAL CONSISTENCY CHECK
+==================================================
+
+After implementation, inspect the application as a complete product.
+
+Check:
+
+- Are illustrations from the same visual family?
+- Are animations consistent?
+- Are image ratios consistent?
+- Are cards becoming excessive?
+- Are shadows excessive?
+- Are gradients creeping in?
+- Are there random colors?
+- Are icons inconsistent?
+- Are animations too frequent?
+- Does mobile remain clean?
+- Does the product still feel like Aitbaar?
+
+Remove anything that feels generic or unnecessary.
+
+==================================================
+37. IMPORTANT AI-STUDIO INSTRUCTION
+==================================================
+
+Do NOT make a superficial visual pass.
+
+Do not simply:
+
+- add a few emojis
+- add random images
+- add fade-in to every section
+- add floating blobs
+- add gradients
+- add generic illustrations
+- add random hover animations
+
+Instead:
+
+ART-DIRECT THE ENTIRE PRODUCT.
+
+Treat imagery, typography, layout, whitespace, color, motion, and interaction as one unified design system.
+
+Google's design guidance emphasizes that motion should have intentional start/end states and help communicate user actions rather than merely decorate the interface. Follow that principle throughout the implementation.
+
+==================================================
+38. FINAL VERIFICATION
+==================================================
+
+After implementation:
+
+1. Run the application.
+2. Inspect every major page.
+3. Check desktop.
+4. Check tablet.
+5. Check mobile.
+6. Check keyboard navigation.
+7. Check reduced-motion mode.
+8. Check loading states.
+9. Check empty states.
+10. Check error states.
+11. Check image loading.
+12. Check animation performance.
+13. Check console errors.
+14. Check broken assets.
+15. Check broken imports.
+16. Check layout shifts.
+17. Check accessibility.
+18. Check existing functionality.
+
+Fix every issue found.
+
+Do not stop after adding visual assets.
+
+==================================================
+39. FINAL STANDARD
+==================================================
+
+The final Aitbaar experience should feel like:
+
+A premium community infrastructure platform.
+
+NOT:
+
+a generic AI-generated SaaS dashboard.
+
+The user should feel:
+
+"I trust this platform."
+
+"I understand what is happening."
+
+"This feels modern."
+
+"The recognition feels meaningful."
+
+"The certificate feels credible."
+
+"The community feels alive."
+
+"Nothing here feels unnecessarily decorative."
+
+Implement the complete visual, illustration, imagery, animation, interaction, UX, accessibility, and responsive improvements directly in the existing codebase.

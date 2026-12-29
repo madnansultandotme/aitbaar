@@ -31,7 +31,7 @@ object AitbaarConfig {
     fun organizerEventAttendanceUrl(eventId: String): String =
         "${organizerEventUrl(eventId)}/attendance"
     fun organizerEventCertificatesUrl(eventId: String): String =
-        "${organizerEventUrl(eventId)}/certificates"
+        "${organizerEventUrl(eventId)}/certificate"
 
     // Better Auth & REST API endpoints
     fun authSignInUrl(): String = "$BASE_URL/api/auth/sign-in/email"

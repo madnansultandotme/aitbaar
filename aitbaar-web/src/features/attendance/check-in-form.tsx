@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import { Button, Field, Input, Notice } from "@/components/ui";
+import { SuccessState } from "@/components/visual";
 import { submitKeepingValues } from "@/components/client";
 import { markAttendanceAction } from "@/features/certificates/actions";
 
@@ -12,20 +13,24 @@ export function CheckInForm({ token, liveCode = null }: { token: string; liveCod
   if (state?.ok) {
     const info = state.data as { dayNumber?: number; totalDays?: number; dayLabel?: string | null } | undefined;
     const multi = (info?.totalDays ?? 1) > 1;
+    const description =
+      multi && info?.dayNumber
+        ? `Your participation is now recorded for day ${info.dayNumber} of ${info.totalDays}${info.dayLabel ? ` · ${info.dayLabel}` : ""}. Eligible certificates will appear in your portal.`
+        : "Your participation is now recorded. If this event issues certificates, you can claim yours in the participant portal.";
+
     return (
-      <div className="space-y-3">
-        <Notice tone="ok">
-          <p className="text-base font-semibold">Attendance marked successfully.</p>
-          <p className="mt-1">
-            {multi && info?.dayNumber
-              ? `You are checked in for day ${info.dayNumber} of ${info.totalDays}${info.dayLabel ? ` · ${info.dayLabel}` : ""}. You can generate your certificates once they are available.`
-              : "You are checked in. After the event you can generate your certificate."}
-          </p>
-        </Notice>
-        <Link href="/certificates" className="block text-center text-sm font-medium text-brand underline">
-          Go to certificates
-        </Link>
-      </div>
+      <SuccessState
+        title="You're checked in"
+        description={description}
+        action={
+          <Link
+            href="/certificates"
+            className="inline-flex min-h-11 items-center justify-center rounded-lg bg-brand px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+          >
+            Go to certificates
+          </Link>
+        }
+      />
     );
   }
 
@@ -45,7 +50,7 @@ export function CheckInForm({ token, liveCode = null }: { token: string; liveCod
         />
       </Field>
       <Button type="submit" className="min-h-12 w-full text-base" disabled={pending}>
-        {pending ? "Checking…" : "Mark me present"}
+        {pending ? "Checking in…" : "Mark me present"}
       </Button>
     </form>
   );

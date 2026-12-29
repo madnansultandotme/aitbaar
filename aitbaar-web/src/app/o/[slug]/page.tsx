@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { PublicShell } from "@/components/public-shell";
-import { EmptyState, ButtonLink } from "@/components/ui";
+import { ButtonLink } from "@/components/ui";
+import { EmptyStateIllustration } from "@/components/visual";
 import { getPublicOrganizer } from "@/server/services/organizer-profile.service";
 import { OrganizerHeader } from "@/features/public-organizer/organizer-header";
 import { OrganizerStats } from "@/features/public-organizer/organizer-stats";
 import { EventsList } from "@/features/public-organizer/events-list";
 import { ShareProfileButton } from "@/features/public-organizer/share-profile-button";
-import { AchievementList } from "@/features/reputation/achievement-badge";
+import { AchievementJourney, AchievementList } from "@/features/reputation/achievement-badge";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -57,9 +58,17 @@ export default async function OrganizerPublicPage({ params }: Props) {
         <OrganizerStats stats={profile.stats} />
       </div>
       {reputation?.achievements.length ? (
-        <section aria-labelledby="organizer-achievements-heading" className="mt-6">
+        <section aria-labelledby="organizer-achievements-heading" className="mt-6 rounded-xl border border-line bg-white p-5">
           <h2 id="organizer-achievements-heading" className="mb-3 text-sm font-semibold text-ink">Community achievements</h2>
           <AchievementList achievements={reputation.achievements} />
+          <details className="mt-4 border-t border-line pt-3">
+            <summary className="cursor-pointer text-xs font-semibold text-brand hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+              View organizer impact journey
+            </summary>
+            <div className="mt-4">
+              <AchievementJourney scope="ORGANIZER" earned={reputation.achievements} />
+            </div>
+          </details>
         </section>
       ) : null}
 
@@ -83,10 +92,13 @@ export default async function OrganizerPublicPage({ params }: Props) {
         </div>
 
         {events.length === 0 ? (
-          <EmptyState 
-            title="No public events yet" 
-            description={`Published events and claimable certificates from ${profile.displayName} will appear here once they go live.`}
-          />
+          <div className="rounded-xl border border-dashed border-line bg-white px-6 py-12 text-center">
+            <EmptyStateIllustration variant="events" />
+            <p className="mt-4 text-base font-semibold text-ink">No public events yet</p>
+            <p className="mx-auto mt-1.5 max-w-md text-sm text-muted">
+              Published events and claimable certificates from {profile.displayName} will appear here once they go live.
+            </p>
+          </div>
         ) : (
           <EventsList 
             events={serializedEvents} 

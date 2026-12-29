@@ -6,7 +6,7 @@ import { cloneElement, isValidElement, type ComponentProps, type ReactElement, t
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
 const buttonBase =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold whitespace-nowrap transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold whitespace-nowrap transition-[color,background-color,border-color,transform,box-shadow] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100";
 const buttonVariants = {
   primary:
     "bg-brand text-white hover:bg-brand-hover",
@@ -245,8 +245,8 @@ export function ProgressBar({ value, max, label }: { value: number; max: number;
     <div className="w-full" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={label ?? "Progress"}>
       <div className="h-2 w-full overflow-hidden rounded-full bg-surface">
         <div
-          className="h-full rounded-full bg-brand transition-all duration-300"
-          style={{ width: `${pct}%` }}
+          className="h-full w-full origin-left rounded-full bg-brand transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+          style={{ transform: `scaleX(${pct / 100})` }}
         />
       </div>
     </div>

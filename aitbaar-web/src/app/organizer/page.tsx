@@ -17,9 +17,10 @@ import { requirePageOrganizer } from "@/lib/auth/authorization";
 import { getDashboardSummary } from "@/server/services/event.service";
 import { ensureOrganizerProfile } from "@/server/services/organizer-profile.service";
 import { getOrganizerReputation } from "@/server/services/reputation.service";
-import { AchievementList } from "@/features/reputation/achievement-badge";
+import { AchievementJourney, AchievementList } from "@/features/reputation/achievement-badge";
 import { organizerUrl } from "@/lib/qr";
-import { Badge, ButtonLink, Card, EmptyState, Input, PageHeader, ProgressBar, StatCard, TableWrap, td, th } from "@/components/ui";
+import { Badge, ButtonLink, Card, Input, PageHeader, ProgressBar, StatCard, TableWrap, td, th } from "@/components/ui";
+import { EmptyStateIllustration } from "@/components/visual";
 import { CopyButton } from "@/components/client";
 import { EventStatusBadge } from "@/features/events/status-badge";
 
@@ -109,6 +110,14 @@ export default async function OrganizerDashboard() {
                   : " · attendance reliability appears after a completed event has a saved roster"}
               </p>
               <div className="mt-4"><AchievementList achievements={reputation.achievements} /></div>
+              <details className="mt-4 border-t border-line pt-3">
+                <summary className="cursor-pointer text-xs font-semibold text-brand hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+                  View organizer impact journey
+                </summary>
+                <div className="mt-4">
+                  <AchievementJourney scope="ORGANIZER" earned={reputation.achievements} />
+                </div>
+              </details>
             </>
           ) : (
             <p className="mt-3 text-sm text-muted">Your impact metrics will appear after a public event is completed and attendance is verified.</p>
@@ -203,12 +212,16 @@ export default async function OrganizerDashboard() {
           )}
         </div>
         {s.recent.length === 0 ? (
-          <EmptyState
-            icon={<CalendarDays />}
-            title="No events yet"
-            description="Create an event, import its registered participants, then open attendance."
-            action={<ButtonLink href="/organizer/events/new">Create your first event</ButtonLink>}
-          />
+          <div className="rounded-xl border border-dashed border-line bg-white px-6 py-12 text-center">
+            <EmptyStateIllustration variant="events" />
+            <p className="mt-4 text-base font-semibold text-ink">Your next gathering starts here</p>
+            <p className="mx-auto mt-1.5 max-w-md text-sm text-muted">
+              Create an event, import its registered participants, then open check-in.
+            </p>
+            <div className="mt-5 flex justify-center">
+              <ButtonLink href="/organizer/events/new">Create an event</ButtonLink>
+            </div>
+          </div>
         ) : (
           <TableWrap>
             <thead>
