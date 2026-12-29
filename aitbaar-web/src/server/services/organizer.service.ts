@@ -195,6 +195,94 @@ export async function reactivateOrganizer(actor: Actor, userId: string) {
 }
 
 /** Soft-delete an organizer using the platform's existing 90-day restore lifecycle. */
+function validatedOrganizerIds(userIds: string[]) {
+  const ids = [...new Set(userIds.map((id) => id.trim()).filter(Boolean))];
+  if (ids.length === 0 || ids.length > 100 || ids.some((id) => id.length > 128)) {
+    throw new AppError("INVALID_INPUT", "Select between 1 and 100 organizer accounts.");
+  }
+  return ids;
+}
+
+export async function bulkSuspendOrganizers(actor: Actor, userIds: string[], reason?: string) {
+  assertAdmin(actor);
+  const ids = validatedOrganizerIds(userIds);
+  const targets = await db.user.findMany({
+    where: { id: { in: ids }, role: "HOST" },
+    select: { id: true, suspendedAt: true, deletedAt: true },
+  });
+  if (targets.length !== ids.length) throw new AppError("NOT_FOUND", "One or more selected organizer accounts are unavailable.");
+  if (targets.some((target) => target.deletedAt || target.suspendedAt)) {
+    throw new AppError("CONFLICT", "Bulk suspension only works for active accounts. Remove suspended or deletion-scheduled accounts from the selection.");
+  }
+
+  const suspendedAt = new Date();
+  await db.$transaction(async (tx) => {
+    const updated = await tx.user.updateMany({
+      where: { id: { in: ids }, role: "HOST", suspendedAt: null, deletedAt: null },
+      data: { suspendedAt },
+    });
+    if (updated.count !== ids.length) throw new AppError("CONFLICT", "One or more accounts changed. Refresh the list and try again.");
+    await tx.session.deleteMany({ where: { userId: { in: ids } } });
+    for (const userId of ids) {
+      await writeAudit({
+        userId: actor.id,
+        action: "ORGANIZER_SUSPENDED",
+        entityType: "User",
+        entityId: userId,
+        metadata: { reason: reason?.trim().slice(0, 500) || null, bulk: true },
+      }, tx);
+    }
+  });
+  return ids.length;
+}
+
+export async function bulkRequestOrganizerAccountDeletion(
+  actor: Actor,
+  userIds: string[],
+  confirmation: string,
+  reason?: string,
+) {
+  assertAdmin(actor);
+  const ids = validatedOrganizerIds(userIds);
+  if (confirmation.trim() !== `DELETE ${ids.length}`) {
+    throw new AppError("INVALID_INPUT", `Type DELETE ${ids.length} exactly to confirm this action.`);
+  }
+  const targets = await db.user.findMany({
+    where: { id: { in: ids }, role: "HOST" },
+    select: { id: true, deletedAt: true },
+  });
+  if (targets.length !== ids.length) throw new AppError("NOT_FOUND", "One or more selected organizer accounts are unavailable.");
+  if (targets.some((target) => target.deletedAt)) {
+    throw new AppError("CONFLICT", "One or more selected accounts are already scheduled for deletion. Refresh the list.");
+  }
+
+  const deletedAt = new Date();
+  const deadline = restoreDeadline(deletedAt);
+  await db.$transaction(async (tx) => {
+    const updated = await tx.user.updateMany({
+      where: { id: { in: ids }, role: "HOST", deletedAt: null },
+      data: { deletedAt },
+    });
+    if (updated.count !== ids.length) throw new AppError("CONFLICT", "One or more accounts changed. Refresh the list and try again.");
+    await tx.session.deleteMany({ where: { userId: { in: ids } } });
+    for (const userId of ids) {
+      await writeAudit({
+        userId: actor.id,
+        action: "ACCOUNT_DELETION_REQUESTED",
+        entityType: "User",
+        entityId: userId,
+        metadata: {
+          initiatedBy: "ADMIN",
+          reason: reason?.trim().slice(0, 500) || null,
+          restoreDeadline: deadline.toISOString(),
+          bulk: true,
+        },
+      }, tx);
+    }
+  });
+  return ids.length;
+}
+
 export async function requestOrganizerAccountDeletion(
   actor: Actor,
   userId: string,
