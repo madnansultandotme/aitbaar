@@ -5,6 +5,8 @@ import { Avatar } from "@/components/avatar";
 import { SignOutButton } from "@/features/auth/forms";
 import type { AuthUser } from "@/lib/auth/authorization";
 import { DashboardNav } from "./dashboard-nav";
+import { OrganizerCommandPalette } from "./organizer-command-palette";
+import { OrganizerSidebarNav, type OrganizerSidebarEvent } from "./organizer-sidebar-nav";
 import { getAreaSwitch, getDashboardNav, ROLE_LABEL, settingsPathFor, type DashboardArea, type DashboardAvailability } from "./nav-model";
 
 const footerLink = "text-muted hover:text-ink";
@@ -43,6 +45,7 @@ export function AppShell({
   area,
   availability,
   extraLinks = [],
+  organizerEvents = [],
   children,
 }: {
   user: AuthUser;
@@ -50,6 +53,8 @@ export function AppShell({
   availability?: DashboardAvailability;
   /** Links shown under the account block, such as the organizer's own public page. */
   extraLinks?: { href: string; label: string }[];
+  /** Lightweight list of organizer events powering contextual sidebar and Cmd+K jump. */
+  organizerEvents?: OrganizerSidebarEvent[];
   children: React.ReactNode;
 }) {
   const items = getDashboardNav(area);
@@ -68,8 +73,17 @@ export function AppShell({
           </div>
         </div>
         <AreaSwitch user={user} area={area} availability={availability} />
+        {area === "hosting" && (
+          <div className="hidden px-3 pt-3 md:block">
+            <OrganizerCommandPalette events={organizerEvents} />
+          </div>
+        )}
         <div className="md:py-4">
-          <DashboardNav items={items} />
+          {area === "hosting" ? (
+            <OrganizerSidebarNav events={organizerEvents} />
+          ) : (
+            <DashboardNav items={items} />
+          )}
         </div>
         {/* On small screens the account block is hidden, so its links (such as the public page) live here. */}
         <div className="flex flex-wrap gap-x-4 gap-y-1 px-5 pb-3 text-sm md:hidden">

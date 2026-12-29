@@ -88,7 +88,7 @@ export function EventNavigation({ eventId, counts }: EventNavigationProps) {
   };
 
   return (
-    <nav aria-label="Event sections" className="mb-6 rounded-t-xl border-b border-line bg-white/70">
+    <nav aria-label="Event sections" className="mb-6 rounded-t-xl border-b border-line bg-white/70 md:hidden">
       <div className="-mb-px flex items-center gap-0.5 overflow-x-auto px-1">
         {CORE_ITEMS.map(renderTab)}
         <span aria-hidden className="mx-1.5 h-5 w-px shrink-0 bg-line" />

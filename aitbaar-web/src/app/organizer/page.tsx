@@ -5,351 +5,580 @@ import {
   CalendarDays,
   Check,
   ChevronDown,
+  Clock,
   ExternalLink,
   FileBadge2,
   Globe,
   ImageIcon,
+  Plus,
   QrCode,
   Radio,
+  Sparkles,
   Trophy,
   Upload,
-  UserCheck,
-  Users,
 } from "lucide-react";
 import { requirePageOrganizer } from "@/lib/auth/authorization";
+import { db } from "@/lib/db/client";
 import { getDashboardSummary } from "@/server/services/event.service";
 import { ensureOrganizerProfile } from "@/server/services/organizer-profile.service";
 import { getOrganizerReputation } from "@/server/services/reputation.service";
 import { AchievementJourney, AchievementList } from "@/features/reputation/achievement-badge";
 import { organizerUrl } from "@/lib/qr";
-import { Badge, ButtonLink, Card, Input, PageHeader, ProgressBar, TableWrap, td, th } from "@/components/ui";
+import { Badge, ButtonLink, Card, Input, ProgressBar } from "@/components/ui";
 import { EmptyStateIllustration } from "@/components/visual";
 import { CopyButton } from "@/components/client";
 import { EventStatusBadge } from "@/features/events/status-badge";
+import type { EventStatus } from "@/generated/prisma/client";
 
-export const metadata = { title: "Dashboard" };
+export const metadata = { title: "Workspace" };
 
-function MetricLinkCard({
-  href,
-  label,
-  value,
-  hint,
-  icon,
-}: {
-  href: string;
-  label: string;
-  value: number;
-  hint: string;
-  icon: React.ReactNode;
+function eventPrimaryAction(e: {
+  id: string;
+  status: EventStatus;
+  attendanceStatus: "OPEN" | "CLOSED";
+  present: number;
+  _count: { registrations: number; certificates: number };
 }) {
-  return (
-    <Link
-      href={href}
-      className="group block rounded-xl border border-line bg-white p-4 transition-[border-color,box-shadow,transform] duration-150 hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:p-5"
-    >
-      <div className="flex items-start justify-between gap-2">
-        <p className="text-xs font-semibold tracking-wider text-muted uppercase">{label}</p>
-        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand transition-colors group-hover:bg-brand group-hover:text-white [&>svg]:size-4">
-          {icon}
-        </span>
-      </div>
-      <p className="mt-2 text-2xl font-bold tracking-tight tabular-nums text-ink sm:text-3xl">
-        {value.toLocaleString()}
-      </p>
-      <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-muted">
-        <span className="truncate">{hint}</span>
-        <ArrowUpRight className="size-3.5 shrink-0 text-muted transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-brand" aria-hidden />
-      </div>
-    </Link>
-  );
+  if (e.attendanceStatus === "OPEN" || e.status === "ATTENDANCE_OPEN") {
+    return { label: "Manage attendance", href: `/organizer/events/${e.id}/attendance`, primary: true };
+  }
+  if (e.status === "DRAFT") {
+    return { label: "Continue setup", href: `/organizer/events/${e.id}`, primary: false };
+  }
+  if (e.status === "COMPLETED") {
+    return { label: "View results", href: `/organizer/events/${e.id}`, primary: false };
+  }
+  if (e._count.registrations > 0) {
+    return { label: "View attendees", href: `/organizer/events/${e.id}/participants`, primary: false };
+  }
+  return { label: "Open event", href: `/organizer/events/${e.id}`, primary: false };
+}
+
+function computeNextMilestone(metrics: {
+  qualifyingEvents: number;
+  uniqueParticipants: number;
+  score: number;
+}) {
+  if (metrics.qualifyingEvents < 1) {
+    return { name: "First Gathering", current: metrics.qualifyingEvents, target: 1, unit: "completed public event" };
+  }
+  if (metrics.qualifyingEvents < 3) {
+    return { name: "Community Spark", current: metrics.qualifyingEvents, target: 3, unit: "completed public events" };
+  }
+  if (metrics.qualifyingEvents < 5) {
+    return { name: "Gathering Maker", current: metrics.qualifyingEvents, target: 5, unit: "completed public events" };
+  }
+  if (metrics.uniqueParticipants < 100) {
+    return { name: "Community Builder", current: metrics.uniqueParticipants, target: 100, unit: "unique attendees" };
+  }
+  if (metrics.uniqueParticipants < 500) {
+    return { name: "Crowd Mover", current: metrics.uniqueParticipants, target: 500, unit: "unique attendees" };
+  }
+  if (metrics.uniqueParticipants < 1000) {
+    return { name: "Impact Maker", current: metrics.uniqueParticipants, target: 1000, unit: "unique attendees" };
+  }
+  if (metrics.score < 1000) {
+    return { name: "Impact Architect", current: metrics.score, target: 1000, unit: "impact points" };
+  }
+  if (metrics.score < 2000) {
+    return { name: "Community Vanguard", current: metrics.score, target: 2000, unit: "impact points" };
+  }
+  return null;
 }
 
 export default async function OrganizerDashboard() {
   const user = await requirePageOrganizer();
-  const profile = await ensureOrganizerProfile(user);
-  const [s, reputation] = await Promise.all([
+  const scope = user.role === "ADMIN" ? {} : { createdById: user.id };
+  const [profile, s, reputation, pendingGroups] = await Promise.all([
+    ensureOrganizerProfile(user),
     getDashboardSummary(user),
     getOrganizerReputation(user.id),
+    db.registration.groupBy({
+      by: ["eventId"],
+      where: { event: scope, status: "PENDING" },
+      _count: { id: true },
+    }),
   ]);
+
+  const pendingEventIds = pendingGroups.map((g) => g.eventId);
+  const pendingEvents = pendingEventIds.length
+    ? await db.event.findMany({
+        where: { id: { in: pendingEventIds } },
+        select: { id: true, name: true },
+      })
+    : [];
+  const pendingEventMap = new Map(pendingEvents.map((e) => [e.id, e.name]));
+  const totalPending = pendingGroups.reduce((acc, g) => acc + g._count.id, 0);
+  const topPending = [...pendingGroups].sort((a, b) => b._count.id - a._count.id)[0] ?? null;
+
   const publicUrl = organizerUrl(profile.slug);
   const overallRate = s.participants > 0 ? Math.round((s.attendance / s.participants) * 100) : null;
+  const draftEvent = s.recent.find((e) => e.status === "DRAFT") ?? null;
+  const recentlyCompleted = s.recent.find((e) => e.status === "COMPLETED") ?? null;
+  const nextUpcoming = s.recent.find((e) => e.status === "PUBLISHED" || e.status === "ONGOING") ?? null;
 
   const steps = [
     { done: s.events > 0, icon: CalendarDays, title: "Create an event", text: "Name, date and location.", href: "/organizer/events/new", cta: "New event" },
-    { done: s.participants > 0, icon: Upload, title: "Import registered participants", text: "Upload a CSV or enable registration.", href: "/organizer/events", cta: "Open events" },
+    { done: s.participants > 0, icon: Upload, title: "Add participants", text: "Import a CSV or open registration.", href: "/organizer/events", cta: "Open events" },
     { done: s.templates > 0, icon: ImageIcon, title: "Design a certificate", text: "Upload a background and place the name.", href: "/organizer/templates/new", cta: "New template" },
     { done: s.attendance > 0, icon: QrCode, title: "Record attendance", text: "Share the check-in link or QR code.", href: "/organizer/events", cta: "Open events" },
     { done: s.certificates > 0, icon: FileBadge2, title: "Issue certificates", text: "Eligible attendees generate their own.", href: "/organizer/certificates", cta: "Certificates" },
   ];
-  const completed = steps.filter((x) => x.done).length;
+  const completedSteps = steps.filter((x) => x.done).length;
+  const firstIncompleteStep = steps.find((x) => !x.done) ?? null;
+
+  // Determine ONE honest "Next best action" strictly from real workspace state
+  const nextAction =
+    s.live.length > 0
+      ? {
+          eyebrow: "Happening right now",
+          title: `${s.live[0].name} check-in is open`,
+          detail: `${s.live[0].present} of ${s.live[0]._count.registrations} confirmed guests checked in.`,
+          cta: "Manage attendance",
+          href: `/organizer/events/${s.live[0].id}/attendance`,
+        }
+      : topPending
+        ? {
+            eyebrow: "Needs your review",
+            title: `${totalPending} registration${totalPending === 1 ? "" : "s"} waiting for approval`,
+            detail: pendingEventMap.get(topPending.eventId)
+              ? `Most pending requests are for ${pendingEventMap.get(topPending.eventId)}.`
+              : "Review pending requests so guests can confirm their spots.",
+            cta: "Review pending",
+            href: `/organizer/events/${topPending.eventId}/participants?tab=pending`,
+          }
+        : draftEvent
+          ? {
+              eyebrow: "Continue where you left off",
+              title: `${draftEvent.name} is still a draft`,
+              detail: "Finish details, registration, and publish when you are ready for guests.",
+              cta: "Continue setup",
+              href: `/organizer/events/${draftEvent.id}`,
+            }
+          : firstIncompleteStep
+            ? {
+                eyebrow: "Next step",
+                title: firstIncompleteStep.title,
+                detail: firstIncompleteStep.text,
+                cta: firstIncompleteStep.cta,
+                href: firstIncompleteStep.href,
+              }
+            : null;
+
+  // Real organizer impact score breakdown matching organizerImpactScore() in src/lib/reputation/scoring.ts
+  const scoreBreakdown = reputation
+    ? {
+        participantsPts: Math.min(reputation.metrics.uniqueParticipants, 1_000) * 2,
+        repeatPts: Math.min(reputation.metrics.repeatParticipants, 100) * 5,
+        eventsPts: Math.min(reputation.metrics.qualifyingEvents, 10) * 5,
+        qualityPts:
+          reputation.metrics.eligibleRegistrations > 0
+            ? Math.round(reputation.metrics.attendanceRate * 100)
+            : 0,
+      }
+    : null;
+  const nextMilestone = reputation ? computeNextMilestone(reputation.metrics) : null;
 
   return (
-    <div className="space-y-8">
-      <PageHeader
-        eyebrow="Organizer workspace"
-        title={`Welcome, ${user.name.split(" ")[0]}`}
-        description="Track live check-ins, explore event turnout, and manage attendees and certificates."
-        actions={
-          <>
-            <ButtonLink variant="secondary" href="/organizer/events">All events</ButtonLink>
-            <ButtonLink href="/organizer/events/new">New event</ButtonLink>
-          </>
-        }
-      />
+    <div className="space-y-10">
+      {/* Calm editorial workspace header — single primary action */}
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-6">
+        <div className="min-w-0">
+          <p className="mb-1 text-xs font-semibold tracking-[0.12em] text-brand uppercase">
+            Organizer workspace
+          </p>
+          <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+            Good to see you, {user.name.split(" ")[0]}
+          </h1>
+          <p className="mt-1 max-w-xl text-sm text-muted">
+            Focus on what needs attention now, guide events from draft to certificates, and track your community impact.
+          </p>
+        </div>
+        <ButtonLink href="/organizer/events/new">
+          <Plus className="size-4" aria-hidden /> New event
+        </ButtonLink>
+      </header>
 
-      {/* Level 1: What needs my attention right now */}
-      {s.live.length > 0 && (
-        <section aria-labelledby="live-heading">
-          <div className="mb-3 flex items-center gap-2.5">
-            <h2 id="live-heading" className="flex items-center gap-2 text-lg font-bold tracking-tight text-ink">
-              <Radio className="size-5 text-ok" aria-hidden /> Check-in open now
+      {/* NOW — Live attention & single Next Best Action */}
+      {(s.live.length > 0 || nextAction || totalPending > 0 || nextUpcoming || recentlyCompleted) && (
+        <section aria-labelledby="now-heading" className="space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 id="now-heading" className="text-xs font-semibold tracking-[0.14em] text-muted uppercase">
+              Now
             </h2>
-            <Badge tone="ok" pulse>{s.live.length} live</Badge>
+            {s.live.length > 0 && <Badge tone="ok" pulse>{s.live.length} live</Badge>}
           </div>
-          <div className="grid gap-3 md:grid-cols-2">
+
+          {nextAction && (
+            <div className="flex flex-col justify-between gap-4 rounded-2xl border border-brand-border bg-brand-soft/40 p-5 sm:flex-row sm:items-center sm:p-6">
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold tracking-[0.12em] text-brand uppercase">
+                  {nextAction.eyebrow}
+                </p>
+                <p className="mt-1 text-lg font-bold tracking-tight text-ink">
+                  {nextAction.title}
+                </p>
+                <p className="mt-0.5 text-sm text-muted">{nextAction.detail}</p>
+              </div>
+              <ButtonLink href={nextAction.href} className="shrink-0">
+                {nextAction.cta} <ArrowRight className="size-4" aria-hidden />
+              </ButtonLink>
+            </div>
+          )}
+
+          {/* Contextual workspace signals (strictly real state, never fabricated) */}
+          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
             {s.live.map((e) => {
               const pct = e._count.registrations > 0 ? Math.round((e.present / e._count.registrations) * 100) : 0;
               return (
-                <Card key={e.id} className="flex flex-col justify-between gap-4 border-emerald-200 bg-ok-soft/30 p-5 transition-colors hover:border-emerald-300 sm:flex-row sm:items-center">
-                  <div className="min-w-0 flex-1">
-                    <Link href={`/organizer/events/${e.id}`} className="truncate text-base font-bold text-ink transition-colors hover:text-brand">
+                <div
+                  key={e.id}
+                  className="flex flex-col justify-between gap-3 rounded-xl border border-emerald-200 bg-ok-soft/25 p-4"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ok">
+                        <Radio className="size-3.5" aria-hidden /> Live check-in
+                      </span>
+                      <span className="tabular-nums text-xs font-semibold text-ok">{pct}%</span>
+                    </div>
+                    <Link href={`/organizer/events/${e.id}`} className="mt-1.5 block truncate text-sm font-bold text-ink hover:text-brand">
                       {e.name}
                     </Link>
-                    <p className="mt-0.5 text-sm text-muted">
-                      <span className="font-semibold tabular-nums text-ink">{e.present}</span> of{" "}
-                      <span className="tabular-nums">{e._count.registrations}</span> checked in ({pct}%)
-                      {e._count.days > 1 && e.days.length > 0 ? ` · ${e.days.map((d) => `day ${d.dayNumber}`).join(", ")} open` : ""}
+                    <p className="mt-0.5 text-xs text-muted">
+                      {e.present} of {e._count.registrations} checked in
+                      {e._count.days > 1 && e.days.length > 0 ? ` · day ${e.days.map((d) => d.dayNumber).join(", ")}` : ""}
                     </p>
                     {e._count.registrations > 0 && (
-                      <div className="mt-2.5 max-w-xs">
-                        <ProgressBar value={e.present} max={e._count.registrations} label={`${e.name} attendance progress`} />
+                      <div className="mt-2.5">
+                        <ProgressBar value={e.present} max={e._count.registrations} label={`${e.name} attendance`} />
                       </div>
                     )}
                   </div>
-                  <div className="flex shrink-0 gap-2">
-                    <ButtonLink variant="secondary" href={`/organizer/events/${e.id}/checkin`}>
-                      <QrCode className="size-4" aria-hidden /> QR
-                    </ButtonLink>
-                    <ButtonLink href={`/organizer/events/${e.id}/attendance`}>
-                      Manage
-                    </ButtonLink>
+                  <div className="flex items-center gap-2 pt-1 text-xs font-semibold">
+                    <Link href={`/organizer/events/${e.id}/attendance`} className="text-brand hover:underline">
+                      Manage attendance
+                    </Link>
+                    <span className="text-line">·</span>
+                    <Link href={`/organizer/events/${e.id}/checkin`} className="text-muted hover:text-brand">
+                      Show QR
+                    </Link>
                   </div>
-                </Card>
+                </div>
               );
             })}
+
+            {topPending && s.live.length === 0 && (
+              <div className="flex flex-col justify-between gap-3 rounded-xl border border-amber-200 bg-warn-soft/30 p-4">
+                <div>
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-warn">
+                    <Clock className="size-3.5" aria-hidden /> Needs attention
+                  </span>
+                  <p className="mt-1.5 text-sm font-bold text-ink">
+                    {totalPending} pending registration{totalPending === 1 ? "" : "s"}
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted">
+                    Across {pendingGroups.length} event{pendingGroups.length === 1 ? "" : "s"}.
+                  </p>
+                </div>
+                <Link
+                  href={`/organizer/events/${topPending.eventId}/participants?tab=pending`}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-warn hover:underline"
+                >
+                  Review queue <ArrowRight className="size-3.5" aria-hidden />
+                </Link>
+              </div>
+            )}
+
+            {nextUpcoming && nextUpcoming.id !== s.live[0]?.id && (
+              <div className="flex flex-col justify-between gap-3 rounded-xl border border-line bg-white p-4">
+                <div>
+                  <span className="text-xs font-semibold text-brand">Active / Upcoming</span>
+                  <Link href={`/organizer/events/${nextUpcoming.id}`} className="mt-1.5 block truncate text-sm font-bold text-ink hover:text-brand">
+                    {nextUpcoming.name}
+                  </Link>
+                  <p className="mt-0.5 text-xs text-muted">
+                    {new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).format(nextUpcoming.date)}
+                    {" · "}
+                    {nextUpcoming._count.registrations} registered
+                  </p>
+                </div>
+                <Link
+                  href={`/organizer/events/${nextUpcoming.id}/participants`}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline"
+                >
+                  View attendees <ArrowRight className="size-3.5" aria-hidden />
+                </Link>
+              </div>
+            )}
+
+            {recentlyCompleted && (
+              <div className="flex flex-col justify-between gap-3 rounded-xl border border-line bg-white p-4">
+                <div>
+                  <span className="text-xs font-semibold text-muted">Recently completed</span>
+                  <Link href={`/organizer/events/${recentlyCompleted.id}`} className="mt-1.5 block truncate text-sm font-bold text-ink hover:text-brand">
+                    {recentlyCompleted.name}
+                  </Link>
+                  <p className="mt-0.5 text-xs text-muted tabular-nums">
+                    {recentlyCompleted.present} attended · {recentlyCompleted._count.certificates} certificate{recentlyCompleted._count.certificates === 1 ? "" : "s"}
+                  </p>
+                </div>
+                <Link
+                  href={`/organizer/events/${recentlyCompleted.id}/certificate`}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline"
+                >
+                  Review certificates <ArrowRight className="size-3.5" aria-hidden />
+                </Link>
+              </div>
+            )}
           </div>
         </section>
       )}
 
-      {/* Level 2: How are my events performing? */}
+      {/* OVERVIEW — Calm inline metric strip (zero card sprawl) */}
       <section aria-labelledby="overview-heading">
-        <h2 id="overview-heading" className="mb-3 text-lg font-bold tracking-tight text-ink">Overview</h2>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <MetricLinkCard
-            href="/organizer/events"
-            label="Events"
-            value={s.events}
-            icon={<CalendarDays />}
-            hint={s.live.length > 0 ? `${s.live.length} active check-in` : "Explore all events"}
-          />
-          <MetricLinkCard
-            href="/organizer/events"
-            label="Registered"
-            value={s.participants}
-            icon={<Users />}
-            hint="Confirmed going"
-          />
-          <MetricLinkCard
-            href="/organizer/events"
-            label="Present"
-            value={s.attendance}
-            icon={<UserCheck />}
-            hint={overallRate !== null ? `${overallRate}% overall turnout` : "Checked in"}
-          />
-          <MetricLinkCard
-            href="/organizer/certificates"
-            label="Certificates"
-            value={s.certificates}
-            icon={<FileBadge2 />}
-            hint="Issued & verifiable"
-          />
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h2 id="overview-heading" className="text-xs font-semibold tracking-[0.14em] text-muted uppercase">
+            Overview
+          </h2>
+          <Link href="/organizer/events" className="text-xs font-semibold text-brand hover:underline">
+            Explore all events
+          </Link>
+        </div>
+        <div className="grid grid-cols-2 divide-y divide-line overflow-hidden rounded-xl border border-line bg-white sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+          <Link href="/organizer/events" className="group px-5 py-4 transition-colors hover:bg-brand-soft/25">
+            <p className="text-xs font-medium text-muted">Events</p>
+            <p className="mt-1 text-2xl font-bold tracking-tight tabular-nums text-ink group-hover:text-brand">
+              {s.events.toLocaleString()}
+            </p>
+            <p className="mt-0.5 text-xs text-muted">{s.live.length > 0 ? `${s.live.length} live now` : "Total created"}</p>
+          </Link>
+          <Link href="/organizer/events" className="group px-5 py-4 transition-colors hover:bg-brand-soft/25">
+            <p className="text-xs font-medium text-muted">Registered</p>
+            <p className="mt-1 text-2xl font-bold tracking-tight tabular-nums text-ink group-hover:text-brand">
+              {s.participants.toLocaleString()}
+            </p>
+            <p className="mt-0.5 text-xs text-muted">Confirmed going</p>
+          </Link>
+          <Link href="/organizer/events" className="group px-5 py-4 transition-colors hover:bg-brand-soft/25">
+            <p className="text-xs font-medium text-muted">Attended</p>
+            <p className="mt-1 text-2xl font-bold tracking-tight tabular-nums text-ink group-hover:text-brand">
+              {s.attendance.toLocaleString()}
+            </p>
+            <p className="mt-0.5 text-xs text-muted">
+              {overallRate !== null ? `${overallRate}% overall turnout` : "Checked in"}
+            </p>
+          </Link>
+          <Link href="/organizer/certificates" className="group px-5 py-4 transition-colors hover:bg-brand-soft/25">
+            <p className="text-xs font-medium text-muted">Certificates</p>
+            <p className="mt-1 text-2xl font-bold tracking-tight tabular-nums text-ink group-hover:text-brand">
+              {s.certificates.toLocaleString()}
+            </p>
+            <p className="mt-0.5 text-xs text-muted">Issued &amp; verifiable</p>
+          </Link>
         </div>
       </section>
 
-      {/* Level 3: Explore recent events */}
+      {/* RECENT EVENTS — Decision-oriented compact list, one contextual action per row */}
       <section aria-labelledby="recent-heading">
         <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 id="recent-heading" className="text-lg font-bold tracking-tight text-ink">Recent events</h2>
+          <h2 id="recent-heading" className="text-xs font-semibold tracking-[0.14em] text-muted uppercase">
+            Recent events
+          </h2>
           {s.recent.length > 0 && (
             <Link
               href="/organizer/events"
-              className="inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-brand transition-colors hover:text-brand-hover"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline"
             >
-              Explore all events <ArrowRight className="size-4" aria-hidden />
+              See all <ArrowRight className="size-3.5" aria-hidden />
             </Link>
           )}
         </div>
+
         {s.recent.length === 0 ? (
           <div className="rounded-xl border border-dashed border-line bg-white px-6 py-12 text-center">
             <EmptyStateIllustration variant="events" />
-            <p className="mt-4 text-base font-semibold text-ink">Your next gathering starts here</p>
+            <p className="mt-4 text-base font-semibold text-ink">Your event space is quiet.</p>
             <p className="mx-auto mt-1.5 max-w-md text-sm text-muted">
-              Create an event, import its registered participants, then open check-in.
+              Create your first gathering to open registration, check guests in, and issue verifiable certificates.
             </p>
             <div className="mt-5 flex justify-center">
-              <ButtonLink href="/organizer/events/new">Create an event</ButtonLink>
+              <ButtonLink href="/organizer/events/new">Create your first event</ButtonLink>
             </div>
           </div>
         ) : (
-          <TableWrap>
-            <thead>
-              <tr>
-                <th className={th}>Event</th>
-                <th className={th}>Going</th>
-                <th className={th}>Turnout</th>
-                <th className={th}>Certificates</th>
-                <th className={th}>Status</th>
-                <th className={th}>Quick actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {s.recent.map((e) => {
-                const pct = e._count.registrations > 0 ? Math.round((e.present / e._count.registrations) * 100) : 0;
-                return (
-                  <tr key={e.id} className="group transition-colors hover:bg-brand-soft/20">
-                    <td className={td}>
-                      <Link href={`/organizer/events/${e.id}`} className="font-semibold text-ink transition-colors group-hover:text-brand">
+          <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-white">
+            {s.recent.map((e) => {
+              const pct = e._count.registrations > 0 ? Math.round((e.present / e._count.registrations) * 100) : 0;
+              const cta = eventPrimaryAction(e);
+              return (
+                <li
+                  key={e.id}
+                  className="group flex flex-col gap-3 px-4 py-4 transition-colors hover:bg-brand-soft/15 sm:flex-row sm:items-center sm:justify-between sm:px-5"
+                >
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link
+                        href={`/organizer/events/${e.id}`}
+                        className="truncate text-sm font-bold text-ink transition-colors group-hover:text-brand sm:text-base"
+                      >
                         {e.name}
                       </Link>
-                    </td>
-                    <td className={`${td} tabular-nums`}>{e._count.registrations}</td>
-                    <td className={td}>
-                      <div className="min-w-28 space-y-1">
-                        <div className="flex items-center justify-between text-xs tabular-nums">
-                          <span className="font-medium text-ink">{e.present}</span>
-                          <span className="text-muted">{e._count.registrations > 0 ? `${pct}%` : "—"}</span>
-                        </div>
-                        {e._count.registrations > 0 && (
-                          <ProgressBar value={e.present} max={e._count.registrations} label={`${e.name} turnout`} />
-                        )}
-                      </div>
-                    </td>
-                    <td className={`${td} tabular-nums`}>
-                      {e._count.certificates}
-                      {e.certificateEnabled && e.certificateTemplateId && e.present > e._count.certificates && (
-                        <span className="ml-1.5 text-xs text-muted">({e.present} eligible)</span>
-                      )}
-                    </td>
-                    <td className={td}>
                       <EventStatusBadge status={e.status} />
-                    </td>
-                    <td className={td}>
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold">
-                        <Link href={`/organizer/events/${e.id}/participants`} className="text-muted transition-colors hover:text-brand">
-                          Guests
-                        </Link>
-                        <Link href={`/organizer/events/${e.id}/attendance`} className="text-muted transition-colors hover:text-brand">
-                          Check-in
-                        </Link>
-                        <Link href={`/organizer/events/${e.id}/checkin`} className="text-brand transition-colors hover:text-brand-hover">
-                          QR
-                        </Link>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
+                      <span className="tabular-nums">{e._count.registrations} registered</span>
+                      <span className="tabular-nums">
+                        {e.present} present{e._count.registrations > 0 ? ` (${pct}%)` : ""}
+                      </span>
+                      <span className="tabular-nums">
+                        {e._count.certificates} certificate{e._count.certificates === 1 ? "" : "s"}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-3 sm:gap-4">
+                    {e._count.registrations > 0 && (
+                      <div className="hidden w-24 lg:block">
+                        <ProgressBar value={e.present} max={e._count.registrations} label={`${e.name} attendance`} />
                       </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </TableWrap>
+                    )}
+                    <ButtonLink variant={cta.primary ? "primary" : "secondary"} href={cta.href} className="min-h-9 px-3 text-xs">
+                      {cta.label}
+                    </ButtonLink>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
         )}
       </section>
 
-      {/* Onboarding checklist shown only while incomplete */}
-      {completed < steps.length && (
+      {/* Progressive onboarding checklist (compact disclosure once started) */}
+      {completedSteps < steps.length && (
         <section aria-labelledby="start-heading">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-            <h2 id="start-heading" className="text-lg font-bold tracking-tight text-ink">Getting started</h2>
-            <span className="text-sm font-semibold tabular-nums text-brand">{completed} of {steps.length} complete</span>
-          </div>
-          <div className="mb-4">
-            <ProgressBar value={completed} max={steps.length} label="Onboarding progress" />
-          </div>
-          <ol className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {steps.map((step) => (
-              <li key={step.title}>
-                <Card
-                  className={`flex h-full flex-col gap-3 p-4 transition-colors ${
-                    step.done ? "border-emerald-200 bg-ok-soft/25" : "hover:border-brand/35"
-                  }`}
-                >
-                  <div className="flex items-start gap-3">
-                    <span
-                      className={`grid size-9 shrink-0 place-items-center rounded-lg ${
-                        step.done ? "bg-ok text-white" : "bg-brand-soft text-brand"
-                      }`}
-                    >
-                      {step.done ? <Check className="size-4.5" aria-hidden /> : <step.icon className="size-4.5" aria-hidden />}
-                    </span>
-                    <div>
-                      <p className="font-semibold text-ink">{step.title}</p>
-                      <p className="mt-0.5 text-sm text-muted">{step.text}</p>
+          <details open={completedSteps < 2} className="group rounded-xl border border-line bg-white">
+            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-4 px-5 py-3.5 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand">
+              <div className="flex min-w-0 items-center gap-3">
+                <Sparkles className="size-4 shrink-0 text-brand" aria-hidden />
+                <span id="start-heading" className="text-sm font-bold text-ink">
+                  Setup guide
+                </span>
+                <span className="text-xs font-semibold tabular-nums text-brand">
+                  {completedSteps} of {steps.length} complete
+                </span>
+              </div>
+              <ChevronDown className="size-4 shrink-0 text-muted transition-transform duration-200 group-open:rotate-180" aria-hidden />
+            </summary>
+            <div className="border-t border-line px-5 py-4">
+              <div className="mb-4">
+                <ProgressBar value={completedSteps} max={steps.length} label="Setup progress" />
+              </div>
+              <ol className="divide-y divide-line/70">
+                {steps.map((step) => (
+                  <li key={step.title} className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-sm">
+                    <div className="flex items-center gap-3">
+                      <span
+                        className={`grid size-7 shrink-0 place-items-center rounded-full ${
+                          step.done ? "bg-ok text-white" : "bg-surface text-muted"
+                        }`}
+                      >
+                        {step.done ? <Check className="size-3.5" aria-hidden /> : <step.icon className="size-3.5" aria-hidden />}
+                      </span>
+                      <div>
+                        <p className={`font-medium ${step.done ? "text-muted line-through" : "text-ink"}`}>{step.title}</p>
+                        {!step.done && <p className="text-xs text-muted">{step.text}</p>}
+                      </div>
                     </div>
-                  </div>
-                  {!step.done && (
-                    <Link
-                      href={step.href}
-                      className="mt-auto inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-brand transition-colors hover:text-brand-hover"
-                    >
-                      {step.cta} <ArrowRight className="size-4" aria-hidden />
-                    </Link>
-                  )}
-                </Card>
-              </li>
-            ))}
-          </ol>
+                    {!step.done && (
+                      <Link href={step.href} className="inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline">
+                        {step.cta} <ArrowUpRight className="size-3.5" aria-hidden />
+                      </Link>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </details>
         </section>
       )}
 
-      {/* Level 4: Insights, community impact & achievements */}
-      <section aria-labelledby="reputation-heading">
+      {/* EXPLORE — Impact story, real score breakdown & milestone progression */}
+      <section aria-labelledby="reputation-heading" className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="reputation-heading" className="text-xs font-semibold tracking-[0.14em] text-muted uppercase">
+            Explore · Community impact
+          </h2>
+          <div className="flex items-center gap-4 text-xs font-semibold">
+            <Link href="/leaderboard?tab=organizers" className="text-brand hover:underline">
+              Organizer leaderboard
+            </Link>
+            <Link href={`/o/${profile.slug}`} className="inline-flex items-center gap-1 text-muted hover:text-brand">
+              Public profile <ExternalLink className="size-3" aria-hidden />
+            </Link>
+          </div>
+        </div>
+
         <Card className="p-5 sm:p-6">
-          <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex flex-wrap items-start justify-between gap-6">
             <div>
-              <h2 id="reputation-heading" className="flex items-center gap-2 text-lg font-bold tracking-tight text-ink">
-                <Trophy className="size-4.5 text-gold" aria-hidden /> Community impact
-              </h2>
-              <p className="mt-1 text-sm text-muted">
-                Recognition is earned from verified attendance at completed public events.
+              <p className="flex items-center gap-2 text-sm font-semibold text-ink">
+                <Trophy className="size-4 text-gold" aria-hidden /> Impact score
               </p>
-            </div>
-            <div className="rounded-xl border border-line bg-surface/60 px-4 py-2 text-right">
-              <p className="text-2xl font-bold tabular-nums text-ink">
+              <p className="mt-1 text-3xl font-bold tracking-tight tabular-nums text-ink">
                 {reputation?.metrics.score.toLocaleString() ?? "0"}
               </p>
-              <p className="text-[11px] font-semibold tracking-wider text-muted uppercase">Impact points</p>
+              <p className="mt-1 text-xs text-muted">
+                Earned from verified attendance at completed public events.
+              </p>
             </div>
+
+            {scoreBreakdown && reputation && (
+              <dl className="grid grid-cols-2 gap-x-8 gap-y-2.5 text-sm sm:grid-cols-4">
+                <div>
+                  <dt className="text-xs text-muted">Unique reach</dt>
+                  <dd className="mt-0.5 font-semibold tabular-nums text-ink">
+                    {scoreBreakdown.participantsPts} <span className="text-xs font-normal text-muted">pts</span>
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted">Returning guests</dt>
+                  <dd className="mt-0.5 font-semibold tabular-nums text-ink">
+                    {scoreBreakdown.repeatPts} <span className="text-xs font-normal text-muted">pts</span>
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted">Completed events</dt>
+                  <dd className="mt-0.5 font-semibold tabular-nums text-ink">
+                    {scoreBreakdown.eventsPts} <span className="text-xs font-normal text-muted">pts</span>
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted">Attendance bonus</dt>
+                  <dd className="mt-0.5 font-semibold tabular-nums text-ink">
+                    {scoreBreakdown.qualityPts} <span className="text-xs font-normal text-muted">pts</span>
+                  </dd>
+                </div>
+              </dl>
+            )}
           </div>
 
-          {reputation ? (
-            <>
-              <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 border-y border-line/70 py-3 text-sm text-muted">
-                <span>
-                  <strong className="font-semibold tabular-nums text-ink">{reputation.metrics.qualifyingEvents}</strong> qualifying event{reputation.metrics.qualifyingEvents === 1 ? "" : "s"}
+          {nextMilestone && (
+            <div className="mt-5 rounded-xl border border-line/80 bg-surface/50 p-4">
+              <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="font-semibold text-ink">
+                  Next milestone: <span className="text-brand">{nextMilestone.name}</span>
                 </span>
-                <span>
-                  <strong className="font-semibold tabular-nums text-ink">{reputation.metrics.uniqueParticipants}</strong> unique attendee{reputation.metrics.uniqueParticipants === 1 ? "" : "s"}
-                </span>
-                <span>
-                  {reputation.metrics.eligibleRegistrations > 0 ? (
-                    <>
-                      <strong className="font-semibold tabular-nums text-ink">{Math.round(reputation.metrics.attendanceRate * 100)}%</strong> verified attendance ({reputation.metrics.eligibleRegistrations} finalized)
-                    </>
-                  ) : (
-                    "Attendance reliability appears after a completed event with a saved roster"
-                  )}
+                <span className="tabular-nums font-semibold text-muted">
+                  {nextMilestone.current} / {nextMilestone.target} {nextMilestone.unit}
                 </span>
               </div>
+              <ProgressBar value={nextMilestone.current} max={nextMilestone.target} label={`Progress to ${nextMilestone.name}`} />
+            </div>
+          )}
 
+          {reputation && (
+            <>
               <div className="mt-4">
                 <AchievementList
                   achievements={reputation.achievements}
@@ -367,44 +596,27 @@ export default async function OrganizerDashboard() {
                 </div>
               </details>
             </>
-          ) : (
-            <p className="mt-3 text-sm text-muted">
-              Your impact metrics will appear after a public event is completed and attendance is verified.
-            </p>
           )}
-
-          <div className="mt-4 flex flex-wrap gap-2">
-            <ButtonLink variant="secondary" href="/leaderboard?tab=organizers">
-              Organizer leaderboard
-            </ButtonLink>
-            <ButtonLink variant="secondary" href={`/o/${profile.slug}`}>
-              <ExternalLink className="size-4" aria-hidden /> View public profile
-            </ButtonLink>
-          </div>
         </Card>
       </section>
 
-      {/* Compact public page share strip */}
-      <Card className="p-4 sm:p-5" aria-labelledby="public-page-heading">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-start gap-3">
-            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand">
-              <Globe className="size-5" aria-hidden />
-            </span>
-            <div>
-              <h2 id="public-page-heading" className="text-sm font-bold text-ink">Your public organizer page</h2>
-              <p className="text-xs text-muted">Share one link for all your published events. Drafts stay private.</p>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 lg:min-w-[28rem]">
-            <div className="min-w-48 flex-1">
-              <Input readOnly value={publicUrl} aria-label="Your public page URL" className="font-mono text-xs" />
-            </div>
-            <CopyButton value={publicUrl} label="Copy" />
-            <ButtonLink variant="secondary" href="/organizer/profile">Edit</ButtonLink>
-          </div>
+      {/* Quiet public organizer link strip */}
+      <div className="flex flex-col gap-3 border-t border-line pt-6 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-2.5 text-sm">
+          <Globe className="size-4 shrink-0 text-brand" aria-hidden />
+          <span className="font-semibold text-ink">Public organizer page</span>
+          <span className="hidden text-xs text-muted sm:inline">Lists your published events.</span>
         </div>
-      </Card>
+        <div className="flex flex-wrap items-center gap-2 sm:min-w-96">
+          <div className="min-w-48 flex-1">
+            <Input readOnly value={publicUrl} aria-label="Your public page URL" className="font-mono text-xs" />
+          </div>
+          <CopyButton value={publicUrl} label="Copy" />
+          <ButtonLink variant="secondary" href="/organizer/profile" className="min-h-11 px-3 text-xs">
+            Edit
+          </ButtonLink>
+        </div>
+      </div>
     </div>
   );
 }

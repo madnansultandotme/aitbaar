@@ -69,65 +69,81 @@ export function GuestDetailButton({ eventId, guest }: { eventId: string; guest: 
 
   return (
     <>
-      <Button ref={triggerRef} variant="ghost" onClick={() => ref.current?.showModal()} aria-label={`View ${guest.name}`}>
-        <UserRound className="size-4" aria-hidden /> View
+      <Button ref={triggerRef} variant="ghost" onClick={() => ref.current?.showModal()} aria-label={`Inspect ${guest.name}`}>
+        <UserRound className="size-4" aria-hidden /> Inspect
       </Button>
       <dialog
         ref={ref}
         aria-labelledby={titleId}
         onClose={() => triggerRef.current?.focus()}
-        className="aitbaar-card-shadow-lg m-auto w-[min(36rem,94vw)] rounded-2xl border border-line bg-white p-0 backdrop:bg-slate-950/45 backdrop:backdrop-blur-[2px]"
+        onClick={(e) => {
+          if (e.target === ref.current) ref.current?.close();
+        }}
+        className="aitbaar-card-shadow-lg my-0 mr-0 ml-auto h-dvh max-h-dvh w-[min(28rem,96vw)] rounded-none border-l border-line bg-white p-0 backdrop:bg-slate-950/35 backdrop:backdrop-blur-[2px] sm:rounded-l-2xl"
       >
-        <div className="flex items-center justify-between border-b border-line bg-surface/60 px-5 py-3.5">
-          <h2 id={titleId} className="text-base font-bold break-words text-ink">{guest.name}</h2>
-          <Button type="button" variant="ghost" aria-label="Close" onClick={() => ref.current?.close()}>
-            <X className="size-4" aria-hidden />
-          </Button>
-        </div>
-        <div className="max-h-[75vh] space-y-5 overflow-y-auto px-5 py-5 text-sm text-left">
-          <div className="flex flex-wrap gap-2">
-            <Badge tone={STATUS_TONE[guest.status]} dot>{statusText(guest.status, guest.notGoingReason)}</Badge>
-            {guest.ticketName && <Badge>{guest.ticketName}</Badge>}
-            <Badge>{guest.source === "FORM" ? "Registration form" : "CSV import"}</Badge>
+        <div className="flex h-full flex-col">
+          <div className="flex items-start justify-between gap-3 border-b border-line bg-surface/60 px-5 py-4">
+            <div className="min-w-0">
+              <p className="text-[10px] font-semibold tracking-[0.12em] text-brand uppercase">Attendee inspect</p>
+              <h2 id={titleId} className="mt-0.5 truncate text-base font-bold text-ink">{guest.name}</h2>
+              <p className="truncate text-xs text-muted">{guest.email}</p>
+            </div>
+            <Button type="button" variant="ghost" aria-label="Close" onClick={() => ref.current?.close()}>
+              <X className="size-4" aria-hidden />
+            </Button>
           </div>
-          <dl className="space-y-3 text-left">
-            <div>
-              <dt className="text-xs font-medium text-muted uppercase tracking-wider">Email</dt>
-              <dd className="mt-1 break-all text-ink">{guest.email}</dd>
+          <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5 text-left text-sm">
+            <div className="flex flex-wrap gap-2">
+              <Badge tone={STATUS_TONE[guest.status]} dot>{statusText(guest.status, guest.notGoingReason)}</Badge>
+              {guest.ticketName && <Badge>{guest.ticketName}</Badge>}
+              <Badge>{guest.source === "FORM" ? "Registration form" : "CSV import"}</Badge>
             </div>
-            {guest.phone && (
-              <div>
-                <dt className="text-xs font-medium text-muted uppercase tracking-wider">Phone</dt>
-                <dd className="mt-1 text-ink">{guest.phone}</dd>
+
+            <div className="grid grid-cols-2 divide-x divide-line overflow-hidden rounded-xl border border-line bg-surface/50">
+              <div className="px-3.5 py-2.5">
+                <p className="text-[10px] font-semibold tracking-wider text-muted uppercase">Attendance</p>
+                <p className="mt-0.5 text-sm font-bold tabular-nums text-ink">
+                  {guest.totalDays > 1 ? `${guest.daysAttended} / ${guest.totalDays} days` : guest.daysAttended > 0 ? "Present" : "Not checked in"}
+                </p>
               </div>
-            )}
-            {guest.organization && (
-              <div>
-                <dt className="text-xs font-medium text-muted uppercase tracking-wider">Organization</dt>
-                <dd className="mt-1 text-ink">{guest.organization}</dd>
+              <div className="px-3.5 py-2.5">
+                <p className="text-[10px] font-semibold tracking-wider text-muted uppercase">Certificates</p>
+                <p className="mt-0.5 text-sm font-bold tabular-nums text-ink">
+                  {guest.certificates} issued
+                </p>
               </div>
-            )}
-            {guest.role && (
+            </div>
+
+            <dl className="space-y-3 text-left">
+              {guest.phone && (
+                <div>
+                  <dt className="text-xs font-medium tracking-wider text-muted uppercase">Phone</dt>
+                  <dd className="mt-1 text-ink">{guest.phone}</dd>
+                </div>
+              )}
+              {guest.organization && (
+                <div>
+                  <dt className="text-xs font-medium tracking-wider text-muted uppercase">Organization</dt>
+                  <dd className="mt-1 text-ink">{guest.organization}</dd>
+                </div>
+              )}
+              {guest.role && (
+                <div>
+                  <dt className="text-xs font-medium tracking-wider text-muted uppercase">Role</dt>
+                  <dd className="mt-1 text-ink">{guest.role}</dd>
+                </div>
+              )}
               <div>
-                <dt className="text-xs font-medium text-muted uppercase tracking-wider">Role</dt>
-                <dd className="mt-1 text-ink">{guest.role}</dd>
+                <dt className="text-xs font-medium tracking-wider text-muted uppercase">Registered</dt>
+                <dd className="mt-1 text-ink">
+                  <LocalDateTime value={guest.createdAt} />
+                </dd>
               </div>
-            )}
-            <div>
-              <dt className="text-xs font-medium text-muted uppercase tracking-wider">Registration ID</dt>
-              <dd className="mt-1 font-mono text-xs text-ink">{guest.registrationId}</dd>
-            </div>
-            <div>
-              <dt className="text-xs font-medium text-muted uppercase tracking-wider">Registered</dt>
-              <dd className="mt-1 text-ink">
-                <LocalDateTime value={guest.createdAt} />
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs font-medium text-muted uppercase tracking-wider">Attendance</dt>
-              <dd className="mt-1 text-ink">{guest.totalDays > 1 ? `${guest.daysAttended} of ${guest.totalDays} days` : guest.daysAttended > 0 ? "Present" : "Not checked in"}</dd>
-            </div>
-          </dl>
+              <div>
+                <dt className="text-xs font-medium tracking-wider text-muted uppercase">Registration ID</dt>
+                <dd className="mt-1 font-mono text-xs text-muted">{guest.registrationId}</dd>
+              </div>
+            </dl>
 
           <section aria-label="Answers" className="border-t border-line pt-4">
             <h3 className="mb-3 text-sm font-semibold">Answers</h3>
@@ -174,7 +190,8 @@ export function GuestDetailButton({ eventId, guest }: { eventId: string; guest: 
                 </ActionButton>
               </div>
             )}
-          </section>
+            </section>
+          </div>
         </div>
       </dialog>
     </>

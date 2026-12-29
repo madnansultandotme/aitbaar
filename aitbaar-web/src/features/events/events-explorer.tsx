@@ -72,6 +72,22 @@ function formatDateShort(iso: string) {
   }).format(new Date(iso));
 }
 
+function eventCardAction(e: OrganizerEventRow): { label: string; href: string } {
+  if (e.attendanceStatus === "OPEN" || e.status === "ATTENDANCE_OPEN") {
+    return { label: "Manage attendance", href: `/organizer/events/${e.id}/attendance` };
+  }
+  if (e.status === "DRAFT") {
+    return { label: "Continue setup", href: `/organizer/events/${e.id}` };
+  }
+  if (e.status === "COMPLETED") {
+    return { label: "View results", href: `/organizer/events/${e.id}` };
+  }
+  if (e.registered > 0) {
+    return { label: "View attendees", href: `/organizer/events/${e.id}/participants` };
+  }
+  return { label: "Manage event", href: `/organizer/events/${e.id}` };
+}
+
 export function EventsExplorer({
   events,
   hasMorePages,
@@ -301,12 +317,17 @@ export function EventsExplorer({
                     </div>
 
                     <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-4">
-                      <ButtonLink
-                        href={`/organizer/events/${e.id}`}
-                        className="min-h-9 flex-1 px-3 text-xs"
-                      >
-                        Manage
-                      </ButtonLink>
+                      {(() => {
+                        const cta = eventCardAction(e);
+                        return (
+                          <ButtonLink
+                            href={cta.href}
+                            className="min-h-9 flex-1 px-3 text-xs"
+                          >
+                            {cta.label}
+                          </ButtonLink>
+                        );
+                      })()}
                       <ButtonLink
                         variant="secondary"
                         href={`/organizer/events/${e.id}/checkin`}
@@ -387,20 +408,24 @@ export function EventsExplorer({
                     <EventStatusBadge status={e.status} />
                   </td>
                   <td className={td}>
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold">
-                      <Link href={`/organizer/events/${e.id}/participants`} className="text-muted transition-colors hover:text-brand">
-                        Guests
-                      </Link>
-                      <Link href={`/organizer/events/${e.id}/attendance`} className="text-muted transition-colors hover:text-brand">
-                        Check-in
-                      </Link>
-                      <Link href={`/organizer/events/${e.id}/checkin`} className="text-brand transition-colors hover:text-brand-hover">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {(() => {
+                        const cta = eventCardAction(e);
+                        return (
+                          <Link
+                            href={cta.href}
+                            className="inline-flex min-h-8 items-center rounded-md border border-line bg-white px-2.5 text-xs font-semibold text-ink transition-colors hover:border-brand/40 hover:text-brand"
+                          >
+                            {cta.label}
+                          </Link>
+                        );
+                      })()}
+                      <Link href={`/organizer/events/${e.id}/checkin`} className="text-xs font-semibold text-muted transition-colors hover:text-brand">
                         QR
                       </Link>
                       {e.isPublic && (
-                        <Link href={e.publicPath} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-brand transition-colors hover:text-brand-hover">
-                          Page
-                          <ExternalLink className="size-3" aria-hidden />
+                        <Link href={e.publicPath} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-xs font-semibold text-brand transition-colors hover:text-brand-hover" aria-label={`Open public page for ${e.name}`}>
+                          <ExternalLink className="size-3.5" aria-hidden />
                         </Link>
                       )}
                     </div>

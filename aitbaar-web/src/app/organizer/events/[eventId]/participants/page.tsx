@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Download } from "lucide-react";
+import { ChevronDown, Download, SlidersHorizontal } from "lucide-react";
 import { requirePageEventAccess } from "@/lib/auth/authorization";
 import { db } from "@/lib/db/client";
 import { GUEST_SORTS, GUEST_TABS, listParticipants, type GuestSort, type GuestTab } from "@/server/services/participant.service";
@@ -106,63 +106,92 @@ export default async function ParticipantsPage({ params, searchParams }: { param
         </div>
       )}
 
-      <div className="aitbaar-card-shadow mb-6 overflow-hidden rounded-xl border border-line bg-white">
-        <form className="flex flex-wrap items-end gap-3 p-4" role="search">
+      <div className="mb-6 overflow-hidden rounded-xl border border-line bg-white">
+        <form role="search">
           <input type="hidden" name="tab" value={tab} />
-          <div className="flex-1 min-w-[280px]">
-            <label htmlFor="search-input" className="mb-1.5 block text-xs font-medium text-muted">Search</label>
-            <Input 
-              id="search-input"
-              name="q" 
-              defaultValue={sp.q} 
-              placeholder="Name, email, domain, organization..." 
-              aria-label="Search guests" 
-              className="w-full"
-            />
-          </div>
-          {multipleTickets && (
-            <div className="w-48">
-              <label htmlFor="ticket-filter" className="mb-1.5 block text-xs font-medium text-muted">Ticket</label>
-              <Select id="ticket-filter" name="ticket" defaultValue={ticket ?? ""} aria-label="Filter by ticket">
-                <option value="">All tickets</option>
-                {tickets.map((t) => (
-                  <option key={t.id} value={t.id}>{t.name}</option>
-                ))}
-              </Select>
+          <div className="flex flex-wrap items-center gap-2.5 p-3.5 sm:p-4">
+            <div className="min-w-[220px] flex-1">
+              <Input
+                id="search-input"
+                name="q"
+                defaultValue={sp.q}
+                placeholder="Search name, email, or organization…"
+                aria-label="Search guests"
+                className="w-full"
+              />
             </div>
-          )}
-          {(tab === "going" || tab === "all") && (
-            <div className={multi ? "w-60" : "w-44"}>
-              <label htmlFor="attendance-filter" className="mb-1.5 block text-xs font-medium text-muted">Attendance</label>
-              <Select id="attendance-filter" name="filter" defaultValue={filter} aria-label="Filter by attendance">
-                <option value="all">Any attendance</option>
-                <option value="present">{multi ? "Attended at least one day" : "Present"}</option>
-                <option value="absent">{multi ? "Attended no day" : "Absent"}</option>
-                {multi && <option value="complete">Attended every day</option>}
-                {multi && <option value="partial">Attended some days</option>}
-              </Select>
+            <Button type="submit" variant="secondary">Search</Button>
+            {(sp.q || filter !== "all" || ticket || sort !== "registered") && (
+              <ButtonLink variant="ghost" href={query({ q: undefined, filter: undefined, ticket: undefined, sort: undefined, page: undefined })}>
+                Reset
+              </ButtonLink>
+            )}
+          </div>
+
+          <details
+            open={filter !== "all" || Boolean(ticket) || sort !== "registered"}
+            className="group border-t border-line/70 bg-surface/40"
+          >
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-4 py-2 text-xs font-semibold text-muted transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand">
+              <span className="inline-flex items-center gap-2">
+                <SlidersHorizontal className="size-3.5 text-brand" aria-hidden />
+                More filters &amp; CSV export
+                {(filter !== "all" || ticket || sort !== "registered") && (
+                  <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[10px] font-semibold text-brand">
+                    Active
+                  </span>
+                )}
+              </span>
+              <ChevronDown className="size-4 transition-transform duration-200 group-open:rotate-180" aria-hidden />
+            </summary>
+
+            <div className="space-y-4 border-t border-line/60 bg-white p-4">
+              <div className="flex flex-wrap items-end gap-3">
+                {multipleTickets && (
+                  <div className="w-48">
+                    <label htmlFor="ticket-filter" className="mb-1.5 block text-xs font-medium text-muted">Ticket</label>
+                    <Select id="ticket-filter" name="ticket" defaultValue={ticket ?? ""} aria-label="Filter by ticket">
+                      <option value="">All tickets</option>
+                      {tickets.map((t) => (
+                        <option key={t.id} value={t.id}>{t.name}</option>
+                      ))}
+                    </Select>
+                  </div>
+                )}
+                {(tab === "going" || tab === "all") && (
+                  <div className={multi ? "w-60" : "w-44"}>
+                    <label htmlFor="attendance-filter" className="mb-1.5 block text-xs font-medium text-muted">Attendance</label>
+                    <Select id="attendance-filter" name="filter" defaultValue={filter} aria-label="Filter by attendance">
+                      <option value="all">Any attendance</option>
+                      <option value="present">{multi ? "Attended at least one day" : "Present"}</option>
+                      <option value="absent">{multi ? "Attended no day" : "Absent"}</option>
+                      {multi && <option value="complete">Attended every day</option>}
+                      {multi && <option value="partial">Attended some days</option>}
+                    </Select>
+                  </div>
+                )}
+                <div className="w-52">
+                  <label htmlFor="sort-select" className="mb-1.5 block text-xs font-medium text-muted">Sort by</label>
+                  <Select id="sort-select" name="sort" defaultValue={sort} aria-label="Sort by">
+                    {GUEST_SORTS.map((s) => (
+                      <option key={s} value={s}>{SORT_LABEL[s]}</option>
+                    ))}
+                  </Select>
+                </div>
+                <Button type="submit" variant="secondary">Apply</Button>
+              </div>
+
+              <div className="flex flex-wrap gap-2 border-t border-line/60 pt-3">
+                <ButtonLink variant="secondary" href={`/api/events/${eventId}/participants/export`} prefetch={false} className="min-h-9 px-3 text-xs">
+                  <Download className="size-3.5" aria-hidden /> Export all CSV
+                </ButtonLink>
+                <ButtonLink variant="secondary" href={`/api/events/${eventId}/participants/export?${exportParams.toString()}`} prefetch={false} className="min-h-9 px-3 text-xs">
+                  <Download className="size-3.5" aria-hidden /> Export filtered CSV
+                </ButtonLink>
+              </div>
             </div>
-          )}
-          <div className="w-52">
-            <label htmlFor="sort-select" className="mb-1.5 block text-xs font-medium text-muted">Sort by</label>
-            <Select id="sort-select" name="sort" defaultValue={sort} aria-label="Sort by">
-              {GUEST_SORTS.map((s) => (
-                <option key={s} value={s}>{SORT_LABEL[s]}</option>
-              ))}
-            </Select>
-          </div>
-          <div className="flex gap-2">
-            <Button type="submit" variant="secondary">Apply filters</Button>
-          </div>
+          </details>
         </form>
-        <div className="flex flex-wrap gap-2 border-t border-line/50 bg-surface/40 px-4 py-3">
-          <ButtonLink variant="secondary" href={`/api/events/${eventId}/participants/export`} prefetch={false}>
-            <Download className="size-4" aria-hidden /> Export all
-          </ButtonLink>
-          <ButtonLink variant="secondary" href={`/api/events/${eventId}/participants/export?${exportParams.toString()}`} prefetch={false}>
-            <Download className="size-4" aria-hidden /> Export filtered
-          </ButtonLink>
-        </div>
       </div>
 
       {tab === "pending" && (
