@@ -49,7 +49,7 @@ function participantActivity(boundsValue: ReturnType<typeof bounds>) {
       FROM "Attendance" a
       JOIN "EventDay" d ON d."id" = a."dayId" AND d."eventId" = a."eventId"
       JOIN "Event" e ON e."id" = a."eventId" AND e."status" NOT IN ('DRAFT', 'CANCELLED')
-      JOIN "User" u ON u."id" = e."createdById" AND u."role" = 'HOST'
+      JOIN "user" u ON u."id" = e."createdById" AND u."role" = 'HOST'
         AND u."suspendedAt" IS NULL AND u."deletedAt" IS NULL AND u."anonymizedAt" IS NULL
       JOIN "Registration" r ON r."eventId" = a."eventId" AND r."participantId" = a."participantId" AND r."status" = 'GOING'
       JOIN "RegistrationDay" rd ON rd."registrationId" = r."id" AND rd."dayId" = a."dayId"
@@ -86,7 +86,7 @@ async function participantMetricsForIds(participantIds: string[], client: DbClie
         ) AS "attended"
       FROM "Registration" r
       JOIN "Event" e ON e."id" = r."eventId" AND e."status" = 'COMPLETED'
-      JOIN "User" u ON u."id" = e."createdById" AND u."role" = 'HOST'
+      JOIN "user" u ON u."id" = e."createdById" AND u."role" = 'HOST'
         AND u."suspendedAt" IS NULL AND u."deletedAt" IS NULL AND u."anonymizedAt" IS NULL
       WHERE r."attendanceEligibleAt" IS NOT NULL
     ), reliability_totals AS (
@@ -164,7 +164,7 @@ async function organizerMetricsForUsers(userIds: string[], range: ReturnType<typ
       SELECT DISTINCT e."id" AS "eventId", e."createdById", a."participantId",
         date_trunc('month', COALESCE(e."completedAt", e."date")) AS "activeMonth"
       FROM "Event" e
-      JOIN "User" u ON u."id" = e."createdById" AND u."role" = 'HOST'
+      JOIN "user" u ON u."id" = e."createdById" AND u."role" = 'HOST'
         AND u."suspendedAt" IS NULL AND u."deletedAt" IS NULL AND u."anonymizedAt" IS NULL
       JOIN "Attendance" a ON a."eventId" = e."id" AND a."status" = 'PRESENT'
       JOIN "EventDay" d ON d."id" = a."dayId" AND d."eventId" = e."id"
@@ -192,7 +192,7 @@ async function organizerMetricsForUsers(userIds: string[], range: ReturnType<typ
         ) AS "attended"
       FROM "Registration" r
       JOIN "Event" e ON e."id" = r."eventId" AND e."status" = 'COMPLETED'
-      JOIN "User" u ON u."id" = e."createdById" AND u."role" = 'HOST'
+      JOIN "user" u ON u."id" = e."createdById" AND u."role" = 'HOST'
         AND u."suspendedAt" IS NULL AND u."deletedAt" IS NULL AND u."anonymizedAt" IS NULL
       WHERE r."attendanceEligibleAt" IS NOT NULL AND e."visibility" = 'public' AND e."publicPageEnabled" = true
         AND e."createdById" IN (${Prisma.join(userIds)}) ${dateFilter}
@@ -441,7 +441,7 @@ export async function getOrganizerLeaderboard(input: { period: LeaderboardPeriod
         SELECT DISTINCT e."id" AS "eventId", e."createdById", a."participantId",
           date_trunc('month', COALESCE(e."completedAt", e."date")) AS "activeMonth"
         FROM "Event" e
-        JOIN "User" u ON u."id" = e."createdById" AND u."role" = 'HOST'
+        JOIN "user" u ON u."id" = e."createdById" AND u."role" = 'HOST'
           AND u."suspendedAt" IS NULL AND u."deletedAt" IS NULL AND u."anonymizedAt" IS NULL
         JOIN "Attendance" a ON a."eventId" = e."id" AND a."status" = 'PRESENT'
         JOIN "EventDay" d ON d."id" = a."dayId" AND d."eventId" = e."id"
@@ -467,7 +467,7 @@ export async function getOrganizerLeaderboard(input: { period: LeaderboardPeriod
           ) AS "attended"
         FROM "Registration" r
         JOIN "Event" e ON e."id" = r."eventId" AND e."status" = 'COMPLETED'
-        JOIN "User" u ON u."id" = e."createdById" AND u."role" = 'HOST'
+        JOIN "user" u ON u."id" = e."createdById" AND u."role" = 'HOST'
           AND u."suspendedAt" IS NULL AND u."deletedAt" IS NULL AND u."anonymizedAt" IS NULL
         WHERE r."attendanceEligibleAt" IS NOT NULL AND e."visibility" = 'public' AND e."publicPageEnabled" = true ${dateFilter}
       ), event_quality AS (
@@ -486,7 +486,7 @@ export async function getOrganizerLeaderboard(input: { period: LeaderboardPeriod
           (LEAST(t."uniqueParticipants", 1000) * 2 + LEAST(t."repeatParticipants", 100) * 5 + LEAST(t."qualifyingEvents", 10) * 5
             + CASE WHEN COALESCE(q."eligibleRegistrations", 0) > 0 THEN ROUND(q."attendedRegistrations"::numeric / q."eligibleRegistrations" * 100)::int ELSE 0 END)::int AS "score"
         FROM totals t JOIN "OrganizerProfile" op ON op."userId" = t."createdById"
-        JOIN "User" u ON u."id" = t."createdById"
+        JOIN "user" u ON u."id" = t."createdById"
         LEFT JOIN quality_totals q ON q."createdById" = t."createdById"
       ), ranked AS (
         SELECT *, ROW_NUMBER() OVER (ORDER BY "score" DESC, "uniqueParticipants" DESC, "repeatParticipants" DESC, lower("displayName"), "profileId")::int AS "rank"
@@ -500,7 +500,7 @@ export async function getOrganizerLeaderboard(input: { period: LeaderboardPeriod
       WITH event_participants AS (
         SELECT DISTINCT e."id" AS "eventId", e."createdById", a."participantId"
         FROM "Event" e
-        JOIN "User" u ON u."id" = e."createdById" AND u."role" = 'HOST'
+        JOIN "user" u ON u."id" = e."createdById" AND u."role" = 'HOST'
           AND u."suspendedAt" IS NULL AND u."deletedAt" IS NULL AND u."anonymizedAt" IS NULL
         JOIN "Attendance" a ON a."eventId" = e."id" AND a."status" = 'PRESENT'
         JOIN "EventDay" d ON d."id" = a."dayId" AND d."eventId" = e."id"
@@ -571,7 +571,7 @@ export async function getEventLeaderboard(input: { period: LeaderboardPeriod; pa
         SELECT DISTINCT e."id" AS "eventId", e."name" AS "eventName", e."slug" AS "eventSlug", e."date" AS "eventDate",
           op."displayName" AS "organizerName", op."slug" AS "organizerSlug", a."participantId"
         FROM "Event" e
-        JOIN "User" u ON u."id" = e."createdById" AND u."role" = 'HOST'
+        JOIN "user" u ON u."id" = e."createdById" AND u."role" = 'HOST'
           AND u."suspendedAt" IS NULL AND u."deletedAt" IS NULL AND u."anonymizedAt" IS NULL
         JOIN "OrganizerProfile" op ON op."userId" = u."id"
         JOIN "Attendance" a ON a."eventId" = e."id" AND a."status" = 'PRESENT'
@@ -614,7 +614,7 @@ export async function getEventLeaderboard(input: { period: LeaderboardPeriod; pa
       SELECT COUNT(*)::int AS total FROM (
         SELECT e."id"
         FROM "Event" e
-        JOIN "User" u ON u."id" = e."createdById" AND u."role" = 'HOST'
+        JOIN "user" u ON u."id" = e."createdById" AND u."role" = 'HOST'
           AND u."suspendedAt" IS NULL AND u."deletedAt" IS NULL AND u."anonymizedAt" IS NULL
         JOIN "OrganizerProfile" op ON op."userId" = u."id"
         JOIN "Attendance" a ON a."eventId" = e."id" AND a."status" = 'PRESENT'
