@@ -41,21 +41,21 @@ export default async function TemplatesPage() {
             <li key={t.id}>
               <Link
                 href={`/organizer/templates/${t.id}`}
-                className="group flex h-full flex-col overflow-hidden rounded-xl border border-line bg-white transition-[border-color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                className="group flex h-full flex-col overflow-hidden rounded-xl border border-line bg-white transition-[border-color,box-shadow] duration-150 hover:border-brand/40 hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
               >
                 <div className="overflow-hidden border-b border-line bg-surface">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={t.imageUrl}
                     alt={`${t.name} certificate background`}
-                    className="aspect-[4/3] w-full object-cover transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.02]"
+                    className="aspect-[4/3] w-full object-cover"
                   />
                 </div>
                 <div className="flex flex-1 flex-col justify-between gap-3 p-4">
                   <div className="flex items-start justify-between gap-2">
                     <p className="font-semibold text-ink transition-colors group-hover:text-brand">{t.name}</p>
                     <ArrowUpRight
-                      className="mt-0.5 size-4 shrink-0 text-muted/60 transition-[color,transform] duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-brand"
+                      className="mt-0.5 size-4 shrink-0 text-muted/60 transition-colors duration-150 group-hover:text-brand"
                       aria-hidden
                     />
                   </div>

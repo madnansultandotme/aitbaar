@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
+  BarChart3,
   CalendarDays,
   FileBadge2,
   Globe,
@@ -13,7 +14,6 @@ import {
   QrCode,
   Search,
   Settings,
-  Trophy,
   Users,
   X,
 } from "lucide-react";
@@ -36,7 +36,7 @@ const STATIC_ITEMS: PaletteItem[] = [
   { id: "ws-certs", group: "Workspace", label: "Issued certificates", meta: "Verify & browse records", href: "/organizer/certificates", icon: FileBadge2 },
   { id: "ws-templates", group: "Workspace", label: "Certificate templates", meta: "Reusable designs", href: "/organizer/templates", icon: ImageIcon },
   { id: "ws-profile", group: "Workspace", label: "Public organizer page", meta: "Profile & share link", href: "/organizer/profile", icon: Globe },
-  { id: "ws-leaderboard", group: "Workspace", label: "Organizer leaderboard", meta: "Community impact rankings", href: "/leaderboard?tab=organizers", icon: Trophy },
+  { id: "ws-leaderboard", group: "Workspace", label: "Organizer leaderboard", meta: "Community impact rankings", href: "/leaderboard?tab=organizers", icon: BarChart3 },
   { id: "ws-settings", group: "Workspace", label: "Account settings", meta: "Security & preferences", href: "/settings", icon: Settings },
 ];
 

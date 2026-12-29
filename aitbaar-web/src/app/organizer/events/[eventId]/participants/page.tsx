@@ -148,7 +148,7 @@ export default async function ParticipantsPage({ params, searchParams }: { param
             <div className="space-y-4 border-t border-line/60 bg-white p-4">
               <div className="flex flex-wrap items-end gap-3">
                 {multipleTickets && (
-                  <div className="w-48">
+                  <div className="w-full sm:w-48">
                     <label htmlFor="ticket-filter" className="mb-1.5 block text-xs font-medium text-muted">Ticket</label>
                     <Select id="ticket-filter" name="ticket" defaultValue={ticket ?? ""} aria-label="Filter by ticket">
                       <option value="">All tickets</option>
@@ -159,7 +159,7 @@ export default async function ParticipantsPage({ params, searchParams }: { param
                   </div>
                 )}
                 {(tab === "going" || tab === "all") && (
-                  <div className={multi ? "w-60" : "w-44"}>
+                  <div className={multi ? "w-full sm:w-60" : "w-full sm:w-44"}>
                     <label htmlFor="attendance-filter" className="mb-1.5 block text-xs font-medium text-muted">Attendance</label>
                     <Select id="attendance-filter" name="filter" defaultValue={filter} aria-label="Filter by attendance">
                       <option value="all">Any attendance</option>
@@ -170,7 +170,7 @@ export default async function ParticipantsPage({ params, searchParams }: { param
                     </Select>
                   </div>
                 )}
-                <div className="w-52">
+                <div className="w-full sm:w-52">
                   <label htmlFor="sort-select" className="mb-1.5 block text-xs font-medium text-muted">Sort by</label>
                   <Select id="sort-select" name="sort" defaultValue={sort} aria-label="Sort by">
                     {GUEST_SORTS.map((s) => (

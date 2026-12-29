@@ -25,7 +25,7 @@ export default async function EventCertificatePage({ params }: { params: Promise
     templateId: d.certificateTemplate?.templateId ?? null,
   }));
 
-  const funnelMax = Math.max(stats.present, stats.eligible, stats.certificates, 1);
+  const funnelMax = Math.max(stats.registered, stats.present, stats.eligible, stats.certificates, 1);
 
   return (
     <div className="space-y-6">
@@ -35,19 +35,21 @@ export default async function EventCertificatePage({ params }: { params: Promise
           <p className="text-xs text-muted">
             {stats.eligible > 0
               ? `${Math.round((stats.certificates / stats.eligible) * 100)}% of eligible attendees claimed`
-              : "Eligibility begins after confirmed attendance"}
+              : "Eligibility is determined by confirmed attendance"}
           </p>
         </div>
 
         <div className="space-y-3">
           {(multi
             ? [
+                { label: "Registered", value: stats.registered, note: "Confirmed going" },
                 { label: "Attended every day", value: stats.attendedAllDays, note: `of ${totalDays} days` },
                 { label: "Day certificate eligible", value: stats.eligible, note: `${stats.dayCertificates} issued` },
                 { label: "Completion eligible", value: stats.completionEligible, note: `${stats.completionCertificates} issued` },
               ]
             : [
-                { label: "Present", value: stats.present, note: "Verified attendance" },
+                { label: "Registered", value: stats.registered, note: "Confirmed going" },
+                { label: "Present", value: stats.present, note: stats.registered > 0 ? `${stats.attendanceRate}% of registered` : "Verified attendance" },
                 { label: "Eligible", value: stats.eligible, note: "Registered and present" },
                 { label: "Generated", value: stats.certificates, note: `${Math.max(0, stats.eligible - stats.certificates)} remaining` },
               ]
@@ -94,31 +96,30 @@ export default async function EventCertificatePage({ params }: { params: Promise
             days={days}
           />
         )}
-      </Card>
-
-      {used.length > 0 && (
-        <Card className="p-5">
-          <h2 className="mb-2 text-base font-semibold">Templates in use</h2>
-          <ul className="space-y-1 text-sm text-muted">
-            {event.certificateTemplate && (
-              <li>
-                {multi ? "Day certificates" : "Certificate"}: <span className="font-medium text-ink">{event.certificateTemplate.name}</span>
-              </li>
-            )}
-            {event.completionTemplate && (
-              <li>
-                Completion: <span className="font-medium text-ink">{event.completionTemplate.name}</span>
-              </li>
-            )}
-          </ul>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {used.map((t) => (
-              <ButtonLink key={t.id} variant="secondary" href={`/organizer/templates/${t.id}`}>Edit “{t.name}”</ButtonLink>
-            ))}
-            <ButtonLink variant="secondary" href={`/organizer/certificates?event=${eventId}`}>View issued certificates</ButtonLink>
+        {used.length > 0 && (
+          <div className="mt-6 border-t border-line pt-5">
+            <h3 className="mb-2 text-sm font-semibold text-ink">Templates in use</h3>
+            <ul className="space-y-1 text-sm text-muted">
+              {event.certificateTemplate && (
+                <li>
+                  {multi ? "Day certificates" : "Certificate"}: <span className="font-medium text-ink">{event.certificateTemplate.name}</span>
+                </li>
+              )}
+              {event.completionTemplate && (
+                <li>
+                  Completion: <span className="font-medium text-ink">{event.completionTemplate.name}</span>
+                </li>
+              )}
+            </ul>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {used.map((t) => (
+                <ButtonLink key={t.id} variant="secondary" href={`/organizer/templates/${t.id}`}>Edit “{t.name}”</ButtonLink>
+              ))}
+              <ButtonLink variant="secondary" href={`/organizer/certificates?event=${eventId}`}>View issued certificates</ButtonLink>
+            </div>
           </div>
-        </Card>
-      )}
+        )}
+      </Card>
       <p className="text-sm text-muted">
         Participants generate their own certificates at <Link href="/certificates" className="font-medium text-brand underline">/certificates</Link>. Certificates are not bulk-generated.
       </p>

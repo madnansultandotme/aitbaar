@@ -60,7 +60,7 @@ export function EventNavigation({ eventId, counts }: EventNavigationProps) {
         }`}
       >
         <Icon
-          className={`size-4 shrink-0 transition-transform duration-150 ${
+          className={`size-4 shrink-0 transition-colors duration-150 ${
             isActive ? "text-brand" : "text-muted group-hover:text-brand"
           }`}
           aria-hidden

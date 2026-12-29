@@ -1,11 +1,11 @@
-import { ClipboardList, ExternalLink, HelpCircle, Link2, Ticket, Users } from "lucide-react";
+import { ExternalLink, Link2 } from "lucide-react";
 import { requirePageEventAccess } from "@/lib/auth/authorization";
 import { getEvent } from "@/server/services/event.service";
 import { ensureOrganizerProfile } from "@/server/services/organizer-profile.service";
 import { getRegistrationSetup } from "@/server/services/registration-settings.service";
 import { eventPublicPath, eventPublicUrl } from "@/lib/qr";
 import { PUBLIC_EVENT_STATUSES } from "@/lib/public-pages";
-import { Badge, ButtonLink, Card, Input, Notice, ProgressBar, StatCard } from "@/components/ui";
+import { Badge, ButtonLink, Card, Input, Notice, ProgressBar } from "@/components/ui";
 import { CopyButton } from "@/components/client";
 import { RegistrationSettingsForm } from "@/features/registration/settings-form";
 import { TicketTypes } from "@/features/registration/ticket-types";
@@ -24,44 +24,41 @@ export default async function EventRegistrationPage({ params }: { params: Promis
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard
-          label="Registration"
-          value={settings.enabled ? "Open" : "Off"}
-          icon={<ClipboardList aria-hidden />}
-          hint={settings.enabled ? "Register button is shown" : "Only CSV import"}
-        />
-        <StatCard
-          label="Going"
-          value={settings.capacity ? `${setup.going} / ${settings.capacity}` : setup.going}
-          icon={<Users aria-hidden />}
-          hint={settings.capacity ? `${Math.min(100, Math.round((setup.going / settings.capacity) * 100))}% of capacity` : "No capacity limit"}
-        />
-        <StatCard
-          label="Ticket types"
-          value={setup.tickets.filter((t) => !t.hiddenAt).length}
-          icon={<Ticket aria-hidden />}
-          hint="Visible to guests"
-        />
-        <StatCard
-          label="Custom questions"
-          value={setup.questions.length}
-          icon={<HelpCircle aria-hidden />}
-          hint="Shown on the form"
-        />
-      </div>
-
-      {settings.capacity && (
-        <Card className="p-4 sm:p-5">
-          <div className="mb-2 flex items-center justify-between gap-2 text-sm">
-            <span className="font-semibold text-ink">Registration capacity</span>
-            <span className="tabular-nums font-semibold text-brand">
-              {setup.going} / {settings.capacity}
-            </span>
+      <div className="overflow-hidden rounded-xl border border-line bg-white">
+        <div className="grid grid-cols-2 divide-y divide-line sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+          <div className="px-4 py-3.5">
+            <p className="text-xs font-medium text-muted">Registration</p>
+            <p className="mt-0.5 text-2xl font-bold text-ink">{settings.enabled ? "Open" : "Off"}</p>
+            <p className="mt-0.5 text-[11px] text-muted">{settings.enabled ? "Register button shown" : "CSV import only"}</p>
           </div>
-          <ProgressBar value={setup.going} max={settings.capacity} label="Registration capacity" />
-        </Card>
-      )}
+          <div className="px-4 py-3.5">
+            <p className="text-xs font-medium text-muted">Going</p>
+            <p className="mt-0.5 text-2xl font-bold tabular-nums text-ink">
+              {settings.capacity ? `${setup.going} / ${settings.capacity}` : setup.going}
+            </p>
+            <p className="mt-0.5 text-[11px] text-muted">
+              {settings.capacity ? `${Math.min(100, Math.round((setup.going / settings.capacity) * 100))}% of capacity` : "No capacity limit"}
+            </p>
+          </div>
+          <div className="px-4 py-3.5">
+            <p className="text-xs font-medium text-muted">Ticket types</p>
+            <p className="mt-0.5 text-2xl font-bold tabular-nums text-ink">
+              {setup.tickets.filter((t) => !t.hiddenAt).length}
+            </p>
+            <p className="mt-0.5 text-[11px] text-muted">Visible to guests</p>
+          </div>
+          <div className="px-4 py-3.5">
+            <p className="text-xs font-medium text-muted">Questions</p>
+            <p className="mt-0.5 text-2xl font-bold tabular-nums text-ink">{setup.questions.length}</p>
+            <p className="mt-0.5 text-[11px] text-muted">Shown on form</p>
+          </div>
+        </div>
+        {settings.capacity && (
+          <div className="border-t border-line bg-surface/40 px-4 py-2.5">
+            <ProgressBar value={setup.going} max={settings.capacity} label="Registration capacity" />
+          </div>
+        )}
+      </div>
 
       <Card className="p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -69,7 +66,7 @@ export default async function EventRegistrationPage({ params }: { params: Promis
             <Link2 className="size-4 text-brand" aria-hidden />
             <h2 className="text-base font-semibold text-ink">Registration link</h2>
           </div>
-          <Badge tone={takingRegistrations ? "ok" : "neutral"} pulse={takingRegistrations} dot={!takingRegistrations}>
+          <Badge tone={takingRegistrations ? "ok" : "neutral"} dot>
             {takingRegistrations ? "Taking registrations" : "Not taking registrations"}
           </Badge>
         </div>

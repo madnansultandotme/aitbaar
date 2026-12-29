@@ -10,12 +10,17 @@ export default function OrganizerEventsLoading() {
         <div className="aitbaar-shimmer h-11 w-28 rounded-lg" />
       </div>
       <div className="aitbaar-shimmer h-11 max-w-md rounded-lg" />
-      <div className="overflow-hidden rounded-xl border border-line bg-white">
-        {Array.from({ length: 5 }, (_, i) => (
-          <div key={i} className="flex items-center gap-4 border-t border-line/70 px-4 py-4 first:border-t-0">
-            <div className="aitbaar-shimmer h-4 w-1/3 rounded" />
-            <div className="aitbaar-shimmer h-4 w-24 rounded" />
-            <div className="aitbaar-shimmer ml-auto h-6 w-24 rounded-full" />
+      <div className="aitbaar-shimmer h-14 w-full rounded-xl" />
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {Array.from({ length: 6 }, (_, i) => (
+          <div key={i} className="overflow-hidden rounded-xl border border-line bg-white">
+            <div className="aitbaar-shimmer aspect-[16/9] w-full border-b border-line" />
+            <div className="space-y-3 p-4">
+              <div className="aitbaar-shimmer h-5 w-3/4 rounded" />
+              <div className="aitbaar-shimmer h-3.5 w-1/2 rounded" />
+              <div className="aitbaar-shimmer h-2 w-full rounded-full" />
+              <div className="aitbaar-shimmer h-9 w-full rounded-lg" />
+            </div>
           </div>
         ))}
       </div>

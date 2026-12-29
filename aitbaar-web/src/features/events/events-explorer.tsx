@@ -249,7 +249,7 @@ export function EventsExplorer({
 
             return (
               <li key={e.id}>
-                <Card className="group flex h-full flex-col overflow-hidden transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-brand/35 hover:shadow-md">
+                <Card className="group flex h-full flex-col overflow-hidden transition-[border-color,box-shadow] duration-150 hover:border-brand/35 hover:shadow-sm">
                   <Link href={`/organizer/events/${e.id}`} className="block focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand">
                     <EventCover
                       src={e.heroImage}
@@ -275,7 +275,7 @@ export function EventsExplorer({
                         {e.name}
                       </Link>
                       <ArrowUpRight
-                        className="mt-0.5 size-4 shrink-0 text-muted transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-brand"
+                        className="mt-0.5 size-4 shrink-0 text-muted/70 transition-colors duration-150 group-hover:text-brand"
                         aria-hidden
                       />
                     </div>
@@ -315,8 +315,10 @@ export function EventsExplorer({
                     <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-4">
                       {(() => {
                         const cta = eventCardAction(e);
+                        const isLive = e.attendanceStatus === "OPEN" || e.status === "ATTENDANCE_OPEN";
                         return (
                           <ButtonLink
+                            variant={isLive ? "primary" : "secondary"}
                             href={cta.href}
                             className="min-h-9 flex-1 px-3 text-xs"
                           >

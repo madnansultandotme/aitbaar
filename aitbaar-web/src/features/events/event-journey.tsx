@@ -142,7 +142,7 @@ export function EventJourney({
   return (
     <div className="space-y-2.5">
       <nav aria-label="Event journey" className="overflow-x-auto pb-0.5">
-        <ol className="flex min-w-max items-stretch gap-1 rounded-xl border border-line bg-white p-1.5 sm:grid sm:min-w-0 sm:grid-cols-6">
+        <ol className="flex min-w-max items-stretch gap-1 rounded-xl border border-line bg-white p-1.5 sm:grid sm:min-w-0 sm:grid-cols-3 lg:grid-cols-6">
           {stages.map((stage) => {
             const isDone = stage.state === "done";
             const isCurrent = stage.state === "current";
@@ -155,13 +155,15 @@ export function EventJourney({
                   aria-pressed={isSelected}
                   aria-current={isCurrent ? "step" : undefined}
                   className={`flex flex-1 items-center gap-2 rounded-lg px-2.5 py-2 text-left transition-[background-color,color,box-shadow] duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand ${
-                    isSelected
-                      ? "bg-brand-soft text-brand ring-1 ring-inset ring-brand/25"
-                      : isCurrent
-                        ? "bg-brand-soft/45 text-brand hover:bg-brand-soft/80"
-                        : isDone
-                          ? "text-ink hover:bg-surface"
-                          : "text-muted hover:bg-surface hover:text-ink"
+                    isSelected && isCurrent
+                      ? "bg-brand-soft text-brand ring-1 ring-inset ring-brand/30"
+                      : isSelected
+                        ? "bg-surface text-ink ring-1 ring-inset ring-line"
+                        : isCurrent
+                          ? "bg-brand-soft/45 text-brand hover:bg-brand-soft/80"
+                          : isDone
+                            ? "text-ink hover:bg-surface"
+                            : "text-muted hover:bg-surface hover:text-ink"
                   }`}
                 >
                   <span

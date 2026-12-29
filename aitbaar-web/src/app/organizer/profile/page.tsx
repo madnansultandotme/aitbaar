@@ -1,4 +1,4 @@
-import { ExternalLink, Globe, Trophy } from "lucide-react";
+import { BarChart3, ExternalLink, Globe } from "lucide-react";
 import { requirePageOrganizer } from "@/lib/auth/authorization";
 import { ensureOrganizerProfile } from "@/server/services/organizer-profile.service";
 import { getAppUrl, organizerPath, organizerUrl } from "@/lib/qr";
@@ -21,7 +21,7 @@ export default async function OrganizerProfilePage() {
         actions={
           <>
             <ButtonLink variant="secondary" href="/leaderboard?tab=organizers">
-              <Trophy className="size-4" aria-hidden /> Leaderboard
+              <BarChart3 className="size-4" aria-hidden /> Leaderboard
             </ButtonLink>
             <ButtonLink variant="secondary" href={organizerPath(profile.slug)} target="_blank" rel="noreferrer">
               <ExternalLink className="size-4" aria-hidden /> View page

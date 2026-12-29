@@ -6,7 +6,6 @@ import { getEventWithStats } from "@/server/services/event.service";
 import { ensureOrganizerProfile } from "@/server/services/organizer-profile.service";
 import { Badge, ButtonLink, Card, formatDate, formatDateTime, ProgressBar } from "@/components/ui";
 import { scheduleRangeText } from "@/lib/events/schedule";
-import { EventStatusBadge } from "@/features/events/status-badge";
 import { EventStatusControls } from "@/features/events/status-controls";
 import { ShareLinks } from "@/features/events/share-links";
 import { EventJourney } from "@/features/events/event-journey";
@@ -175,7 +174,7 @@ export default async function EventOverviewPage({ params }: { params: Promise<{ 
             <p className="text-sm font-bold text-ink">{attention.title}</p>
             <p className="mt-0.5 text-sm text-muted">{attention.detail}</p>
           </div>
-          <ButtonLink variant={attention.tone === "ok" ? "primary" : "secondary"} href={attention.href} className="shrink-0">
+          <ButtonLink variant="secondary" href={attention.href} className="shrink-0">
             {attention.cta} <ArrowRight className="size-4" aria-hidden />
           </ButtonLink>
         </section>
@@ -198,10 +197,10 @@ export default async function EventOverviewPage({ params }: { params: Promise<{ 
           ) : (
             <div className="space-y-3.5">
               {[
-                { label: "Registered", value: stats.registered, href: `${basePath}/participants`, note: event.registrationCapacity ? `of ${event.registrationCapacity}` : "Going" },
-                { label: "Attended", value: stats.present, href: `${basePath}/attendance`, note: stats.registered > 0 ? `${stats.attendanceRate}% turnout` : "Present" },
-                { label: "Eligible", value: stats.eligible, href: `${basePath}/certificate`, note: "For certificates" },
-                { label: "Issued", value: stats.certificates, href: `${basePath}/certificate`, note: "Generated" },
+                { label: "Registered", value: stats.registered, href: `${basePath}/participants`, note: event.registrationCapacity ? `of ${event.registrationCapacity} capacity` : "Confirmed going" },
+                { label: "Attended", value: stats.present, href: `${basePath}/attendance`, note: stats.registered > 0 ? `${stats.attendanceRate}% of registered` : "Marked present" },
+                { label: "Eligible", value: stats.eligible, href: `${basePath}/certificate`, note: stats.present > 0 ? `${eligiblePctOfPresent}% of attended` : "For certificates" },
+                { label: "Issued", value: stats.certificates, href: `${basePath}/certificate`, note: stats.eligible > 0 && certRate !== null ? `${certRate}% of eligible` : "Generated" },
               ].map((step) => (
                 <Link
                   key={step.label}
@@ -243,13 +242,13 @@ export default async function EventOverviewPage({ params }: { params: Promise<{ 
                     <span className="text-sm font-medium text-ink">{row.title}</span>
                     <span className="flex items-center gap-2">
                       <Badge tone={row.tone} dot>{row.label}</Badge>
-                      <span className="w-9 text-right text-xs font-bold tabular-nums text-ink">{row.value}%</span>
                       <ChevronDown className="size-3.5 text-muted transition-transform duration-150 group-open:rotate-180" aria-hidden />
                     </span>
                   </summary>
-                  <div className="pt-2 pb-1 text-xs leading-5 text-muted">
+                  <div className="space-y-1 pt-2 pb-1 text-xs leading-5 text-muted">
+                    <p className="font-semibold tabular-nums text-ink">{row.value}%</p>
                     <p className="font-medium text-ink/90">{row.detail}</p>
-                    <p className="mt-0.5">{row.why}</p>
+                    <p>{row.why}</p>
                   </div>
                 </details>
               ))}
@@ -348,13 +347,14 @@ export default async function EventOverviewPage({ params }: { params: Promise<{ 
               </Link>
             </div>
             <dl className="grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
-              <div>
-                <dt className="text-xs text-muted">{multi ? `Dates (${event.days.length} days)` : "Date"}</dt>
-                <dd className="mt-0.5 font-medium text-ink">
-                  {multi ? scheduleRangeText(event.days[0].date, event.days[event.days.length - 1].date) : formatDate(event.date)}
-                </dd>
-              </div>
-              {!multi && (
+              {multi ? (
+                <div>
+                  <dt className="text-xs text-muted">Schedule ({event.days.length} days)</dt>
+                  <dd className="mt-0.5 font-medium text-ink">
+                    {scheduleRangeText(event.days[0].date, event.days[event.days.length - 1].date)}
+                  </dd>
+                </div>
+              ) : (
                 <div>
                   <dt className="text-xs text-muted">Time</dt>
                   <dd className="mt-0.5 font-medium text-ink">
@@ -365,12 +365,6 @@ export default async function EventOverviewPage({ params }: { params: Promise<{ 
               <div>
                 <dt className="text-xs text-muted">Location</dt>
                 <dd className="mt-0.5 font-medium text-ink">{event.location ?? "Not set"}</dd>
-              </div>
-              <div>
-                <dt className="text-xs text-muted">Status</dt>
-                <dd className="mt-0.5">
-                  <EventStatusBadge status={event.status} />
-                </dd>
               </div>
               {event.description && (
                 <div className="sm:col-span-2">

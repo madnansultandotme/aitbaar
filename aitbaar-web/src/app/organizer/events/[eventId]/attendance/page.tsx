@@ -55,7 +55,7 @@ export default async function AttendancePage({
   };
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <AutoRefresh enabled={anyOpen} />
       {!canOpen && !anyOpen && event.status === "DRAFT" && (
         <Notice tone="warn">Publish the event from the Overview tab before opening check-in.</Notice>
@@ -174,7 +174,7 @@ export default async function AttendancePage({
         <form className="mb-4 flex flex-wrap gap-2" role="search">
           {chosen && multi && <input type="hidden" name="day" value={chosen.id} />}
           <Input name="q" defaultValue={sp.q} placeholder="Search participants" aria-label="Search participants" className="max-w-xs" />
-          <Select name="filter" defaultValue={filter} aria-label="Filter by status" className="w-56">
+          <Select name="filter" defaultValue={filter} aria-label="Filter by status" className="w-full sm:w-56">
             <option value="all">All</option>
             <option value="present">{multi && !chosen ? "Attended at least one day" : "Present"}</option>
             <option value="absent">{multi && !chosen ? "Attended no day" : "Absent"}</option>

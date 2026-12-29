@@ -150,8 +150,8 @@ export function OrganizerSidebarNav({ events = [] }: { events?: OrganizerSidebar
                     >
                       <Icon
                         className={cx(
-                          "size-4 shrink-0 transition-transform duration-150",
-                          active ? "text-white" : "text-muted group-hover:scale-105 group-hover:text-brand",
+                          "size-4 shrink-0 transition-colors duration-150",
+                          active ? "text-white" : "text-muted group-hover:text-brand",
                         )}
                         aria-hidden
                       />
@@ -231,8 +231,8 @@ export function OrganizerSidebarNav({ events = [] }: { events?: OrganizerSidebar
                 >
                   <Icon
                     className={cx(
-                      "size-4 shrink-0 transition-transform duration-150",
-                      active ? "text-white" : "text-muted group-hover:scale-105 group-hover:text-brand",
+                      "size-4 shrink-0 transition-colors duration-150",
+                      active ? "text-white" : "text-muted group-hover:text-brand",
                     )}
                     aria-hidden
                   />
