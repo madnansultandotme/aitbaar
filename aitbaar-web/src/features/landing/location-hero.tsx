@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { MapPin, Navigation, ChevronDown } from "lucide-react";
+import { Navigation, ChevronDown } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { saveLocationPreferences } from "@/features/onboarding/actions";
 
@@ -20,6 +20,7 @@ export function LocationHero({ user }: Props) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [requestingLocation, setRequestingLocation] = useState(false);
+  const [locationError, setLocationError] = useState<string | null>(null);
 
   const currentCity = searchParams.get("city") || user?.city || "your area";
   const currentRadius = parseInt(searchParams.get("radius") || "15", 10);
@@ -27,39 +28,48 @@ export function LocationHero({ user }: Props) {
 
   const requestLocation = () => {
     setRequestingLocation(true);
+    setLocationError(null);
 
     if (!navigator.geolocation) {
-      alert("Location access is not supported in your browser");
+      setLocationError("Location is unavailable in this browser. Use a secure connection or keep browsing with your current area.");
       setRequestingLocation(false);
       return;
     }
 
     navigator.geolocation.getCurrentPosition(
       async (position) => {
-        const { latitude, longitude } = position.coords;
+        try {
+          const { latitude, longitude } = position.coords;
 
-        // Save to cookie for guest users
-        await saveLocationPreferences({
-          latitude,
-          longitude,
-          locationPrecision: "exact",
-          radiusKm: currentRadius,
-        });
+          await saveLocationPreferences({
+            latitude,
+            longitude,
+            locationPrecision: "exact",
+            radiusKm: currentRadius,
+          });
 
-        // Update URL with new coordinates
-        const params = new URLSearchParams(searchParams.toString());
-        params.set("lat", latitude.toString());
-        params.set("lng", longitude.toString());
-        params.delete("city");
-        router.push(`/?${params.toString()}`);
-
-        setRequestingLocation(false);
+          const params = new URLSearchParams(searchParams.toString());
+          params.set("lat", latitude.toString());
+          params.set("lng", longitude.toString());
+          params.delete("city");
+          router.push(`/?${params.toString()}`);
+        } catch (error) {
+          console.error("Could not apply the detected location", error);
+          setLocationError("We found your location but couldn’t apply it. Please try again.");
+        } finally {
+          setRequestingLocation(false);
+        }
       },
       (error) => {
-        console.error("Geolocation error:", error);
-        alert("Could not access your location. Please check your browser permissions.");
+        const message = error.code === error.PERMISSION_DENIED
+          ? "Location access is blocked by your browser or site settings. Allow location for this site, or continue browsing with your current area."
+          : error.code === error.POSITION_UNAVAILABLE
+            ? "Your current location couldn’t be determined. You can keep browsing with your current area."
+            : "Finding your location took too long. Please try again or continue browsing with your current area.";
+        setLocationError(message);
         setRequestingLocation(false);
-      }
+      },
+      { enableHighAccuracy: false, timeout: 10_000, maximumAge: 300_000 }
     );
   };
 
@@ -92,6 +102,7 @@ export function LocationHero({ user }: Props) {
           <button
             onClick={requestLocation}
             disabled={requestingLocation}
+            aria-describedby={locationError ? "location-error" : undefined}
             className="flex items-center gap-2 rounded-lg border border-line bg-white px-4 py-2.5 text-sm font-medium text-ink shadow-sm transition-colors hover:bg-surface disabled:opacity-50"
           >
             <Navigation className={`size-4 ${requestingLocation ? "animate-pulse" : ""}`} />
@@ -130,6 +141,12 @@ export function LocationHero({ user }: Props) {
             <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
           </div>
         </div>
+
+        {locationError && (
+          <p id="location-error" role="alert" className="mx-auto mt-4 max-w-2xl text-center text-sm text-red-700">
+            {locationError}
+          </p>
+        )}
 
         {!user && (
           <p className="mt-6 text-center text-sm text-muted">
