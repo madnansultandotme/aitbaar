@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { Award, CalendarCheck } from "lucide-react";
-import { Badge, Card, formatDate } from "@/components/ui";
+import { Award, CalendarCheck, Check, Circle, Lock, Radio, X } from "lucide-react";
+import { Badge, Card, formatDate, ProgressBar } from "@/components/ui";
 import { ProgressJourney, type JourneyStep } from "@/components/visual";
 import { scheduleRangeText } from "@/lib/events/schedule";
 import { CancelRegistrationButton, DownloadLink, GenerateButton } from "./portal-client";
@@ -21,14 +21,14 @@ interface Item {
   completion: PortalCompletion | null;
 }
 
-const DAY_BADGE: Partial<Record<DayCertificateState, { tone: "ok" | "neutral" | "warn" | "bad" | "brand"; text: string }>> = {
+const DAY_BADGE: Partial<Record<DayCertificateState, { tone: "ok" | "neutral" | "warn" | "bad" | "brand"; text: string; pulse?: boolean }>> = {
   AVAILABLE: { tone: "ok", text: "Attended" },
   GENERATED: { tone: "ok", text: "Attended" },
   NOT_AVAILABLE: { tone: "ok", text: "Attended" },
   REVOKED: { tone: "bad", text: "Revoked" },
   ABSENT: { tone: "neutral", text: "Not recorded" },
   UPCOMING: { tone: "neutral", text: "Upcoming" },
-  CHECKIN_OPEN: { tone: "warn", text: "Check-in open" },
+  CHECKIN_OPEN: { tone: "warn", text: "Check-in open", pulse: true },
 };
 
 function deriveJourney(item: Item): JourneyStep[] {
@@ -151,10 +151,24 @@ function SingleDay({ item }: { item: Item }) {
           {day.state === "REVOKED" ? "Certificate revoked" : "Attended"}
         </Badge>
       )}
-      {day.state === "UPCOMING" && <p className="text-sm text-muted">This event has not happened yet.</p>}
-      {day.state === "CHECKIN_OPEN" && <p className="text-sm text-muted">Check-in is open. Use the link or QR code shared at the event, then come back here.</p>}
-      {day.state === "ABSENT" && <p className="text-sm text-muted">You were registered for this event, but attendance was not recorded.</p>}
-      {day.state === "NOT_AVAILABLE" && <p className="text-sm text-muted">Your attendance is recorded, but a certificate cannot be generated for this event.</p>}
+      {day.state === "UPCOMING" && (
+        <p className="text-sm text-muted">This event has not happened yet. Check in once the organizer opens attendance to qualify for a certificate.</p>
+      )}
+      {day.state === "CHECKIN_OPEN" && (
+        <p className="text-sm text-muted">Check-in is open now. Scan the venue QR code or use the link shared by the organizer, then return here.</p>
+      )}
+      {day.state === "ABSENT" && (
+        <div className="flex items-start gap-2.5 rounded-lg border border-line bg-surface/70 px-3.5 py-2.5 text-sm text-muted">
+          <Lock className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden />
+          <span>Certificate unavailable because attendance was not recorded for this event. Contact the organizer if you attended in person.</span>
+        </div>
+      )}
+      {day.state === "NOT_AVAILABLE" && (
+        <p className="text-sm text-muted">Your attendance is recorded, but the organizer has not enabled a certificate template for this event.</p>
+      )}
+      {day.state === "REVOKED" && (
+        <p className="text-sm text-muted">This certificate has been revoked by the organizer and is no longer valid on public verification pages.</p>
+      )}
       {day.state === "AVAILABLE" && (
         <div className="aitbaar-reveal-up">
           <GenerateButton eventId={item.eventId} dayId={day.dayId} />
@@ -165,42 +179,92 @@ function SingleDay({ item }: { item: Item }) {
   );
 }
 
+function DayMarker({ state }: { state: DayCertificateState }) {
+  if (state === "AVAILABLE" || state === "GENERATED" || state === "NOT_AVAILABLE") {
+    return (
+      <span className="grid size-6 shrink-0 place-items-center rounded-full bg-ok text-white" aria-hidden>
+        <Check className="size-3.5" strokeWidth={2.5} />
+      </span>
+    );
+  }
+  if (state === "CHECKIN_OPEN") {
+    return (
+      <span className="grid size-6 shrink-0 place-items-center rounded-full border border-amber-300 bg-warn-soft text-warn" aria-hidden>
+        <Radio className="size-3.5 aitbaar-live-dot" />
+      </span>
+    );
+  }
+  if (state === "REVOKED") {
+    return (
+      <span className="grid size-6 shrink-0 place-items-center rounded-full border border-red-200 bg-bad-soft text-bad" aria-hidden>
+        <X className="size-3.5" strokeWidth={2.5} />
+      </span>
+    );
+  }
+  return (
+    <span className="grid size-6 shrink-0 place-items-center rounded-full border border-line bg-surface text-muted" aria-hidden>
+      <Circle className="size-2.5" />
+    </span>
+  );
+}
+
 function MultiDay({ item }: { item: Item }) {
+  const attendedCount = item.days.filter(
+    (d) => d.state === "AVAILABLE" || d.state === "GENERATED" || d.state === "NOT_AVAILABLE",
+  ).length;
   return (
     <div className="space-y-5">
       <section aria-label="Days">
-        <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-ink">
-          <CalendarCheck className="size-4 text-muted" aria-hidden /> Your days
-        </h3>
-        <ul className="divide-y divide-line rounded-lg border border-line">
+        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
+            <CalendarCheck className="size-4 text-brand" aria-hidden /> Attendance timeline
+          </h3>
+          <span className="text-xs font-medium tabular-nums text-muted">
+            {attendedCount} of {item.totalDays} days attended
+          </span>
+        </div>
+        <ol className="divide-y divide-line overflow-hidden rounded-xl border border-line">
           {item.days.map((d) => {
             const badge = DAY_BADGE[d.state];
             return (
-              <li key={d.dayId} className="space-y-3 p-3 sm:p-4">
+              <li key={d.dayId} className="space-y-3 bg-white p-3.5 sm:p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-sm">
-                    <span className="font-medium text-ink">Day {d.dayNumber}</span>
-                    {d.label && <span className="text-muted"> · {d.label}</span>}
-                    <span className="ml-2 text-muted">{formatDate(d.date)}</span>
-                  </p>
-                  {badge && <Badge tone={badge.tone} dot>{badge.text}</Badge>}
+                  <div className="flex items-center gap-3">
+                    <DayMarker state={d.state} />
+                    <p className="text-sm">
+                      <span className="font-semibold text-ink">Day {d.dayNumber}</span>
+                      {d.label && <span className="text-muted"> · {d.label}</span>}
+                      <span className="ml-2 text-muted">{formatDate(d.date)}</span>
+                    </p>
+                  </div>
+                  {badge && <Badge tone={badge.tone} dot={!badge.pulse} pulse={badge.pulse}>{badge.text}</Badge>}
                 </div>
                 {d.state === "AVAILABLE" && (
                   <GenerateButton eventId={item.eventId} dayId={d.dayId} label={`Generate day ${d.dayNumber} certificate`} />
                 )}
                 {d.state === "GENERATED" && d.certificateId && <CertificateRow certificateId={d.certificateId} />}
-                {d.state === "NOT_AVAILABLE" && <p className="text-sm text-muted">Attendance recorded. A certificate for this day is not available yet.</p>}
-                {d.state === "CHECKIN_OPEN" && <p className="text-sm text-muted">Check-in is open for this day. Use the link or QR code shared at the event.</p>}
+                {d.state === "NOT_AVAILABLE" && (
+                  <p className="pl-9 text-xs text-muted">Attendance recorded. A certificate template is not enabled for this day yet.</p>
+                )}
+                {d.state === "CHECKIN_OPEN" && (
+                  <p className="pl-9 text-xs text-muted">Check-in is open for this day. Scan the venue QR code or use the link shared by the organizer.</p>
+                )}
+                {d.state === "ABSENT" && (
+                  <p className="pl-9 text-xs text-muted">Attendance was not recorded for this day, so no day certificate can be issued.</p>
+                )}
+                {d.state === "REVOKED" && (
+                  <p className="pl-9 text-xs text-muted">This day&apos;s certificate was revoked by the organizer.</p>
+                )}
               </li>
             );
           })}
-        </ul>
+        </ol>
       </section>
 
       {item.completion && (
         <section aria-label="Completion certificate">
           <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-ink">
-            <Award className="size-4 text-muted" aria-hidden /> Completion certificate
+            <Award className="size-4 text-brand" aria-hidden /> Completion certificate
           </h3>
           <CompletionCard eventId={item.eventId} completion={item.completion} />
         </section>
@@ -212,17 +276,23 @@ function MultiDay({ item }: { item: Item }) {
 function CompletionCard({ eventId, completion: c }: { eventId: string; completion: PortalCompletion }) {
   const rule = c.required >= c.total ? `all ${c.total} days` : `at least ${c.required} of ${c.total} days`;
   return (
-    <div className="space-y-3 rounded-lg border border-line bg-surface/50 p-3 sm:p-4">
-      <p className="text-sm text-muted">
-        For attending {rule}. You attended <span className="font-medium text-ink">{c.attended} of {c.total}</span>.
-      </p>
+    <div className="space-y-3 rounded-xl border border-line bg-surface/60 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+        <p className="text-muted">
+          Requires attending <span className="font-medium text-ink">{rule}</span>.
+        </p>
+        <span className="font-semibold tabular-nums text-ink">
+          {c.attended} / {c.required} required
+        </span>
+      </div>
+      <ProgressBar value={Math.min(c.attended, c.required)} max={Math.max(1, c.required)} label="Completion certificate progress" />
       {c.state === "IN_PROGRESS" && (
         <p className="text-sm text-ink">
-          {c.missing === 1 ? "Attend 1 more day to earn it." : `Attend ${c.missing} more days to earn it.`}
+          {c.missing === 1 ? "Attend 1 more day to unlock this certificate." : `Attend ${c.missing} more days to unlock this certificate.`}
         </p>
       )}
       {c.state === "WAITING_FOR_EVENT" && (
-        <p className="text-sm text-muted">You have attended enough days. It will be available once the organizer completes the event.</p>
+        <p className="text-sm text-muted">You met the attendance requirement. This certificate will unlock once the organizer marks the event completed.</p>
       )}
       {c.state === "AVAILABLE" && (
         <GenerateButton eventId={eventId} kind="COMPLETION" label="Generate completion certificate" />

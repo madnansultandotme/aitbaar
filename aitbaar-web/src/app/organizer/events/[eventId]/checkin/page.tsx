@@ -6,6 +6,7 @@ import { attendanceUrl } from "@/lib/qr";
 import { currentLiveCode } from "@/lib/security/checkin-code";
 import { formatLongDate } from "@/lib/events/schedule";
 import { Badge, Card, Notice } from "@/components/ui";
+import { StatusIndicator } from "@/components/visual";
 import { CopyButton } from "@/components/client";
 import { AttendanceToggle, AutoRefresh } from "@/features/attendance/controls";
 
@@ -80,7 +81,11 @@ export default async function CheckInScreenPage({
       <div className="mb-4 flex items-center justify-between gap-3 text-left">
         {back}
         <div className="flex items-center gap-3">
-          <Badge tone={open ? "ok" : "neutral"}>{open ? "Check-in open" : "Check-in closed"}</Badge>
+          {open ? (
+            <StatusIndicator tone="live" label="Check-in open" />
+          ) : (
+            <StatusIndicator tone="closed" label="Check-in closed" />
+          )}
           {day ? (
             <AttendanceToggle
               eventId={eventId}
@@ -114,7 +119,7 @@ export default async function CheckInScreenPage({
         </div>
       )}
 
-      <Card className={`mx-auto mt-6 w-fit p-4 ${open ? "" : "opacity-40"}`}>
+      <Card className={`aitbaar-card-shadow-lg mx-auto mt-6 w-fit rounded-2xl border-2 p-5 transition-opacity ${open ? "border-brand-border bg-white" : "border-line opacity-45"}`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={qrSrc} alt={`QR code to check in to ${event.name}`} width={360} height={360} className="size-[min(78vw,360px)]" />
       </Card>

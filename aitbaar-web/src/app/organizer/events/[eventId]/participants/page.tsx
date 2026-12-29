@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { Download, Users } from "lucide-react";
+import { Download } from "lucide-react";
 import { requirePageEventAccess } from "@/lib/auth/authorization";
 import { db } from "@/lib/db/client";
 import { GUEST_SORTS, GUEST_TABS, listParticipants, type GuestSort, type GuestTab } from "@/server/services/participant.service";
-import { Badge, Button, ButtonLink, EmptyState, Input, Notice, Pagination, Select, StatCard } from "@/components/ui";
+import { Badge, Button, ButtonLink, Input, Notice, Pagination, Select, StatCard } from "@/components/ui";
+import { EmptyStateIllustration } from "@/components/visual";
 import { ImportPanel } from "@/features/participants/import-panel";
 import { ParticipantsTable } from "@/features/participants/participants-table";
 import { ApproveAllButton, DecisionButtons, GuestDetailButton } from "@/features/registration/guest-actions";
@@ -152,14 +153,14 @@ export default async function ParticipantsPage({ params, searchParams }: { param
             </Select>
           </div>
           <div className="flex gap-2">
-            <Button type="submit" variant="secondary" className="shadow-sm">Apply filters</Button>
+            <Button type="submit" variant="secondary">Apply filters</Button>
           </div>
         </form>
-        <div className="flex flex-wrap gap-2 border-t border-line/50 bg-surface/30 px-4 py-3">
-          <ButtonLink variant="secondary" href={`/api/events/${eventId}/participants/export`} prefetch={false} className="shadow-sm">
+        <div className="flex flex-wrap gap-2 border-t border-line/50 bg-surface/40 px-4 py-3">
+          <ButtonLink variant="secondary" href={`/api/events/${eventId}/participants/export`} prefetch={false}>
             <Download className="size-4" aria-hidden /> Export all
           </ButtonLink>
-          <ButtonLink variant="secondary" href={`/api/events/${eventId}/participants/export?${exportParams.toString()}`} prefetch={false} className="shadow-sm">
+          <ButtonLink variant="secondary" href={`/api/events/${eventId}/participants/export?${exportParams.toString()}`} prefetch={false}>
             <Download className="size-4" aria-hidden /> Export filtered
           </ButtonLink>
         </div>
@@ -174,15 +175,26 @@ export default async function ParticipantsPage({ params, searchParams }: { param
       <ImportPanel eventId={eventId} eventDays={eventDays} />
 
       {items.length === 0 ? (
-        <EmptyState
-          icon={<Users />}
-          title={sp.q || filter !== "all" || ticket ? "No guests match your search or filter" : `No guests in ${TAB_LABEL[tab]}`}
-          description={
-            sp.q || filter !== "all" || ticket || tab !== "going"
-              ? undefined
-              : "Guests appear here when they register on the event page, or when you import a CSV with name and email columns."
-          }
-        />
+        <div className="rounded-xl border border-dashed border-line bg-white/80 px-6 py-12 text-center">
+          <EmptyStateIllustration variant="attendees" className="mb-3" />
+          <p className="text-base font-semibold text-ink">
+            {sp.q || filter !== "all" || ticket ? "No guests match your search or filter" : `No guests in ${TAB_LABEL[tab]}`}
+          </p>
+          <p className="mx-auto mt-1.5 max-w-md text-sm text-muted">
+            {sp.q || filter !== "all" || ticket
+              ? "Try a different search word or reset your active filters to see all guests."
+              : tab !== "going"
+                ? `Nobody is currently in ${TAB_LABEL[tab].toLowerCase()}.`
+                : "Guests appear here when they register on the event page, or when you import a CSV with name and email columns."}
+          </p>
+          {(sp.q || filter !== "all" || ticket) && (
+            <div className="mt-5 flex justify-center">
+              <ButtonLink variant="secondary" href={query({ q: undefined, filter: undefined, ticket: undefined, page: undefined })}>
+                Clear filters
+              </ButtonLink>
+            </div>
+          )}
+        </div>
       ) : (
         <ParticipantsTable
           eventId={eventId}

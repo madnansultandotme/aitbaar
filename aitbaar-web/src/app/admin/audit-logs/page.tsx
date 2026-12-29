@@ -1,6 +1,7 @@
 import { requirePageAdmin } from "@/lib/auth/authorization";
 import { listAuditLogs } from "@/server/services/audit.service";
-import { Badge, EmptyState, formatDateTime, PageHeader, Pagination, TableWrap, td, th } from "@/components/ui";
+import { Badge, formatDateTime, PageHeader, Pagination, TableWrap, td, th } from "@/components/ui";
+import { EmptyStateIllustration } from "@/components/visual";
 
 export const metadata = { title: "Audit logs" };
 
@@ -10,9 +11,17 @@ export default async function AuditLogsPage({ searchParams }: { searchParams: Pr
   const { items, total, pageSize } = await listAuditLogs(admin, { page });
   return (
     <>
-      <PageHeader title="Audit logs" description="A read-only record of important actions. Entries cannot be edited or deleted." />
+      <PageHeader
+        eyebrow="Platform admin"
+        title="Audit logs"
+        description="A read-only record of important actions. Entries cannot be edited or deleted."
+      />
       {items.length === 0 ? (
-        <EmptyState title="No activity recorded yet" />
+        <div className="rounded-xl border border-dashed border-line bg-white/80 px-6 py-12 text-center">
+          <EmptyStateIllustration variant="certificates" className="mb-3" />
+          <p className="text-base font-semibold text-ink">No activity recorded yet</p>
+          <p className="mx-auto mt-1.5 max-w-md text-sm text-muted">Important platform actions will appear here automatically.</p>
+        </div>
       ) : (
         <TableWrap>
           <thead>
@@ -26,8 +35,8 @@ export default async function AuditLogsPage({ searchParams }: { searchParams: Pr
           </thead>
           <tbody>
             {items.map((l) => (
-              <tr key={l.id}>
-                <td className={`${td} whitespace-nowrap`}>{formatDateTime(l.createdAt)}</td>
+              <tr key={l.id} className="transition-colors hover:bg-surface/40">
+                <td className={`${td} whitespace-nowrap tabular-nums`}>{formatDateTime(l.createdAt)}</td>
                 <td className={td}><Badge tone="brand">{l.action.replaceAll("_", " ").toLowerCase()}</Badge></td>
                 <td className={td}>{l.user ? l.user.name : <span className="text-muted">Participant (self-service)</span>}</td>
                 <td className={`${td} font-mono text-xs`}>{l.entityType}</td>

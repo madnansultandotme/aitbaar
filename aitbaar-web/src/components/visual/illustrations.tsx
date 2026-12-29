@@ -109,6 +109,7 @@ export type EmptyIllustrationVariant =
   | "achievements"
   | "leaderboard"
   | "certificates"
+  | "attendees"
   | "error";
 
 export function EmptyStateIllustration({
@@ -194,6 +195,23 @@ export function EmptyStateIllustration({
           <rect x="56" y="70" width="28" height="3" rx="1.5" fill="#b6d8ce" />
           <circle cx="114" cy="69" r="9" fill="#fbf6ea" stroke="#b5944e" strokeWidth="1.5" />
           <path d="M110.5 69L113 71.5L117.5 66.5" stroke="#b5944e" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+        </>
+      )}
+
+      {variant === "attendees" && (
+        <>
+          {/* Minimalist empty audience rows with subtle center spotlight */}
+          <path d="M52 44C52 38 56 34 62 34H118C124 34 128 38 128 44V52H52V44Z" fill="#f5f7fa" stroke="#dce2e9" strokeWidth="1.5" />
+          <circle cx="90" cy="43" r="4" fill="#b6d8ce" />
+          <rect x="38" y="62" width="28" height="22" rx="6" fill="#e6f1ee" stroke="#b6d8ce" strokeWidth="1.4" />
+          <circle cx="52" cy="70" r="3.5" fill="#14463c" opacity="0.65" />
+          <rect x="76" y="60" width="28" height="24" rx="6" fill="#ffffff" stroke="#14463c" strokeWidth="1.5" strokeDasharray="3 2.5" />
+          <circle cx="90" cy="69" r="3.5" stroke="#14463c" strokeWidth="1.4" opacity="0.55" />
+          <rect x="114" y="62" width="28" height="22" rx="6" fill="#fbf6ea" stroke="#e5d5b0" strokeWidth="1.4" />
+          <circle cx="128" cy="70" r="3.5" fill="#b5944e" opacity="0.7" />
+          <rect x="44" y="88" width="16" height="4" rx="2" fill="#dce2e9" />
+          <rect x="82" y="88" width="16" height="4" rx="2" fill="#b6d8ce" />
+          <rect x="120" y="88" width="16" height="4" rx="2" fill="#e5d5b0" />
         </>
       )}
 

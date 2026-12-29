@@ -4,8 +4,9 @@ import { getAttendance, type AttendanceFilter } from "@/server/services/attendan
 import { getEvent } from "@/server/services/event.service";
 import { formatShortDate } from "@/lib/events/schedule";
 import {
-  Button, ButtonLink, EmptyState, Input, Notice, Pagination, Select, StatCard,
+  Button, ButtonLink, Input, Notice, Pagination, Select, StatCard,
 } from "@/components/ui";
+import { EmptyStateIllustration } from "@/components/visual";
 import { AutoRefresh, LiveCodeSwitch } from "@/features/attendance/controls";
 import { CheckInLinks } from "@/features/attendance/check-in-links";
 import { AttendanceTable } from "@/features/attendance/attendance-table";
@@ -141,7 +142,7 @@ export default async function AttendancePage({
                     <span className={`text-xs ${active ? "text-white" : "text-muted"}`}>{formatShortDate(d.date)} · {count} present</span>
                     {d.attendanceStatus === "OPEN" && (
                       <>
-                        <span aria-hidden className={`size-2 rounded-full ${active ? "bg-white" : "bg-ok"}`} />
+                        <span aria-hidden className={`size-2 rounded-full aitbaar-live-dot ${active ? "bg-white" : "bg-ok"}`} />
                         <span className="sr-only">(check-in open)</span>
                       </>
                     )}
@@ -169,21 +170,25 @@ export default async function AttendancePage({
         </form>
 
         {att.items.length === 0 ? (
-          sp.q || filter !== "all" ? (
-            <EmptyState
-              title="No participants match your search or filter"
-              action={
-                <ButtonLink variant="secondary" href={`/organizer/events/${eventId}/attendance${qs({ q: undefined, filter: undefined, page: undefined })}`}>
-                  Clear search and filter
-                </ButtonLink>
-              }
-            />
-          ) : (
-            <EmptyState
-              title="No participants to show"
-              description="Only guests who are going appear here. Add them on the Participants tab by import or registration."
-            />
-          )
+          <div className="rounded-xl border border-dashed border-line bg-white/80 px-6 py-12 text-center">
+            <EmptyStateIllustration variant="attendees" className="mb-3" />
+            {sp.q || filter !== "all" ? (
+              <>
+                <p className="text-base font-semibold text-ink">No participants match your search or filter</p>
+                <p className="mx-auto mt-1.5 max-w-md text-sm text-muted">Try another name or reset the active search and status filter.</p>
+                <div className="mt-5 flex justify-center">
+                  <ButtonLink variant="secondary" href={`/organizer/events/${eventId}/attendance${qs({ q: undefined, filter: undefined, page: undefined })}`}>
+                    Clear search and filter
+                  </ButtonLink>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="text-base font-semibold text-ink">No participants to show</p>
+                <p className="mx-auto mt-1.5 max-w-md text-sm text-muted">Only guests who are going appear here. Add them on the Participants tab by import or registration.</p>
+              </>
+            )}
+          </div>
         ) : (
           <AttendanceTable
             eventId={eventId}

@@ -3,7 +3,8 @@ import { requirePageEventAccess } from "@/lib/auth/authorization";
 import { getEventWithStats } from "@/server/services/event.service";
 import { listTemplates } from "@/server/services/template.service";
 import { completionOffered } from "@/lib/certificates/completion";
-import { Badge, ButtonLink, Card, EmptyState, StatCard } from "@/components/ui";
+import { Badge, ButtonLink, Card, StatCard } from "@/components/ui";
+import { EmptyStateIllustration } from "@/components/visual";
 import { CertificateSettingsForm } from "@/features/events/certificate-settings-form";
 
 export const metadata = { title: "Certificate" };
@@ -45,16 +46,21 @@ export default async function EventCertificatePage({ params }: { params: Promise
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-semibold">What participants can earn</h2>
           <div className="flex flex-wrap gap-2">
-            <Badge tone={event.certificateEnabled ? "ok" : "neutral"}>{multi ? "Day certificates" : "Certificate"} {event.certificateEnabled ? "on" : "off"}</Badge>
-            {multi && <Badge tone={event.completionEnabled ? "ok" : "neutral"}>Completion {event.completionEnabled ? "on" : "off"}</Badge>}
+            <Badge tone={event.certificateEnabled ? "ok" : "neutral"} dot>{multi ? "Day certificates" : "Certificate"} {event.certificateEnabled ? "on" : "off"}</Badge>
+            {multi && <Badge tone={event.completionEnabled ? "ok" : "neutral"} dot>Completion {event.completionEnabled ? "on" : "off"}</Badge>}
           </div>
         </div>
         {templates.length === 0 ? (
-          <EmptyState
-            title="No certificate templates"
-            description="Create a template with a background image and a positioned name field, then select it here."
-            action={<ButtonLink href="/organizer/templates/new">Create a template</ButtonLink>}
-          />
+          <div className="rounded-xl border border-dashed border-line bg-surface/40 px-6 py-10 text-center">
+            <EmptyStateIllustration variant="certificates" className="mb-3" />
+            <p className="text-base font-semibold text-ink">No certificate templates</p>
+            <p className="mx-auto mt-1.5 max-w-md text-sm text-muted">
+              Create a template with a background image and a positioned name field, then select it here.
+            </p>
+            <div className="mt-5 flex justify-center">
+              <ButtonLink href="/organizer/templates/new">Create a template</ButtonLink>
+            </div>
+          </div>
         ) : (
           <CertificateSettingsForm
             eventId={eventId}

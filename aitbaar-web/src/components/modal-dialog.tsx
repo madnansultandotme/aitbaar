@@ -40,7 +40,7 @@ export function ModalDialog({
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
-      className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-xl border border-line bg-white p-0 shadow-xl backdrop:bg-slate-950/50"
+      className="aitbaar-card-shadow-lg aitbaar-reveal-up m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-2xl border border-line bg-white p-0 backdrop:bg-slate-950/50 backdrop:backdrop-blur-[2px]"
     >
       {children}
     </dialog>

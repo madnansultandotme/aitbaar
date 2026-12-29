@@ -4,7 +4,6 @@ import {
   Badge,
   Button,
   ButtonLink,
-  EmptyState,
   formatDateTime,
   Input,
   NewTabHint,
@@ -15,6 +14,7 @@ import {
   td,
   th,
 } from "@/components/ui";
+import { EmptyStateIllustration } from "@/components/visual";
 import { RevokeForm } from "@/features/certificates/revoke-form";
 import type { Actor } from "@/lib/auth/access";
 
@@ -38,6 +38,7 @@ export async function CertificatesList({
   return (
     <>
       <PageHeader
+        eyebrow={showOrganizer ? "Platform admin" : "Organizer workspace"}
         title="Certificates"
         description={
           showOrganizer
@@ -62,19 +63,29 @@ export async function CertificatesList({
         <Button type="submit" variant="secondary">Search</Button>
       </form>
       {items.length === 0 ? (
-        sp.q ? (
-          <EmptyState
-            title="No certificates match your search"
-            description={`Nothing matches “${sp.q}”. Search by certificate ID, participant name or email.`}
-            action={
-              <ButtonLink variant="secondary" href={`${basePath}${sp.event ? `?event=${encodeURIComponent(sp.event)}` : ""}`}>
-                Clear search
-              </ButtonLink>
-            }
-          />
-        ) : (
-          <EmptyState title="No certificates found" description="Certificates appear here after participants generate them." />
-        )
+        <div className="rounded-xl border border-dashed border-line bg-white/80 px-6 py-12 text-center">
+          <EmptyStateIllustration variant="certificates" className="mb-3" />
+          {sp.q ? (
+            <>
+              <p className="text-base font-semibold text-ink">No certificates match your search</p>
+              <p className="mx-auto mt-1.5 max-w-md text-sm text-muted">
+                Nothing matches &ldquo;{sp.q}&rdquo;. Search by certificate ID, participant name, or email.
+              </p>
+              <div className="mt-5 flex justify-center">
+                <ButtonLink variant="secondary" href={`${basePath}${sp.event ? `?event=${encodeURIComponent(sp.event)}` : ""}`}>
+                  Clear search
+                </ButtonLink>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="text-base font-semibold text-ink">No certificates issued yet</p>
+              <p className="mx-auto mt-1.5 max-w-md text-sm text-muted">
+                Certificates appear here as soon as eligible participants generate them from their portal.
+              </p>
+            </>
+          )}
+        </div>
       ) : (
         <TableWrap>
           <thead>
@@ -91,15 +102,15 @@ export async function CertificatesList({
           </thead>
           <tbody>
             {items.map((c) => (
-              <tr key={c.id}>
+              <tr key={c.id} className="transition-colors hover:bg-surface/40">
                 <td className={`${td} font-mono text-xs`}>
-                  <Link href={`/verify/${c.certificateId}`} className="text-brand underline" target="_blank" rel="noreferrer">
+                  <Link href={`/verify/${c.certificateId}`} className="font-semibold text-brand transition-colors hover:text-brand-hover hover:underline" target="_blank" rel="noreferrer">
                     {c.certificateId}
                     <NewTabHint />
                   </Link>
                 </td>
                 <td className={td}>
-                  <div className="font-medium">{c.participantName}</div>
+                  <div className="font-medium text-ink">{c.participantName}</div>
                   <div className="text-xs text-muted">{c.participant.email}</div>
                 </td>
                 <td className={td}>{c.event.name}</td>
@@ -115,7 +126,7 @@ export async function CertificatesList({
                 {showOrganizer && <td className={td}>{c.event.createdBy.name}</td>}
                 <td className={td}>{formatDateTime(c.issuedAt)}</td>
                 <td className={td}>
-                  <Badge tone={c.status === "REVOKED" ? "bad" : "ok"}>{c.status === "REVOKED" ? "Revoked" : "Valid"}</Badge>
+                  <Badge tone={c.status === "REVOKED" ? "bad" : "ok"} dot>{c.status === "REVOKED" ? "Revoked" : "Valid"}</Badge>
                 </td>
                 <td className={`${td} text-right`}>{c.status === "GENERATED" && <RevokeForm certificateId={c.certificateId} />}</td>
               </tr>

@@ -7,11 +7,13 @@ import type { ReactNode } from "react";
 export function SuccessState({
   title,
   description,
+  meta,
   action,
   className = "",
 }: {
   title: string;
   description: string;
+  meta?: string;
   action?: ReactNode;
   className?: string;
 }) {
@@ -39,6 +41,11 @@ export function SuccessState({
       </svg>
       <h2 className="mt-3 text-lg font-bold tracking-tight text-ink">{title}</h2>
       <p className="mx-auto mt-1.5 max-w-sm text-sm leading-6 text-muted">{description}</p>
+      {meta && (
+        <p className="mx-auto mt-3 inline-block rounded-lg border border-emerald-200/80 bg-white/90 px-3 py-1 font-mono text-xs font-semibold text-ink">
+          {meta}
+        </p>
+      )}
       {action && <div className="mt-5 flex justify-center">{action}</div>}
     </div>
   );

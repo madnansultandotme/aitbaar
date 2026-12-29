@@ -76,9 +76,9 @@ export default async function EventOverviewPage({ params }: { params: Promise<{ 
       )}
 
       {stats.pending > 0 && (
-        <Card className="flex flex-wrap items-center justify-between gap-3 p-5">
-          <p className="text-sm">
-            <span className="font-semibold">{stats.pending} registration{stats.pending === 1 ? "" : "s"}</span> waiting for your approval.
+        <Card className="flex flex-wrap items-center justify-between gap-3 border-amber-200 bg-warn-soft/35 p-5">
+          <p className="text-sm text-ink">
+            <span className="font-semibold text-warn">{stats.pending} registration{stats.pending === 1 ? "" : "s"}</span> waiting for your approval.
           </p>
           <ButtonLink variant="secondary" href={`/organizer/events/${eventId}/participants?tab=pending`}>Review pending</ButtonLink>
         </Card>
@@ -86,24 +86,31 @@ export default async function EventOverviewPage({ params }: { params: Promise<{ 
 
       {multi && (
         <Card className="p-5">
-          <h2 className="mb-3 text-base font-semibold">Schedule</h2>
+          <h2 className="mb-3 text-base font-semibold text-ink">Schedule</h2>
           <ol className="divide-y divide-line">
             {event.days.map((d) => {
               const present = stats.perDay.find((x) => x.dayId === d.id)?.present ?? 0;
               return (
-                <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
-                  <span>
-                    <span className="font-medium">Day {d.dayNumber}</span>
-                    {d.label && <span className="text-muted"> · {d.label}</span>}
-                    <span className="ml-3 text-muted">
-                      {formatDate(d.date)}
-                      {d.startTime ? ` · ${d.startTime}${d.endTime ? ` – ${d.endTime}` : ""}` : ""}
+                <li key={d.id} className="space-y-2.5 py-3 text-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span>
+                      <span className="font-semibold text-ink">Day {d.dayNumber}</span>
+                      {d.label && <span className="text-muted"> · {d.label}</span>}
+                      <span className="ml-3 text-muted">
+                        {formatDate(d.date)}
+                        {d.startTime ? ` · ${d.startTime}${d.endTime ? ` – ${d.endTime}` : ""}` : ""}
+                      </span>
                     </span>
-                  </span>
-                  <span className="flex items-center gap-3">
-                    <span className="tabular-nums text-muted">{present} of {stats.registered} present</span>
-                    <Badge tone={d.attendanceStatus === "OPEN" ? "ok" : "neutral"}>{d.attendanceStatus === "OPEN" ? "Check-in open" : "Closed"}</Badge>
-                  </span>
+                    <span className="flex items-center gap-3">
+                      <span className="tabular-nums text-muted">{present} of {stats.registered} present</span>
+                      <Badge tone={d.attendanceStatus === "OPEN" ? "ok" : "neutral"} pulse={d.attendanceStatus === "OPEN"} dot={d.attendanceStatus !== "OPEN"}>
+                        {d.attendanceStatus === "OPEN" ? "Check-in open" : "Closed"}
+                      </Badge>
+                    </span>
+                  </div>
+                  {stats.registered > 0 && (
+                    <ProgressBar value={present} max={stats.registered} label={`Day ${d.dayNumber} attendance`} />
+                  )}
                 </li>
               );
             })}

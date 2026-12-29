@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useActionState, useId, useRef, useState } from "react";
-import { CheckCircle2, Clock, ExternalLink, FileText, ListOrdered, Mail, X } from "lucide-react";
+import { Clock, ExternalLink, FileText, ListOrdered, Mail, X } from "lucide-react";
 import { Button, Field, Input, NewTabHint, Notice, Select, Textarea } from "@/components/ui";
+import { SuccessState } from "@/components/visual";
 import { FormMessage, submitKeepingValues } from "@/components/client";
 import { LocalDateTime } from "@/components/local-time";
 import { FIELD_LABEL, FIXED_FIELDS } from "@/lib/registration/settings";
@@ -44,9 +45,9 @@ function TermsQuestion({ q }: { q: Question }) {
           >
             <FileText className="size-4" aria-hidden /> Read the terms
           </Button>
-          <dialog ref={termsRef} aria-labelledby={`${id}-t`} className="m-auto w-[min(40rem,92vw)] rounded-lg border border-line bg-white p-0 backdrop:bg-black/40">
-            <div className="flex items-center justify-between border-b border-line px-5 py-3">
-              <h3 id={`${id}-t`} className="font-semibold">{q.label}</h3>
+          <dialog ref={termsRef} aria-labelledby={`${id}-t`} className="aitbaar-card-shadow-lg aitbaar-reveal-up m-auto w-[min(40rem,92vw)] rounded-2xl border border-line bg-white p-0 backdrop:bg-slate-950/50 backdrop:backdrop-blur-[2px]">
+            <div className="flex items-center justify-between border-b border-line bg-surface/60 px-5 py-3.5">
+              <h3 id={`${id}-t`} className="font-semibold text-ink">{q.label}</h3>
               <Button type="button" variant="ghost" aria-label="Close terms" onClick={() => termsRef.current?.close()}>
                 <X className="size-4" aria-hidden />
               </Button>
@@ -195,33 +196,72 @@ function QuestionInput({ q }: { q: Question }) {
 export function Result({ result }: { result: SubmitResult | RequestResult }) {
   if (result.status === "CONFIRMATION_SENT") {
     return (
-      <div className="space-y-3 text-center">
-        <Mail className="mx-auto size-10 text-brand" aria-hidden />
-        <p className="text-xl font-semibold">Check your email</p>
-        <p className="text-sm text-muted">
-          We sent a confirmation link to the address you entered. Open it within 24 hours to complete your registration. If
-          it does not arrive, check your spam folder.
-        </p>
+      <div className="aitbaar-reveal-up space-y-4 py-4 text-center">
+        <span className="mx-auto grid size-14 place-items-center rounded-2xl border border-brand-border bg-brand-soft text-brand" aria-hidden>
+          <Mail className="size-7" />
+        </span>
+        <div className="space-y-1.5">
+          <p className="text-xl font-bold tracking-tight text-ink">Check your email</p>
+          <p className="mx-auto max-w-sm text-sm leading-6 text-muted">
+            We sent a confirmation link to the address you entered. Open it within 24 hours to complete your registration. If it does not arrive, check your spam folder.
+          </p>
+        </div>
       </div>
     );
   }
   if (result.status === "IGNORED") return <Notice tone="ok">Thank you. Your registration was received.</Notice>;
+  if (result.status === "GOING") {
+    return (
+      <SuccessState
+        title="Registration confirmed"
+        description={`You're registered. Check in at the event with this email address.`}
+        meta={`Registration ID: ${result.registrationId}${result.ticketName ? ` · ${result.ticketName}` : ""}`}
+        action={
+          <Link
+            href="/certificates"
+            className="inline-flex min-h-11 items-center justify-center rounded-lg bg-brand px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+          >
+            Go to My certificates
+          </Link>
+        }
+      />
+    );
+  }
   const view = {
-    GOING: { icon: CheckCircle2, title: "You're in", text: "Check in at the event with this email address." },
-    PENDING: { icon: Clock, title: "Pending approval", text: "The organizer will review your registration. Check its status any time at My certificates." },
-    WAITLIST: { icon: ListOrdered, title: "You're on the waitlist", text: "The event is full. The organizer may approve you if a place opens up." },
+    PENDING: {
+      icon: Clock,
+      box: "border-amber-200 bg-warn-soft text-warn",
+      title: "Pending approval",
+      text: "The organizer will review your registration. You can check its status any time in My certificates.",
+    },
+    WAITLIST: {
+      icon: ListOrdered,
+      box: "border-brand-border bg-brand-soft text-brand",
+      title: "You're on the waitlist",
+      text: "This event is currently full. The organizer may approve you if a place opens up.",
+    },
   }[result.status];
   const Icon = view.icon;
   return (
-    <div className="space-y-3 text-center">
-      <Icon className="mx-auto size-10 text-brand" aria-hidden />
-      <p className="text-xl font-semibold">{view.title}</p>
-      <p className="text-sm text-muted">{view.text}</p>
-      <p className="text-sm">
-        Registration ID <span className="font-mono font-semibold">{result.registrationId}</span>
+    <div className="aitbaar-reveal-up space-y-4 py-4 text-center">
+      <span className={`mx-auto grid size-14 place-items-center rounded-2xl border ${view.box}`} aria-hidden>
+        <Icon className="size-7" />
+      </span>
+      <div className="space-y-1.5">
+        <p className="text-xl font-bold tracking-tight text-ink">{view.title}</p>
+        <p className="mx-auto max-w-sm text-sm leading-6 text-muted">{view.text}</p>
+      </div>
+      <p className="text-sm text-muted">
+        Registration ID{" "}
+        <span className="rounded bg-surface px-1.5 py-0.5 font-mono font-semibold text-ink ring-1 ring-line">
+          {result.registrationId}
+        </span>
         {result.ticketName && <> · {result.ticketName}</>}
       </p>
-      <Link href="/certificates" className="inline-block text-sm font-medium text-brand underline">
+      <Link
+        href="/certificates"
+        className="inline-flex min-h-11 items-center justify-center rounded-lg border border-line bg-white px-5 text-sm font-semibold text-ink transition-colors hover:border-brand/40 hover:bg-surface"
+      >
         Go to My certificates
       </Link>
     </div>
@@ -246,10 +286,10 @@ export function RegisterDialog({ eventSlug, eventName, registration }: { eventSl
         ref={dialogRef}
         aria-labelledby={titleId}
         onClose={() => triggerRef.current?.focus()}
-        className="m-auto w-[min(36rem,94vw)] rounded-lg border border-line bg-white p-0 backdrop:bg-black/40"
+        className="aitbaar-card-shadow-lg aitbaar-reveal-up m-auto w-[min(36rem,94vw)] rounded-2xl border border-line bg-white p-0 backdrop:bg-slate-950/50 backdrop:backdrop-blur-[2px]"
       >
-        <div className="sticky top-0 flex items-center justify-between border-b border-line bg-white px-5 py-3">
-          <h2 id={titleId} className="font-semibold">{waitlist ? `Join the waitlist for ${eventName}` : `Register for ${eventName}`}</h2>
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-surface/80 px-5 py-3.5 backdrop-blur-xs">
+          <h2 id={titleId} className="font-bold text-ink">{waitlist ? `Join the waitlist for ${eventName}` : `Register for ${eventName}`}</h2>
           <Button type="button" variant="ghost" aria-label="Close" onClick={() => dialogRef.current?.close()}>
             <X className="size-4" aria-hidden />
           </Button>
@@ -272,7 +312,7 @@ export function RegisterDialog({ eventSlug, eventName, registration }: { eventSl
                     return (
                       <label
                         key={t.id}
-                        className={`flex items-start gap-3 rounded-md border border-line p-3 text-sm ${can ? "cursor-pointer has-[:checked]:border-brand has-[:checked]:bg-brand-soft" : "opacity-60"}`}
+                        className={`flex items-start gap-3 rounded-xl border border-line p-3.5 text-sm transition-colors ${can ? "cursor-pointer hover:border-brand/40 has-[:checked]:border-brand has-[:checked]:bg-brand-soft/60" : "opacity-60"}`}
                       >
                         <input type="radio" name="ticketTypeId" value={t.id} disabled={!can} required defaultChecked={selectable.length === 1 && can} className="mt-0.5 size-4 accent-brand" />
                         <span className="min-w-0">
