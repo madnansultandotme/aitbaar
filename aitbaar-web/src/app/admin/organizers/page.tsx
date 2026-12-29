@@ -13,7 +13,7 @@ export default async function OrganizersPage({ searchParams }: { searchParams: P
 
   return (
     <>
-      <PageHeader title="Organizers" description="Everyone who has signed up to run events on Aitbaar. Open an organizer to review their events or suspend their account." />
+      <PageHeader title="Organizers" description="Review organizer activity, suspend access, or schedule account deletion while preserving event and certificate records." />
       <form className="mb-4 flex max-w-md gap-2" role="search">
         <Input name="q" defaultValue={sp.q} placeholder="Search name, email or page address" aria-label="Search organizers" />
         <Button type="submit" variant="secondary">Search</Button>
@@ -49,7 +49,10 @@ export default async function OrganizersPage({ searchParams }: { searchParams: P
                 <td className={`${td} tabular-nums`}>{o.certificates}</td>
                 <td className={td}>
                   <div className="flex flex-wrap gap-1.5">
-                    <Badge tone={o.suspendedAt ? "bad" : "ok"}>{o.suspendedAt ? "Suspended" : "Active"}</Badge>
+                    <Badge tone={o.deletedAt ? "warn" : o.suspendedAt ? "bad" : "ok"}>
+                      {o.deletedAt ? "Deletion scheduled" : o.suspendedAt ? "Suspended" : "Active"}
+                    </Badge>
+                    {o.deletedAt && o.suspendedAt && <Badge tone="bad">Suspended</Badge>}
                     {!o.emailVerified && <Badge>Unverified</Badge>}
                   </div>
                 </td>

@@ -3,6 +3,7 @@ import { AppError } from "@/lib/errors";
 import { assertAdmin, type Actor } from "@/lib/auth/access";
 import { countPresentPeople, getEventStats, GOING_ONLY, withPresentCounts } from "@/server/repositories/event.repository";
 import { writeAudit } from "./audit.service";
+import { restoreDeadline } from "@/lib/auth/account-state";
 import type { EventStatus, Prisma } from "@/generated/prisma/client";
 
 // Everything in this file is for the platform admin only. Every function re-checks the role.
@@ -95,6 +96,7 @@ export async function listOrganizers(actor: Actor, opts: { q?: string; page?: nu
         emailVerified: true,
         createdAt: true,
         suspendedAt: true,
+        deletedAt: true,
         organizerProfile: { select: { slug: true } },
         _count: { select: { events: true, templates: true } },
       },
@@ -130,6 +132,7 @@ export async function getOrganizerDetail(actor: Actor, userId: string) {
       emailVerified: true,
       createdAt: true,
       suspendedAt: true,
+      deletedAt: true,
       organizerProfile: true,
       _count: { select: { templates: true } },
     },
@@ -144,7 +147,7 @@ export async function getOrganizerDetail(actor: Actor, userId: string) {
     }),
     db.certificate.count({ where: { event: { createdById: userId } } }),
     db.auditLog.findMany({
-      where: { entityId: userId, action: { in: ["ORGANIZER_SUSPENDED", "ORGANIZER_REACTIVATED"] } },
+      where: { entityId: userId, action: { in: ["ORGANIZER_SUSPENDED", "ORGANIZER_REACTIVATED", "ACCOUNT_DELETION_REQUESTED", "ACCOUNT_RESTORED"] } },
       orderBy: { createdAt: "desc" },
       take: 10,
       include: { user: { select: { name: true } } },
@@ -159,8 +162,9 @@ export async function getOrganizerDetail(actor: Actor, userId: string) {
  */
 export async function suspendOrganizer(actor: Actor, userId: string, reason?: string) {
   assertAdmin(actor);
-  const target = await db.user.findUnique({ where: { id: userId }, select: { id: true, role: true, suspendedAt: true } });
+  const target = await db.user.findUnique({ where: { id: userId }, select: { id: true, role: true, suspendedAt: true, deletedAt: true } });
   if (!target || target.role !== "HOST") throw new AppError("NOT_FOUND", "Organizer not found.");
+  if (target.deletedAt) throw new AppError("CONFLICT", "Deleted organizer accounts cannot be suspended. Restore the account first.");
   if (target.suspendedAt) return;
   await db.$transaction(async (tx) => {
     await tx.user.update({ where: { id: userId }, data: { suspendedAt: new Date() } });
@@ -180,12 +184,54 @@ export async function suspendOrganizer(actor: Actor, userId: string, reason?: st
 
 export async function reactivateOrganizer(actor: Actor, userId: string) {
   assertAdmin(actor);
-  const target = await db.user.findUnique({ where: { id: userId }, select: { id: true, role: true, suspendedAt: true } });
+  const target = await db.user.findUnique({ where: { id: userId }, select: { id: true, role: true, suspendedAt: true, deletedAt: true } });
   if (!target || target.role !== "HOST") throw new AppError("NOT_FOUND", "Organizer not found.");
+  if (target.deletedAt) throw new AppError("CONFLICT", "Deleted organizer accounts cannot be reactivated. Restore the account first.");
   if (!target.suspendedAt) return;
   await db.$transaction(async (tx) => {
     await tx.user.update({ where: { id: userId }, data: { suspendedAt: null } });
     await writeAudit({ userId: actor.id, action: "ORGANIZER_REACTIVATED", entityType: "User", entityId: userId }, tx);
+  });
+}
+
+/** Soft-delete an organizer using the platform's existing 90-day restore lifecycle. */
+export async function requestOrganizerAccountDeletion(
+  actor: Actor,
+  userId: string,
+  confirmationEmail: string,
+  reason?: string,
+) {
+  assertAdmin(actor);
+  const target = await db.user.findUnique({
+    where: { id: userId },
+    select: { id: true, role: true, email: true, deletedAt: true },
+  });
+  if (!target || target.role !== "HOST") throw new AppError("NOT_FOUND", "Organizer not found.");
+  if (target.deletedAt) throw new AppError("CONFLICT", "This organizer account is already scheduled for deletion.");
+  if (confirmationEmail.trim().toLowerCase() !== target.email.toLowerCase()) {
+    throw new AppError("INVALID_INPUT", "Enter the organizer’s email address exactly to confirm.");
+  }
+
+  const deletedAt = new Date();
+  const deadline = restoreDeadline(deletedAt);
+  await db.$transaction(async (tx) => {
+    const updated = await tx.user.updateMany({
+      where: { id: userId, role: "HOST", deletedAt: null },
+      data: { deletedAt },
+    });
+    if (updated.count !== 1) throw new AppError("CONFLICT", "This organizer account changed. Refresh and try again.");
+    await tx.session.deleteMany({ where: { userId } });
+    await writeAudit({
+      userId: actor.id,
+      action: "ACCOUNT_DELETION_REQUESTED",
+      entityType: "User",
+      entityId: userId,
+      metadata: {
+        initiatedBy: "ADMIN",
+        reason: reason?.trim().slice(0, 500) || null,
+        restoreDeadline: deadline.toISOString(),
+      },
+    }, tx);
   });
 }
 

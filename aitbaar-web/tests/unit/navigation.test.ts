@@ -41,15 +41,20 @@ describe("public header navigation", () => {
     expect(actions.some((a) => a.primary)).toBe(false);
   });
 
-  it("the landing page links to its sections; other pages link to the portal and verification", () => {
+  it("highlights event discovery and keeps core platform links available", () => {
     expect(getSiteNav({ ...base, landing: true }).links.map((l) => l.href)).toEqual([
+      "#upcoming-events",
       "#how-it-works",
-      "#features",
       "#verification",
       "/leaderboard",
       "/certificates",
     ]);
-    expect(getSiteNav(base).links.map((l) => l.href)).toEqual(["/leaderboard", "/certificates", "/verify"]);
+    expect(getSiteNav(base).links.map((l) => l.href)).toEqual([
+      "/events",
+      "/leaderboard",
+      "/certificates",
+      "/verify",
+    ]);
   });
 });
 

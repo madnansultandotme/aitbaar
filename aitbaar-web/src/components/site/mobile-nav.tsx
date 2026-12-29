@@ -28,7 +28,7 @@ export function MobileNav({ links, actions }: { links: NavLink[]; actions: NavAc
   }, [open]);
 
   return (
-    <div className="md:hidden">
+    <div className="xl:hidden">
       <button
         ref={triggerRef}
         type="button"
@@ -42,7 +42,7 @@ export function MobileNav({ links, actions }: { links: NavLink[]; actions: NavAc
       </button>
       {open && (
         <div id="mobile-nav-panel" className="absolute inset-x-0 top-full border-b border-line bg-white shadow-sm">
-          <nav aria-label="Mobile" className="mx-auto flex max-w-6xl flex-col px-4 py-3">
+          <nav aria-label="Mobile navigation" className="mx-auto flex max-w-7xl flex-col px-4 py-3 lg:px-8">
             {links.map((l) => (
               <Link
                 key={l.href}
