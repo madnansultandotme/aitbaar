@@ -65,20 +65,3 @@ export async function completeOnboarding(data: OnboardingData) {
     return { success: false, error: "Failed to save preferences" };
   }
 }
-
-export async function saveLocationPreferences(prefs: {
-  latitude: number;
-  longitude: number;
-  city?: string;
-  neighborhood?: string;
-  locationPrecision: "exact" | "approximate" | "manual";
-  radiusKm?: number;
-}) {
-  try {
-    await setLocationPrefsCookie(prefs);
-    revalidatePath("/");
-    return { success: true };
-  } catch (error) {
-    return { success: false, error: "Failed to save location" };
-  }
-}

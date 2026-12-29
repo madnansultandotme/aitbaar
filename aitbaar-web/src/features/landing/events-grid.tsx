@@ -1,135 +1,145 @@
 "use client";
 
 import Link from "next/link";
-import { MapPin, Calendar, Users, ChevronRight } from "lucide-react";
-import type { NearbyEvent } from "@/lib/events/nearby";
-import type { LocationPreferences } from "@/lib/geolocation";
+import { useRouter } from "next/navigation";
+import { AlertCircle, ArrowUpRight, CalendarDays, MapPin } from "lucide-react";
 
-interface Props {
-  events: NearbyEvent[];
-  location: LocationPreferences;
-  currentRadius: number;
-  currentSort: "nearest" | "soonest" | "best_match";
-  unavailable?: boolean;
+export interface LandingEvent {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  date: Date;
+  startTime: string | null;
+  location: string | null;
+  city: string | null;
+  neighborhood: string | null;
+  status: string;
+  heroImage: string | null;
 }
 
-export function EventsGrid({ events, location, currentRadius, unavailable = false }: Props) {
+interface Props {
+  events: LandingEvent[];
+  unavailable?: boolean;
+  isSignedIn: boolean;
+}
+
+function formatEventDate(date: Date) {
+  return new Intl.DateTimeFormat("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(date));
+}
+
+export function EventsGrid({ events, unavailable = false, isSignedIn }: Props) {
+  const router = useRouter();
+  const hostHref = isSignedIn ? "/organizer/events/new" : "/auth/register";
+
   if (unavailable) {
     return (
-      <div role="status" className="rounded-2xl border border-line bg-white p-8 text-center sm:p-12">
-        <MapPin aria-hidden="true" className="mx-auto size-12 text-muted" />
-        <h2 className="mt-4 text-xl font-bold text-ink">Events are temporarily unavailable</h2>
-        <p className="mx-auto mt-2 max-w-lg text-muted">
-          We couldn’t load nearby events right now. Please try again, or browse all events instead.
+      <div role="status" className="rounded-xl border border-line bg-surface px-6 py-10 text-center sm:px-10">
+        <AlertCircle aria-hidden="true" className="mx-auto size-8 text-muted" />
+        <h3 className="mt-4 text-lg font-semibold text-ink">Events couldn’t load</h3>
+        <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted">
+          There was a problem loading the public event list. Please try again in a moment.
         </p>
-        <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <Link href="/" className="inline-flex min-h-11 items-center justify-center rounded-lg bg-brand px-5 font-medium text-white hover:bg-brand/90">
-            Try again
-          </Link>
-          <Link href="/events" className="inline-flex min-h-11 items-center justify-center rounded-lg border border-line px-5 font-medium text-ink hover:bg-surface">
-            Browse all events
-          </Link>
-        </div>
+        <button
+          type="button"
+          onClick={() => router.refresh()}
+          className="mt-5 inline-flex min-h-11 items-center justify-center rounded-lg border border-line bg-white px-5 text-sm font-semibold text-ink transition-colors hover:bg-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+        >
+          Try again
+        </button>
       </div>
     );
   }
 
   if (events.length === 0) {
     return (
-      <div className="rounded-2xl border border-line bg-white p-12 text-center">
-        <MapPin className="mx-auto size-16 text-muted" />
-        <h3 className="mt-4 text-xl font-bold text-ink">No events found nearby</h3>
-        <p className="mt-2 text-muted">
-          We couldn&apos;t find any upcoming events within {currentRadius} km of{" "}
-          {location.city || location.neighborhood || "your location"}.
+      <div className="rounded-xl border border-line bg-surface px-6 py-10 text-center sm:px-10">
+        <CalendarDays aria-hidden="true" className="mx-auto size-8 text-muted" />
+        <h3 className="mt-4 text-lg font-semibold text-ink">No upcoming public events yet</h3>
+        <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted">
+          There aren’t any published events to show right now. Check back soon, or create an event for your community.
         </p>
-        <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <Link
-            href={`/?radius=50&lat=${location.latitude}&lng=${location.longitude}`}
-            className="inline-flex items-center gap-2 rounded-lg border border-brand bg-brand/5 px-5 py-2.5 font-medium text-brand transition-colors hover:bg-brand/10"
-          >
-            Expand to 50 km
-          </Link>
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2 rounded-lg border border-line bg-white px-5 py-2.5 font-medium text-ink transition-colors hover:bg-surface"
-          >
-            Browse all events
-          </Link>
-        </div>
+        <Link
+          href={hostHref}
+          className="mt-5 inline-flex min-h-11 items-center justify-center rounded-lg bg-brand px-5 text-sm font-semibold text-white transition-colors hover:bg-brand/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+        >
+          Host an event
+        </Link>
       </div>
     );
   }
 
   return (
-    <div>
-      <div className="mb-6 flex items-center justify-between">
-        <h2 className="text-2xl font-bold text-ink">
-          {events.length} event{events.length !== 1 ? "s" : ""} near you
-        </h2>
-      </div>
+    <div className="grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+      {events.map((event) => {
+        const eventLocation = event.location || event.neighborhood || event.city;
+        const isHappening = event.status === "ONGOING" || event.status === "ATTENDANCE_OPEN";
 
-      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        {events.map((event) => (
+        return (
           <Link
             key={event.id}
             href={`/e/${event.slug}`}
-            className="group rounded-xl border border-line bg-white p-5 shadow-sm transition-all hover:-translate-y-1 hover:border-brand/30 hover:shadow-md"
+            aria-label={`View ${event.name}`}
+            className="group flex min-w-0 flex-col rounded-xl border border-line bg-white transition-colors hover:border-brand/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
           >
-            {/* Event image placeholder or hero */}
-            {event.heroImage ? (
-              <div className="mb-4 aspect-video overflow-hidden rounded-lg bg-surface">
-                <img src={event.heroImage} alt={event.name} className="h-full w-full object-cover" />
-              </div>
-            ) : (
-              <div className="mb-4 flex aspect-video items-center justify-center rounded-lg bg-brand/5">
-                <Calendar className="size-12 text-brand" />
-              </div>
-            )}
-
-            {/* Event details */}
-            <div>
-              <h3 className="mb-2 font-bold text-ink group-hover:text-brand">{event.name}</h3>
-
-              <div className="space-y-1.5 text-sm text-muted">
-                <div className="flex items-center gap-1.5">
-                  <MapPin className="size-4 shrink-0" />
-                  <span className="truncate">
-                    {event.distanceKm.toFixed(1)} km away
-                    {event.neighborhood && ` • ${event.neighborhood}`}
-                  </span>
+            <div className="relative aspect-[16/10] overflow-hidden rounded-t-xl bg-surface">
+              {event.heroImage ? (
+                <img
+                  src={event.heroImage}
+                  alt=""
+                  loading="lazy"
+                  className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                />
+              ) : (
+                <div className="flex h-full items-end bg-brand/5 p-5">
+                  <span className="text-sm font-semibold tracking-wide text-brand">AITBAAR EVENT</span>
                 </div>
+              )}
+              {isHappening && (
+                <span className="absolute left-3 top-3 rounded-full bg-white px-3 py-1 text-xs font-semibold text-brand shadow-sm">
+                  Happening now
+                </span>
+              )}
+            </div>
 
-                <div className="flex items-center gap-1.5">
-                  <Calendar className="size-4 shrink-0" />
+            <div className="flex flex-1 flex-col p-5">
+              <h3 className="line-clamp-2 text-lg font-semibold leading-snug text-ink transition-colors group-hover:text-brand">
+                {event.name}
+              </h3>
+              {event.description && (
+                <p className="mt-2 line-clamp-2 text-sm leading-6 text-muted">{event.description}</p>
+              )}
+
+              <div className="mt-5 space-y-2 text-sm text-muted">
+                <div className="flex items-center gap-2">
+                  <CalendarDays aria-hidden="true" className="size-4 shrink-0" />
                   <span>
-                    {new Date(event.date).toLocaleDateString("en-US", {
-                      weekday: "short",
-                      month: "short",
-                      day: "numeric",
-                    })}
-                    {event.startTime && ` at ${event.startTime}`}
+                    {formatEventDate(event.date)}
+                    {event.startTime && ` · ${event.startTime}`}
                   </span>
                 </div>
-
-                {event.registrationCount !== undefined && event.registrationCount > 0 && (
-                  <div className="flex items-center gap-1.5">
-                    <Users className="size-4 shrink-0" />
-                    <span>
-                      {event.registrationCount} {event.registrationCount === 1 ? "person" : "people"} going
-                    </span>
+                {eventLocation && (
+                  <div className="flex items-center gap-2">
+                    <MapPin aria-hidden="true" className="size-4 shrink-0" />
+                    <span className="truncate">{eventLocation}</span>
                   </div>
                 )}
               </div>
 
-              <div className="mt-4 flex items-center gap-1 text-sm font-medium text-brand group-hover:underline">
-                View details
-                <ChevronRight className="size-4" />
-              </div>
+              <span className="mt-5 inline-flex items-center gap-1 text-sm font-semibold text-brand">
+                Event details
+                <ArrowUpRight aria-hidden="true" className="size-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+              </span>
             </div>
           </Link>
-        ))}
-      </div>
+        );
+      })}
     </div>
   );
 }

@@ -1,184 +1,117 @@
 import Link from "next/link";
-import { headers } from "next/headers";
 import { Suspense } from "react";
 import { getCurrentUser } from "@/lib/auth/authorization";
-import { resolveLocationPreferences } from "@/lib/geolocation";
-import { findNearbyEvents, type NearbyEvent } from "@/lib/events/nearby";
+import { db } from "@/lib/db/client";
 import { SiteHeader } from "@/components/site/site-header";
 import { SiteFooter } from "@/components/site/site-footer";
-import { LocationHero } from "@/features/landing/location-hero";
-import { EventsGrid } from "@/features/landing/events-grid";
+import { EventsGrid, type LandingEvent } from "@/features/landing/events-grid";
 import { EventsGridSkeleton } from "@/features/landing/events-grid-skeleton";
 
-function LocationHeroSkeleton() {
-  return (
-    <section className="border-b border-line bg-gradient-to-b from-brand/5 to-white">
-      <div className="mx-auto max-w-7xl px-4 py-12">
-        <div className="mb-8 text-center">
-          <div className="mx-auto h-12 w-96 animate-pulse rounded bg-line" />
-          <div className="mx-auto mt-3 h-6 w-[500px] animate-pulse rounded bg-line" />
-        </div>
-        <div className="flex flex-wrap items-center justify-center gap-3">
-          <div className="h-10 w-48 animate-pulse rounded-lg bg-line" />
-          <div className="h-10 w-32 animate-pulse rounded-lg bg-line" />
-          <div className="h-10 w-32 animate-pulse rounded-lg bg-line" />
-        </div>
-      </div>
-    </section>
-  );
-}
-
 export const metadata = {
-  title: "Discover Events Near You | Aitbaar",
+  title: "Discover Events | Aitbaar",
   description:
-    "Find meetups, workshops, and activities happening near you. Join events, track attendance, and earn verifiable certificates.",
+    "Discover meetups, workshops, and experiences. Find your community, attend events, and earn verifiable certificates.",
 };
 
-type SearchParams = Record<string, string | string[] | undefined>;
+async function EventsFeed({ isSignedIn }: { isSignedIn: boolean }) {
+  let events: LandingEvent[] = [];
+  let unavailable = false;
 
-interface PageProps {
-  searchParams: Promise<SearchParams>;
-}
-
-function firstParam(value: string | string[] | undefined): string | undefined {
-  return Array.isArray(value) ? value[0] : value;
-}
-
-function parseRadius(value: string | undefined): number {
-  const radius = Number(value);
-  return [5, 15, 30, 50].includes(radius) ? radius : 15;
-}
-
-function parseSort(value: string | undefined): "nearest" | "soonest" | "best_match" {
-  return value === "soonest" || value === "best_match" ? value : "nearest";
-}
-
-async function EventsFeed({
-  searchParams,
-  user,
-}: {
-  searchParams: SearchParams;
-  user: Awaited<ReturnType<typeof getCurrentUser>>;
-}) {
-  const headersList = await headers();
-
-  // Resolve location from URL params, user prefs, cookie, or IP geo
-  const normalizedSearchParams = Object.fromEntries(
-    Object.entries(searchParams).map(([key, value]) => [key, firstParam(value)])
-  );
-  const locationPrefs = await resolveLocationPreferences(
-    {
-      ...normalizedSearchParams,
-      radius: String(parseRadius(firstParam(searchParams.radius))),
-      sort: parseSort(firstParam(searchParams.sort)),
-    },
-    user
-      ? {
-          latitude: user.latitude ?? undefined,
-          longitude: user.longitude ?? undefined,
-          city: user.city ?? undefined,
-          neighborhood: user.neighborhood ?? undefined,
-          locationPrecision:
-            user.locationPrecision === "exact" || user.locationPrecision === "manual"
-              ? user.locationPrecision
-              : "approximate",
-          radiusKm: user.radiusKm,
-          interests: user.interests,
-          preferredDays: user.preferredDays,
-        }
-      : null,
-    headersList
-  );
-
-  let events: NearbyEvent[] = [];
-  let eventsUnavailable = false;
-  if (
-    Number.isFinite(locationPrefs.latitude) &&
-    Number.isFinite(locationPrefs.longitude) &&
-    locationPrefs.latitude !== undefined &&
-    locationPrefs.longitude !== undefined
-  ) {
-    try {
-      events = await findNearbyEvents({
-        latitude: locationPrefs.latitude,
-        longitude: locationPrefs.longitude,
-        radiusKm: parseRadius(String(locationPrefs.radiusKm ?? 15)),
-        sort: parseSort(firstParam(searchParams.sort)),
-        interests: locationPrefs.interests,
-        limit: 24,
-        includeRegistrationCount: true,
-      });
-    } catch (error) {
-      console.error("Homepage nearby-event lookup failed", error);
-      eventsUnavailable = true;
-    }
+  try {
+    events = await db.event.findMany({
+      where: {
+        visibility: "public",
+        status: { in: ["PUBLISHED", "ATTENDANCE_OPEN", "ONGOING"] },
+        OR: [
+          { date: { gte: new Date() } },
+          { status: { in: ["ATTENDANCE_OPEN", "ONGOING"] } },
+        ],
+      },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        description: true,
+        date: true,
+        startTime: true,
+        location: true,
+        city: true,
+        neighborhood: true,
+        status: true,
+        heroImage: true,
+      },
+      orderBy: [{ date: "asc" }, { createdAt: "desc" }],
+      take: 24,
+    });
+  } catch (error) {
+    console.error("Homepage public-event lookup failed", error);
+    unavailable = true;
   }
 
-  return (
-    <EventsGrid
-      events={events}
-      location={locationPrefs}
-      currentRadius={parseRadius(String(locationPrefs.radiusKm ?? 15))}
-      currentSort={parseSort(firstParam(searchParams.sort))}
-      unavailable={eventsUnavailable}
-    />
-  );
+  return <EventsGrid events={events} unavailable={unavailable} isSignedIn={isSignedIn} />;
 }
 
-export default async function LandingPage({ searchParams }: PageProps) {
-  const [user, resolvedSearchParams] = await Promise.all([getCurrentUser(), searchParams]);
+export default async function LandingPage() {
+  const user = await getCurrentUser();
 
   return (
     <div className="flex min-h-screen flex-col bg-white">
       <SiteHeader landing />
 
       <main id="main-content" className="flex-1">
-        {/* Location-aware hero */}
-        <Suspense fallback={<LocationHeroSkeleton />}>
-          <LocationHero user={user} />
-        </Suspense>
+        <section className="border-b border-line bg-surface">
+          <div className="mx-auto grid max-w-7xl gap-10 px-4 py-16 sm:py-20 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-end lg:gap-16 lg:px-8 lg:py-24">
+            <div className="max-w-3xl">
+              <p className="text-sm font-semibold uppercase tracking-[0.16em] text-brand">
+                Aitbaar events
+              </p>
+              <h1 className="mt-4 text-4xl font-bold leading-tight tracking-tight text-ink sm:text-5xl lg:text-6xl">
+                Find your people. Make it an experience.
+              </h1>
+              <p className="mt-5 max-w-2xl text-lg leading-8 text-muted">
+                Discover upcoming meetups, workshops, and gatherings from communities that bring people together.
+              </p>
+              <div className="mt-8 flex flex-wrap gap-3">
+                <Link
+                  href="#upcoming-events"
+                  className="inline-flex min-h-12 items-center justify-center rounded-lg bg-brand px-6 font-semibold text-white transition-colors hover:bg-brand/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                >
+                  Explore events
+                </Link>
+                <Link
+                  href={user ? "/organizer/events/new" : "/auth/register"}
+                  className="inline-flex min-h-12 items-center justify-center rounded-lg border border-line bg-white px-6 font-semibold text-ink transition-colors hover:bg-white/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                >
+                  Host an event
+                </Link>
+              </div>
+            </div>
 
-        {/* Events feed with SSR, suspense for streaming */}
-        <section className="border-t border-line bg-surface py-12">
-          <div className="mx-auto max-w-7xl px-4">
-            <Suspense fallback={<EventsGridSkeleton />}>
-              <EventsFeed searchParams={resolvedSearchParams} user={user} />
-            </Suspense>
+            <div className="border-l-2 border-brand/30 pl-5 lg:mb-2">
+              <p className="text-sm font-semibold text-ink">More than a listing</p>
+              <p className="mt-2 text-sm leading-6 text-muted">
+                Join in, keep track of your attendance, and earn verifiable certificates for the events you attend.
+              </p>
+            </div>
           </div>
         </section>
 
-        {/* CTA section */}
-        <section className="border-t border-line bg-white py-16">
-          <div className="mx-auto max-w-4xl px-4 text-center">
-            <h2 className="text-3xl font-bold text-ink">Ready to discover your next event?</h2>
-            <p className="mt-3 text-lg text-muted">
-              Join our community and never miss out on what&apos;s happening near you.
-            </p>
-            <div className="mt-8 flex flex-wrap justify-center gap-3">
-              {user ? (
-                <Link
-                  href="/events"
-                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-brand px-6 text-base font-semibold text-white shadow-sm transition-colors hover:bg-brand/90"
-                >
-                  Browse all events
-                </Link>
-              ) : (
-                <>
-                  <a
-                    href="/auth/register"
-                    className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-brand px-6 text-base font-semibold text-white shadow-sm transition-colors hover:bg-brand/90"
-                  >
-                    Sign up free
-                  </a>
-                  <a
-                    href="/auth/login"
-                    className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-line bg-white px-6 text-base font-semibold text-ink transition-colors hover:bg-surface"
-                  >
-                    Sign in
-                  </a>
-                </>
-              )}
+        <section id="upcoming-events" className="scroll-mt-24 py-14 sm:py-16">
+          <div className="mx-auto max-w-7xl px-4 lg:px-8">
+            <div className="mb-8 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <p className="text-sm font-semibold uppercase tracking-[0.14em] text-brand">Make a plan</p>
+                <h2 className="mt-2 text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+                  Upcoming events
+                </h2>
+              </div>
+              <p className="max-w-xl text-sm leading-6 text-muted">
+                Explore public events wherever they’re happening. Event listings don’t require location coordinates.
+              </p>
             </div>
+            <Suspense fallback={<EventsGridSkeleton />}>
+              <EventsFeed isSignedIn={Boolean(user)} />
+            </Suspense>
           </div>
         </section>
       </main>

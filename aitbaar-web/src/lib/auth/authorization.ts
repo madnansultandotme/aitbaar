@@ -17,14 +17,6 @@ export interface AuthUser extends Actor {
   /** Set while a deleted account is inside its 90-day restore window. Such a user can only restore or sign out. */
   deletedAt: Date | null;
   onboardingIntent: OnboardingIntent | null;
-  latitude: number | null;
-  longitude: number | null;
-  city: string | null;
-  neighborhood: string | null;
-  locationPrecision: string;
-  radiusKm: number;
-  interests: string[];
-  preferredDays: string[];
 }
 
 /**
@@ -48,14 +40,6 @@ export const getCurrentUser = cache(async (): Promise<AuthUser | null> => {
       suspendedAt: true,
       deletedAt: true,
       onboardingIntent: true,
-      latitude: true,
-      longitude: true,
-      city: true,
-      neighborhood: true,
-      locationPrecision: true,
-      radiusKm: true,
-      interests: true,
-      preferredDays: true,
       anonymizedAt: true,
       twoFactorEnabled: true,
     },
@@ -72,14 +56,6 @@ export const getCurrentUser = cache(async (): Promise<AuthUser | null> => {
     twoFactorEnabled: Boolean(user.twoFactorEnabled),
     deletedAt: user.deletedAt,
     onboardingIntent: user.onboardingIntent,
-    latitude: user.latitude,
-    longitude: user.longitude,
-    city: user.city,
-    neighborhood: user.neighborhood,
-    locationPrecision: user.locationPrecision,
-    radiusKm: user.radiusKm,
-    interests: user.interests,
-    preferredDays: user.preferredDays,
   };
 });
 
