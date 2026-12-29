@@ -262,7 +262,7 @@ export async function markAttendance(token: string, emailInput: string, ctx: { i
       const eligible = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
         SELECT r."id" FROM "Registration" r
         WHERE r."eventId" = ${event.id} AND r."participantId" = ${registration.participantId} AND r."status" = 'GOING'
-          AND EXISTS (SELECT 1 FROM "RegistrationDay" rd WHERE rd."registrationId" = r."id" AND rd."dayId" = ${day.id})
+          AND EXISTS (SELECT 1 FROM "registration_day" rd WHERE rd."registrationId" = r."id" AND rd."dayId" = ${day.id})
         FOR UPDATE OF r
       `);
       if (!eligible.length) throw new AppError("NOT_REGISTERED", "This email is not registered for this event.");
@@ -481,7 +481,7 @@ export async function setAttendanceManually(
     const eligible = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
       SELECT r."id" FROM "Registration" r
       WHERE r."eventId" = ${eventId} AND r."participantId" = ${participantId} AND r."status" = 'GOING'
-        AND EXISTS (SELECT 1 FROM "RegistrationDay" rd WHERE rd."registrationId" = r."id" AND rd."dayId" = ${day.id})
+        AND EXISTS (SELECT 1 FROM "registration_day" rd WHERE rd."registrationId" = r."id" AND rd."dayId" = ${day.id})
       FOR UPDATE OF r
     `);
     if (!eligible.length) throw new AppError("NOT_REGISTERED", "Only guests who are Going can be marked present.");
@@ -541,7 +541,7 @@ export async function setBulkAttendance(
     }
     await tx.$queryRaw(Prisma.sql`
       SELECT r."id" FROM "Registration" r
-      JOIN "RegistrationDay" rd ON rd."registrationId" = r."id" AND rd."dayId" = ${day.id}
+      JOIN "registration_day" rd ON rd."registrationId" = r."id" AND rd."dayId" = ${day.id}
       WHERE r."eventId" = ${eventId} AND r."participantId" IN (${Prisma.join(participantIds)}) AND r."status" = 'GOING'
       FOR UPDATE OF r
     `);
@@ -851,7 +851,7 @@ export async function batchOfflineAttendance(
       }
       const eligible = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
         SELECT r."id" FROM "Registration" r
-        JOIN "RegistrationDay" rd ON rd."registrationId" = r."id" AND rd."dayId" = ${dayId}
+        JOIN "registration_day" rd ON rd."registrationId" = r."id" AND rd."dayId" = ${dayId}
         WHERE r."eventId" = ${eventId} AND r."participantId" = ${participantId} AND r."status" = 'GOING'
         FOR UPDATE OF r
       `);

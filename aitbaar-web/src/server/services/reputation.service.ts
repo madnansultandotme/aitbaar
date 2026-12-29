@@ -52,7 +52,7 @@ function participantActivity(boundsValue: ReturnType<typeof bounds>) {
       JOIN "user" u ON u."id" = e."createdById" AND u."role" = 'HOST'
         AND u."suspendedAt" IS NULL AND u."deletedAt" IS NULL AND u."anonymizedAt" IS NULL
       JOIN "Registration" r ON r."eventId" = a."eventId" AND r."participantId" = a."participantId" AND r."status" = 'GOING'
-      JOIN "RegistrationDay" rd ON rd."registrationId" = r."id" AND rd."dayId" = a."dayId"
+      JOIN "registration_day" rd ON rd."registrationId" = r."id" AND rd."dayId" = a."dayId"
       WHERE a."status" = 'PRESENT' ${dateFilter}
     ), participant_totals AS (
       SELECT "participantId", COUNT(DISTINCT "eventId")::int AS "eventsAttended",
@@ -81,7 +81,7 @@ async function participantMetricsForIds(participantIds: string[], client: DbClie
         EXISTS (
           SELECT 1 FROM "Attendance" a
           JOIN "EventDay" d ON d."id" = a."dayId" AND d."eventId" = a."eventId"
-          JOIN "RegistrationDay" rd ON rd."registrationId" = r."id" AND rd."dayId" = a."dayId"
+          JOIN "registration_day" rd ON rd."registrationId" = r."id" AND rd."dayId" = a."dayId"
           WHERE a."eventId" = r."eventId" AND a."participantId" = r."participantId" AND a."status" = 'PRESENT'
         ) AS "attended"
       FROM "Registration" r
@@ -169,7 +169,7 @@ async function organizerMetricsForUsers(userIds: string[], range: ReturnType<typ
       JOIN "Attendance" a ON a."eventId" = e."id" AND a."status" = 'PRESENT'
       JOIN "EventDay" d ON d."id" = a."dayId" AND d."eventId" = e."id"
       JOIN "Registration" r ON r."eventId" = e."id" AND r."participantId" = a."participantId" AND r."status" = 'GOING'
-      JOIN "RegistrationDay" rd ON rd."registrationId" = r."id" AND rd."dayId" = a."dayId"
+      JOIN "registration_day" rd ON rd."registrationId" = r."id" AND rd."dayId" = a."dayId"
       WHERE e."status" = 'COMPLETED' AND e."visibility" = 'public' AND e."publicPageEnabled" = true
         AND e."createdById" IN (${Prisma.join(userIds)}) ${dateFilter}
     ), attendee_counts AS (
@@ -187,7 +187,7 @@ async function organizerMetricsForUsers(userIds: string[], range: ReturnType<typ
         EXISTS (
           SELECT 1 FROM "Attendance" a
           JOIN "EventDay" d ON d."id" = a."dayId" AND d."eventId" = a."eventId"
-          JOIN "RegistrationDay" rd ON rd."registrationId" = r."id" AND rd."dayId" = a."dayId"
+          JOIN "registration_day" rd ON rd."registrationId" = r."id" AND rd."dayId" = a."dayId"
           WHERE a."eventId" = r."eventId" AND a."participantId" = r."participantId" AND a."status" = 'PRESENT'
         ) AS "attended"
       FROM "Registration" r
@@ -472,7 +472,7 @@ export async function getOrganizerLeaderboard(input: { period: LeaderboardPeriod
         JOIN "Attendance" a ON a."eventId" = e."id" AND a."status" = 'PRESENT'
         JOIN "EventDay" d ON d."id" = a."dayId" AND d."eventId" = e."id"
         JOIN "Registration" r ON r."eventId" = e."id" AND r."participantId" = a."participantId" AND r."status" = 'GOING'
-        JOIN "RegistrationDay" rd ON rd."registrationId" = r."id" AND rd."dayId" = a."dayId"
+        JOIN "registration_day" rd ON rd."registrationId" = r."id" AND rd."dayId" = a."dayId"
         WHERE e."status" = 'COMPLETED' AND e."visibility" = 'public' AND e."publicPageEnabled" = true ${dateFilter}
       ), attendee_counts AS (
         SELECT "createdById", "participantId", COUNT(DISTINCT "eventId")::int AS "eventCount"
@@ -488,7 +488,7 @@ export async function getOrganizerLeaderboard(input: { period: LeaderboardPeriod
           EXISTS (
             SELECT 1 FROM "Attendance" a
             JOIN "EventDay" d ON d."id" = a."dayId" AND d."eventId" = a."eventId"
-            JOIN "RegistrationDay" rd ON rd."registrationId" = r."id" AND rd."dayId" = a."dayId"
+            JOIN "registration_day" rd ON rd."registrationId" = r."id" AND rd."dayId" = a."dayId"
             WHERE a."eventId" = r."eventId" AND a."participantId" = r."participantId" AND a."status" = 'PRESENT'
           ) AS "attended"
         FROM "Registration" r
@@ -533,7 +533,7 @@ export async function getOrganizerLeaderboard(input: { period: LeaderboardPeriod
         JOIN "Attendance" a ON a."eventId" = e."id" AND a."status" = 'PRESENT'
         JOIN "EventDay" d ON d."id" = a."dayId" AND d."eventId" = e."id"
         JOIN "Registration" r ON r."eventId" = e."id" AND r."participantId" = a."participantId" AND r."status" = 'GOING'
-        JOIN "RegistrationDay" rd ON rd."registrationId" = r."id" AND rd."dayId" = a."dayId"
+        JOIN "registration_day" rd ON rd."registrationId" = r."id" AND rd."dayId" = a."dayId"
         WHERE e."status" = 'COMPLETED' AND e."visibility" = 'public' AND e."publicPageEnabled" = true ${dateFilter}
       )
       SELECT COUNT(DISTINCT ep."createdById")::int AS total
@@ -609,14 +609,14 @@ export async function getEventLeaderboard(input: { period: LeaderboardPeriod; pa
         JOIN "Attendance" a ON a."eventId" = e."id" AND a."status" = 'PRESENT'
         JOIN "EventDay" d ON d."id" = a."dayId" AND d."eventId" = e."id"
         JOIN "Registration" r ON r."eventId" = e."id" AND r."participantId" = a."participantId" AND r."status" = 'GOING'
-        JOIN "RegistrationDay" rd ON rd."registrationId" = r."id" AND rd."dayId" = a."dayId"
+        JOIN "registration_day" rd ON rd."registrationId" = r."id" AND rd."dayId" = a."dayId"
         WHERE e."status" = 'COMPLETED' AND e."visibility" = 'public' AND e."publicPageEnabled" = true ${dateFilter} ${searchFilter}
       ), eligible_registrations AS (
         SELECT r."eventId", r."participantId",
           EXISTS (
             SELECT 1 FROM "Attendance" a
             JOIN "EventDay" d ON d."id" = a."dayId" AND d."eventId" = a."eventId"
-            JOIN "RegistrationDay" rd ON rd."registrationId" = r."id" AND rd."dayId" = a."dayId"
+            JOIN "registration_day" rd ON rd."registrationId" = r."id" AND rd."dayId" = a."dayId"
             WHERE a."eventId" = r."eventId" AND a."participantId" = r."participantId" AND a."status" = 'PRESENT'
           ) AS "attended"
         FROM "Registration" r
@@ -652,7 +652,7 @@ export async function getEventLeaderboard(input: { period: LeaderboardPeriod; pa
         JOIN "Attendance" a ON a."eventId" = e."id" AND a."status" = 'PRESENT'
         JOIN "EventDay" d ON d."id" = a."dayId" AND d."eventId" = e."id"
         JOIN "Registration" r ON r."eventId" = e."id" AND r."participantId" = a."participantId" AND r."status" = 'GOING'
-        JOIN "RegistrationDay" rd ON rd."registrationId" = r."id" AND rd."dayId" = a."dayId"
+        JOIN "registration_day" rd ON rd."registrationId" = r."id" AND rd."dayId" = a."dayId"
         WHERE e."status" = 'COMPLETED' AND e."visibility" = 'public' AND e."publicPageEnabled" = true ${dateFilter} ${searchFilter}
         GROUP BY e."id"
       ) events
