@@ -184,6 +184,11 @@ export const ACHIEVEMENTS: AchievementDefinition[] = [
     qualifies: (m) => "highAttendanceEvents" in m && m.highAttendanceEvents >= 3,
   },
   {
+    key: "PEOPLES_CHOICE", name: "People's Choice", description: "Build sustained participation across at least 5 qualifying events, reaching 100 distinct attendees and bringing at least 25 people back.",
+    scope: "ORGANIZER", tier: "DISTINCTION", icon: "users-round", order: 68,
+    qualifies: (m) => "repeatParticipants" in m && m.qualifyingEvents >= 5 && m.uniqueParticipants >= 100 && m.repeatParticipants >= 25,
+  },
+  {
     key: "THE_CATALYST", name: "The Catalyst", description: "Bring at least 25 people back to more than one qualifying event.",
     scope: "ORGANIZER", tier: "DISTINCTION", icon: "repeat", order: 70,
     qualifies: (m) => "repeatParticipants" in m && m.repeatParticipants >= 25 && m.qualifyingEvents >= 3,

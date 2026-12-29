@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { getCurrentUser } from "@/lib/auth/authorization";
 import { db } from "@/lib/db/client";
+import { activeOwnerWhere } from "@/lib/auth/account-state";
 import { SiteHeader } from "@/components/site/site-header";
 import { SiteFooter } from "@/components/site/site-footer";
 import { EventsGrid, type LandingEvent } from "@/features/landing/events-grid";
@@ -24,6 +25,7 @@ async function EventsFeed({ isSignedIn, category }: { isSignedIn: boolean; categ
     events = await db.event.findMany({
       where: {
         visibility: "public",
+        createdBy: { is: { ...activeOwnerWhere, role: "HOST" } },
         status: { in: ["PUBLISHED", "ATTENDANCE_OPEN", "ONGOING"] },
         ...(category ? { category } : {}),
         OR: [

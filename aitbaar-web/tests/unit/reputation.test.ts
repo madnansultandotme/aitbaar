@@ -81,6 +81,19 @@ describe("organizer impact", () => {
     const keys = evaluateAchievements("ORGANIZER", trusted).map(({ key }) => key);
     expect(keys).toContain("TRUSTED_HOST");
     expect(keys).toContain("FULL_HOUSE");
+    expect(keys).not.toContain("PEOPLES_CHOICE");
+
+    const popular = organizerMetrics({
+      qualifyingEvents: 5, uniqueParticipants: 100, attendeeVisits: 150,
+      repeatParticipants: 25, activeMonths: 5,
+    });
+    expect(evaluateAchievements("ORGANIZER", popular).map(({ key }) => key)).toContain("PEOPLES_CHOICE");
+
+    const insufficientRepeatParticipation = organizerMetrics({
+      qualifyingEvents: 5, uniqueParticipants: 100, attendeeVisits: 100,
+      repeatParticipants: 24, activeMonths: 5,
+    });
+    expect(evaluateAchievements("ORGANIZER", insufficientRepeatParticipation).map(({ key }) => key)).not.toContain("PEOPLES_CHOICE");
 
     const untracked = organizerMetrics({
       qualifyingEvents: 3, uniqueParticipants: 30, attendeeVisits: 45,

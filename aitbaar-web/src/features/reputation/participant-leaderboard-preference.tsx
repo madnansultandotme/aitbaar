@@ -36,7 +36,7 @@ export function ParticipantLeaderboardPreference({
         />
         <span>
           <span className="block font-medium">Show me on the public participant leaderboard</span>
-          <span className="mt-0.5 block text-muted">Your display name, attended-event count, reputation score, and earned badges become public. Your email and attendance details stay private.</span>
+          <span className="mt-0.5 block text-muted">If enabled, your display name, period-ranked score and event count, community and category counts, lifetime attendance reliability (when available), earned badges and their dates appear publicly. Your email, internal identity, and event-by-event attendance remain private.</span>
         </span>
       </label>
       <Field

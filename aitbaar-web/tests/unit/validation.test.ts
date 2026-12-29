@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isValidEmail, normalizeEmail } from "@/lib/validation/email";
-import { validateParticipantCSV } from "@/lib/validation/csv";
+import { validateParticipantCSV, validateParticipantCSVWithMapping } from "@/lib/validation/csv";
 import { deriveCertificateCode, slugify } from "@/lib/validation/event";
 
 describe("email normalization", () => {
@@ -57,6 +57,28 @@ describe("participant CSV validation", () => {
 
   it("rejects malformed CSV", () => {
     expect(validateParticipantCSV('name,email\n"Ali,a@x.com\n', DEFAULT_DAYS).fatalError).toMatch(/malformed/i);
+  });
+
+  it("strictly validates selected event days and deduplicates valid day numbers", () => {
+    const valid = validateParticipantCSV('name,email,days\nAli,a@x.com,"2,1,2"\n', 3);
+    expect(valid.rows[0].data?.dayNumbers).toEqual([1, 2]);
+
+    for (const days of [",", "1,,2", "1x", "1.5", "0", "4"]) {
+      const result = validateParticipantCSV(`name,email,days\nAli,a@x.com,"${days}"\n`, 3);
+      expect(result.rows[0].status, `days=${days}`).toBe("invalid");
+    }
+  });
+
+  it("applies the same strict day validation to custom CSV column mappings", () => {
+    const mapping = { name: "Full name", email: "Email address", days: "Selected days" };
+    const invalid = validateParticipantCSVWithMapping(
+      'Full name,Email address,Selected days\nAli,a@x.com,1x\n', mapping, 3,
+    );
+    expect(invalid.rows[0].status).toBe("invalid");
+    const valid = validateParticipantCSVWithMapping(
+      'Full name,Email address,Selected days\nAli,a@x.com,"3,1"\n', mapping, 3,
+    );
+    expect(valid.rows[0].data?.dayNumbers).toEqual([1, 3]);
   });
 });
 

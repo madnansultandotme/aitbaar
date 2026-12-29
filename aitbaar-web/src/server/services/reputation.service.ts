@@ -143,12 +143,12 @@ async function persistParticipantAchievements(participantIds: string[]) {
   });
 }
 
-async function organizerMetricsForUsers(userIds: string[], range: ReturnType<typeof bounds> = null) {
+async function organizerMetricsForUsers(userIds: string[], range: ReturnType<typeof bounds> = null, client: DbClient = db) {
   if (!userIds.length) return [] as Array<{ profileId: string; userId: string; metrics: OrganizerMetrics }>;
   const dateFilter = range
     ? Prisma.sql`AND COALESCE(e."completedAt", e."date") >= ${range.start} AND COALESCE(e."completedAt", e."date") < ${range.end}`
     : Prisma.empty;
-  const rows = await db.$queryRaw<Array<{
+  const rows = await client.$queryRaw<Array<{
     profileId: string;
     userId: string;
     qualifyingEvents: number;
@@ -194,6 +194,8 @@ async function organizerMetricsForUsers(userIds: string[], range: ReturnType<typ
       JOIN "Event" e ON e."id" = r."eventId" AND e."status" = 'COMPLETED'
       JOIN "user" u ON u."id" = e."createdById" AND u."role" = 'HOST'
         AND u."suspendedAt" IS NULL AND u."deletedAt" IS NULL AND u."anonymizedAt" IS NULL
+      JOIN (SELECT DISTINCT "eventId", "createdById" FROM event_participants) qualifying
+        ON qualifying."eventId" = r."eventId" AND qualifying."createdById" = e."createdById"
       WHERE r."attendanceEligibleAt" IS NOT NULL AND e."visibility" = 'public' AND e."publicPageEnabled" = true
         AND e."createdById" IN (${Prisma.join(userIds)}) ${dateFilter}
     ), event_quality AS (
@@ -220,22 +222,46 @@ async function organizerMetricsForUser(userId: string, range: ReturnType<typeof 
   return row ? { profileId: row.profileId, metrics: row.metrics } : null;
 }
 
-async function persistOrganizerAchievementMetrics(rows: Array<{ profileId: string; metrics: OrganizerMetrics }>) {
-  if (!rows.length) return;
-  const existing = await db.organizerAchievement.findMany({
-    where: { organizerProfileId: { in: rows.map(({ profileId }) => profileId) } },
-    select: { organizerProfileId: true, key: true },
+async function persistOrganizerAchievementMetrics(profileIds: string[]) {
+  const uniqueIds = [...new Set(profileIds)];
+  if (!uniqueIds.length) return;
+
+  await db.$transaction(async (tx) => {
+    const profiles = await tx.$queryRaw<Array<{ id: string; userId: string }>>(Prisma.sql`
+      SELECT "id", "userId" FROM "OrganizerProfile"
+      WHERE "id" IN (${Prisma.join(uniqueIds)})
+      ORDER BY "id"
+      FOR UPDATE
+    `);
+    if (!profiles.length) return;
+
+    const metrics = await organizerMetricsForUsers(profiles.map(({ userId }) => userId), null, tx);
+    const metricsByProfile = new Map(metrics.map(({ profileId, metrics: value }) => [profileId, value]));
+    const qualifiedKeysByProfile = new Map(profiles.map(({ id }) => {
+      const value = metricsByProfile.get(id);
+      return [id, value ? currentAchievements("ORGANIZER", value).map(({ key }) => key) : []] as const;
+    }));
+    const existing = await tx.organizerAchievement.findMany({
+      where: { organizerProfileId: { in: profiles.map(({ id }) => id) } },
+      select: { organizerProfileId: true, key: true },
+    });
+    const existingKeys = new Set(existing.map(({ organizerProfileId, key }) => `${organizerProfileId}:${key}`));
+    const unlocks = profiles.flatMap(({ id }) => (qualifiedKeysByProfile.get(id) ?? [])
+      .filter((key) => !existingKeys.has(`${id}:${key}`))
+      .map((key) => ({ organizerProfileId: id, key })));
+    const reconciliationFilters = profiles.map(({ id }) => {
+      const qualifiedKeys = qualifiedKeysByProfile.get(id) ?? [];
+      return qualifiedKeys.length ? { organizerProfileId: id, key: { notIn: qualifiedKeys } } : { organizerProfileId: id };
+    });
+
+    await tx.organizerAchievement.deleteMany({ where: { OR: reconciliationFilters } });
+    if (unlocks.length) await tx.organizerAchievement.createMany({ data: unlocks, skipDuplicates: true });
   });
-  const existingKeys = new Set(existing.map(({ organizerProfileId, key }) => `${organizerProfileId}:${key}`));
-  const unlocks = rows.flatMap(({ profileId, metrics }) => currentAchievements("ORGANIZER", metrics)
-    .filter(({ key }) => !existingKeys.has(`${profileId}:${key}`))
-    .map(({ key }) => ({ organizerProfileId: profileId, key })));
-  if (unlocks.length) await db.organizerAchievement.createMany({ data: unlocks, skipDuplicates: true });
 }
 
 async function persistOrganizerAchievements(userId: string) {
-  const result = await organizerMetricsForUser(userId);
-  if (result) await persistOrganizerAchievementMetrics([result]);
+  const profile = await db.organizerProfile.findUnique({ where: { userId }, select: { id: true } });
+  if (profile) await persistOrganizerAchievementMetrics([profile.id]);
 }
 
 /** Recalculate after attendance mutations. Achievements are idempotent and their unique keys prevent duplicate unlocks. */
@@ -469,6 +495,8 @@ export async function getOrganizerLeaderboard(input: { period: LeaderboardPeriod
         JOIN "Event" e ON e."id" = r."eventId" AND e."status" = 'COMPLETED'
         JOIN "user" u ON u."id" = e."createdById" AND u."role" = 'HOST'
           AND u."suspendedAt" IS NULL AND u."deletedAt" IS NULL AND u."anonymizedAt" IS NULL
+        JOIN (SELECT DISTINCT "eventId", "createdById" FROM event_participants) qualifying
+          ON qualifying."eventId" = r."eventId" AND qualifying."createdById" = e."createdById"
         WHERE r."attendanceEligibleAt" IS NOT NULL AND e."visibility" = 'public' AND e."publicPageEnabled" = true ${dateFilter}
       ), event_quality AS (
         SELECT "eventId", "createdById", COUNT(*)::int AS "eligible", COUNT(*) FILTER (WHERE "attended")::int AS "attended"
@@ -515,7 +543,7 @@ export async function getOrganizerLeaderboard(input: { period: LeaderboardPeriod
   ]);
   const ids = rows.map(({ profileId }) => profileId);
   const lifetimeMetrics = await organizerMetricsForUsers(rows.map(({ userId }) => userId));
-  await persistOrganizerAchievementMetrics(lifetimeMetrics);
+  await persistOrganizerAchievementMetrics(ids);
   const unlocks = ids.length ? await db.organizerAchievement.findMany({ where: { organizerProfileId: { in: ids } }, select: { organizerProfileId: true, key: true, unlockedAt: true } }) : [];
   const unlockMap = new Map<string, Date>();
   const metricsByProfile = new Map(lifetimeMetrics.map(({ profileId, metrics }) => [profileId, metrics]));
@@ -546,12 +574,16 @@ export async function getOrganizerLeaderboard(input: { period: LeaderboardPeriod
   };
 }
 
-export async function getEventLeaderboard(input: { period: LeaderboardPeriod; page?: number }) {
+export async function getEventLeaderboard(input: { period: LeaderboardPeriod; page?: number; search?: string }) {
   const range = bounds(input.period);
   const currentPage = pageNumber(input.page ?? 1);
   const offset = (currentPage - 1) * PAGE_SIZE;
+  const search = searchTerm(input.search);
   const dateFilter = range
     ? Prisma.sql`AND COALESCE(e."completedAt", e."date") >= ${range.start} AND COALESCE(e."completedAt", e."date") < ${range.end}`
+    : Prisma.empty;
+  const searchFilter = search
+    ? Prisma.sql`AND (e."name" ILIKE ${`%${search}%`} OR op."displayName" ILIKE ${`%${search}%`})`
     : Prisma.empty;
   const [rows, counts] = await Promise.all([
     db.$queryRaw<Array<{
@@ -578,7 +610,7 @@ export async function getEventLeaderboard(input: { period: LeaderboardPeriod; pa
         JOIN "EventDay" d ON d."id" = a."dayId" AND d."eventId" = e."id"
         JOIN "Registration" r ON r."eventId" = e."id" AND r."participantId" = a."participantId" AND r."status" = 'GOING'
         JOIN "RegistrationDay" rd ON rd."registrationId" = r."id" AND rd."dayId" = a."dayId"
-        WHERE e."status" = 'COMPLETED' AND e."visibility" = 'public' AND e."publicPageEnabled" = true ${dateFilter}
+        WHERE e."status" = 'COMPLETED' AND e."visibility" = 'public' AND e."publicPageEnabled" = true ${dateFilter} ${searchFilter}
       ), eligible_registrations AS (
         SELECT r."eventId", r."participantId",
           EXISTS (
@@ -621,7 +653,7 @@ export async function getEventLeaderboard(input: { period: LeaderboardPeriod; pa
         JOIN "EventDay" d ON d."id" = a."dayId" AND d."eventId" = e."id"
         JOIN "Registration" r ON r."eventId" = e."id" AND r."participantId" = a."participantId" AND r."status" = 'GOING'
         JOIN "RegistrationDay" rd ON rd."registrationId" = r."id" AND rd."dayId" = a."dayId"
-        WHERE e."status" = 'COMPLETED' AND e."visibility" = 'public' AND e."publicPageEnabled" = true ${dateFilter}
+        WHERE e."status" = 'COMPLETED' AND e."visibility" = 'public' AND e."publicPageEnabled" = true ${dateFilter} ${searchFilter}
         GROUP BY e."id"
       ) events
     `),

@@ -57,23 +57,23 @@ const KNOWN = new Set<string>([...REQUIRED, ...OPTIONAL]);
  * @returns null for "all days", array of day numbers, or throws error if invalid
  */
 function parseDayNumbers(dayString: string | undefined, totalDays: number): number[] | null {
-  if (!dayString || dayString.trim() === '' || dayString.toLowerCase() === 'all') {
-    return null; // all days
-  }
-  
-  const parts = dayString.split(',').map(s => s.trim()).filter(Boolean);
+  const value = dayString?.trim();
+  if (!value || value.toLowerCase() === "all") return null; // all days
+
+  const parts = value.split(",").map((part) => part.trim());
   const numbers: number[] = [];
-  
+
   for (const part of parts) {
-    const num = parseInt(part, 10);
-    if (!Number.isInteger(num) || num < 1 || num > totalDays) {
+    if (!/^\d+$/.test(part)) {
+      throw new Error(`Invalid day number: ${part || "(empty)"}. Use comma-separated whole days from 1 to ${totalDays}.`);
+    }
+    const num = Number(part);
+    if (!Number.isSafeInteger(num) || num < 1 || num > totalDays) {
       throw new Error(`Invalid day number: ${part}. Must be between 1 and ${totalDays}.`);
     }
-    if (!numbers.includes(num)) {
-      numbers.push(num);
-    }
+    if (!numbers.includes(num)) numbers.push(num);
   }
-  
+
   return numbers.sort((a, b) => a - b);
 }
 

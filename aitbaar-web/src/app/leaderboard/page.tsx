@@ -56,7 +56,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
 
   const participants = tab === "participants" ? await getParticipantLeaderboard({ period, page, search }) : null;
   const organizers = tab === "organizers" ? await getOrganizerLeaderboard({ period, page, search }) : null;
-  const events = tab === "events" ? await getEventLeaderboard({ period, page }) : null;
+  const events = tab === "events" ? await getEventLeaderboard({ period, page, search }) : null;
   const data = participants ?? organizers ?? events!;
   const hasResults = (participants?.items.length ?? organizers?.items.length ?? events?.items.length ?? 0) > 0;
   const pageCount = Math.max(1, Math.ceil(data.total / data.pageSize));
@@ -97,14 +97,12 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
         </nav>
       </div>
 
-      {tab !== "events" && (
-        <form method="get" className="mb-5 flex gap-2">
-          <input type="hidden" name="tab" value={tab} />
-          <input type="hidden" name="period" value={period} />
-          <Input name="q" defaultValue={search} maxLength={80} placeholder={`Search ${tab}`} aria-label={`Search ${tab}`} />
-          <Button type="submit" variant="secondary">Search</Button>
-        </form>
-      )}
+      <form method="get" className="mb-5 flex gap-2">
+        <input type="hidden" name="tab" value={tab} />
+        <input type="hidden" name="period" value={period} />
+        <Input name="q" defaultValue={search} maxLength={80} placeholder={tab === "events" ? "Search events or organizers" : `Search ${tab}`} aria-label={tab === "events" ? "Search events or organizers" : `Search ${tab}`} />
+        <Button type="submit" variant="secondary">Search</Button>
+      </form>
 
       {!hasResults ? (
         <EmptyState
@@ -143,7 +141,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
                       <span>{item.eventsAttended} {item.eventsAttended === 1 ? "event" : "events"} attended</span>
                       <span>{item.organizerCount} {item.organizerCount === 1 ? "community" : "communities"}</span>
                       {item.categoryCount > 0 && <span>{item.categoryCount} event categories</span>}
-                      {item.attendanceRate !== null && <span>{Math.round(item.attendanceRate * 100)}% attendance reliability across {item.eligibleEvents} finalized events</span>}
+                      {item.attendanceRate !== null && <span>Lifetime reliability: {Math.round(item.attendanceRate * 100)}% across {item.eligibleEvents} finalized events</span>}
                     </p>
                     <div className="mt-3"><AchievementList achievements={item.achievements.slice(0, 4)} emptyText="Verified participation" /></div>
                   </div>
@@ -205,7 +203,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
 
       <Card className="mt-8 flex items-start gap-3 p-4 sm:p-5">
         <CalendarDays className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden />
-        <p className="text-sm text-muted">Only verified present attendance counts; multi-day check-ins count once per event. Participant periods use check-in dates, while organizer and event periods use completion dates (scheduled dates for legacy events). Reliability is shown only where a confirmed roster was saved at completion; historical events without that snapshot are not treated as zero-attendance events.</p>
+        <p className="text-sm text-muted">Only verified present attendance counts; multi-day check-ins count once per event. Participant scores and counts use check-in dates in the selected period; organizer and event scores and counts use completion dates (scheduled dates for legacy events). Achievement badges and participant attendance reliability are lifetime measures, regardless of the selected period. Organizer badges are also lifetime. Reliability is shown only where a confirmed roster was saved at completion; historical events without that snapshot are not treated as zero-attendance events.</p>
       </Card>
     </PublicShell>
   );

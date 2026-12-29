@@ -165,7 +165,17 @@ describe("public event and organizer pages", () => {
         "slug", "startDate", "startTime", "status", "totalDays",
       ].sort(),
     );
-    expect(Object.keys(page!.profile).sort()).toEqual(["bio", "createdAt", "displayName", "location", "slug", "website"]);
+    expect(Object.keys(page!.profile).sort()).toEqual([
+      "bio", "createdAt", "displayName", "image", "isVerified", "jobTitle", "location", "organizerId",
+      "secondaryRole", "slug", "stats", "verifiedAt", "website",
+    ]);
+    expect(Object.keys(page!.profile.stats).sort()).toEqual([
+      "attendanceRate", "certificatesIssued", "completedImpactEvents", "eligibleRegistrations", "impactScore",
+      "isActive", "isTrusted", "publishedEvents", "uniqueParticipantsReached",
+    ]);
+    expect(page!.profile).not.toHaveProperty("id");
+    expect(page!.profile).not.toHaveProperty("userId");
+    expect(page!.profile).not.toHaveProperty("email");
     // The registration block never carries counts, capacities or anything about other guests.
     const reg = event!.event.registration;
     expect(Object.keys(reg).sort()).toEqual(["fields", "questions", "reason", "showTicketNames", "state", "tickets"]);
