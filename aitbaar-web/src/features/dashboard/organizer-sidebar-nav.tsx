@@ -187,7 +187,7 @@ export function OrganizerSidebarNav({ events = [] }: { events?: OrganizerSidebar
 
       {/* Horizontal compact nav on mobile */}
       <nav aria-label="Main" className="flex gap-1.5 overflow-x-auto md:hidden">
-        {WORKSPACE_GROUPS.flatMap((g) => g.items).map((item) => {
+        {WORKSPACE_GROUPS.flatMap((g) => g.items as ReadonlyArray<{ readonly href: string; readonly label: string; readonly icon: typeof LayoutDashboard }>).map((item) => {
           const active = isNavActive(item.href, pathname);
           const Icon = item.icon;
           return (
